@@ -69,11 +69,9 @@ export default function CheptelLayout() {
         }}
       />
       <Stack.Screen name="menu" options={{ title: TEXTES.accueil.ferme.colonnes.cheptel }} />
+      {/* Naissances et Décès : leur roue (dans la page) porte les actions de la page. */}
       <Stack.Screen name="naissances" options={{ title: TEXTES.navigation.layout.naissances }} />
-      <Stack.Screen
-        name="historique"
-        options={{ title: TEXTES.navigation.layout.historiqueMortesAbattoirVendues }}
-      />
+      <Stack.Screen name="historique" options={{ title: 'Décès' }} />
       <Stack.Screen name="bilan" options={{ title: TEXTES.commun.general.bilanAnnuel }} />
       <Stack.Screen name="traitements" options={{ title: TEXTES.cheptel.traitements.titre }} />
       <Stack.Screen name="tableau-de-bord" options={{ title: TEXTES.cheptel.tableauDeBord.titre }} />

@@ -83,7 +83,7 @@ export const RUBRIQUES: Record<string, Rubrique> = {
   // Le commerce de la ferme : les ventes, les commandes et les circuits, puis la viande et les animaux vendus. C'est la page « Commerce » de la Ferme.
   commerce: {
     titre: 'Commerce',
-    sousTitre: 'Ce qui se vend',
+    sousTitre: '',
     sections: [
       {
         titre: 'Commandes et circuits',
@@ -100,32 +100,40 @@ export const RUBRIQUES: Record<string, Rubrique> = {
           { libelle: 'Ventes d’animaux vivants', aide: 'Acheteurs et documents', icone: 'cash-outline', route: ROUTES.VENTES_VIVANTS },
         ],
       },
+      {
+        titre: 'Ventes',
+        lignes: [
+          { libelle: 'Vendre', aide: 'Produits fabriqués : fromages, charcuterie, plats, savons', icone: 'cash-outline', route: ROUTES.PRODUCTION_VENTES_SIMPLE },
+          { libelle: 'Ventes', aide: 'Toutes les ventes et les encaissements', icone: 'stats-chart-outline', route: ROUTES.COMMERCIAL_VENTES },
+        ],
+      },
     ],
   },
   // Les documents, par usage : ce qu'on présente, ce qu'on imprime, ce qu'on envoie. C'est la page « Documents » de la Ferme.
   documents: {
     titre: 'Documents',
-    sousTitre: 'Ce qu’il faut présenter, imprimer ou envoyer',
+    sousTitre: '',
     sections: [
       {
-        titre: 'Réglementation et contrôles',
+        titre: 'Contrôles et réglementation',
         lignes: [
-          { libelle: 'Bibliothèque de documents', aide: 'Pièces jointes et justificatifs', icone: 'document-outline', route: ROUTES.CHEPTEL_BIBLIOTHEQUE },
-          { libelle: 'Boucles', aide: 'Les numéros de boucle des animaux', icone: 'pricetag-outline', route: ROUTES.lieu('boucles') },
           { libelle: 'Contrôles des animaux', aide: 'Identification et registre d’élevage', icone: 'checkmark-circle-outline', route: ROUTES.santeControlesOnglet(FAMILLE_CONTROLE.ANIMAUX, FAMILLE_CONTROLE.ANIMAUX) },
+          { libelle: 'Boucles', aide: 'Les numéros de boucle des animaux', icone: 'pricetag-outline', route: ROUTES.lieu('boucles') },
           { libelle: 'Terrains', aide: 'Contrôles de surface', icone: 'map-outline', route: ROUTES.santeControles(FAMILLE_CONTROLE.SURFACE) },
-          { libelle: 'Qualité du lait', aide: 'Analyses, résumé et contrôles du lait', icone: 'water-outline', route: ROUTES.santeControlesOnglet('laitier', 'analyse') },
+          { libelle: 'Cadre réglementaire', aide: 'Vue d’ensemble des obligations', icone: 'shield-checkmark-outline', route: ROUTES.CADRE_REGLEMENTAIRE_ATELIER },
+          { libelle: 'Registre des analyses', aide: 'Résultats par lot et par date', icone: 'list-outline', route: ROUTES.PRODUCTION_REGISTRE_ANALYSES },
+          { libelle: 'Rappels de lots', aide: 'Lots à rappeler et rappels faits', icone: 'notifications-outline', route: ROUTES.PRODUCTION_RAPPELS_LOTS },
+          { libelle: 'Historique des rappels', aide: 'Rappels validés, à remettre à valider', icone: 'time-outline', route: ROUTES.RAPPELS_HISTORIQUE },
         ],
       },
       {
-        titre: 'À présenter',
+        titre: 'Administratif',
         lignes: [
-          { libelle: 'Registre des analyses', aide: 'Résultats par lot et par date', icone: 'list-outline', route: ROUTES.PRODUCTION_REGISTRE_ANALYSES },
-          { libelle: 'Rappels de lots', aide: 'Lots à rappeler et rappels faits', icone: 'notifications-outline', route: ROUTES.PRODUCTION_RAPPELS_LOTS },
-          { libelle: 'Cadre réglementaire', aide: 'Vue d’ensemble des obligations', icone: 'shield-checkmark-outline', route: ROUTES.CADRE_REGLEMENTAIRE_ATELIER },
           { libelle: 'Dossier PAC', aide: 'Suivi, bordereaux, recensement', icone: 'document-text-outline', route: ROUTES.CHEPTEL_DOSSIER_PAC },
           { libelle: 'Documents de circulation', aide: 'Ovins et caprins : à déposer', icone: 'swap-horizontal-outline', route: ROUTES.CHEPTEL_DOCUMENTS_CIRCULATION },
           { libelle: 'Documents d’identification', aide: 'Document d’identification et d’installation', icone: 'card-outline', route: ROUTES.DOCUMENTS_IDENTIFICATION },
+          { libelle: 'Bibliothèque de documents', aide: 'Pièces jointes et justificatifs', icone: 'document-outline', route: ROUTES.CHEPTEL_BIBLIOTHEQUE },
+          { libelle: 'Organismes', aide: 'Groupements, laboratoires, organismes de contrôle', icone: 'business-outline', route: ROUTES.lieu('organismes') },
         ],
       },
       {
@@ -133,7 +141,6 @@ export const RUBRIQUES: Record<string, Rubrique> = {
         lignes: [
           { libelle: 'Étiquettes', aide: 'Étiquettes des produits', icone: 'pricetag-outline', route: ROUTES.PRODUCTION_ETIQUETTES_SIMPLE },
           { libelle: 'Accueil du public', aide: 'Obligations et informations', icone: 'information-circle-outline', route: ROUTES.COMMERCIAL_ACCUEIL_PUBLIC },
-          { libelle: 'Organismes', aide: 'Groupements, laboratoires, organismes de contrôle', icone: 'business-outline', route: ROUTES.lieu('organismes') },
         ],
       },
       {
@@ -277,13 +284,23 @@ export const RUBRIQUES: Record<string, Rubrique> = {
     titre: 'Réglages',
     sousTitre: 'Mon exploitation',
     sections: [
+      // L'agritourisme : sa propre section repliable, avec ses menus (ceux de la page Visites).
+      {
+        titre: 'Agritourisme (visites)',
+        lignes: [
+          { libelle: 'Nouvelle visite', aide: 'Date, personnes, formule', icone: 'add', route: ROUTES.COMMERCIAL_VISITE },
+          { libelle: 'Aujourd’hui', aide: 'Visites du jour', icone: 'calendar-outline', route: ROUTES.COMMERCIAL_AGRITOURISME },
+          { libelle: 'Encaisser', aide: 'Montant et paiement', icone: 'cash-outline', route: ROUTES.commercialVentes('encaisser') },
+          { libelle: 'Repas', aide: 'Formules et réservations', icone: 'restaurant-outline', route: ROUTES.COMMERCIAL_FORMULES },
+          { libelle: 'Groupes', aide: 'Cars et associations', icone: 'people-outline', route: ROUTES.COMMERCIAL_GROUPES },
+          { libelle: 'Accueil du public', aide: 'Obligations et informations', icone: 'information-circle-outline', route: ROUTES.COMMERCIAL_ACCUEIL_PUBLIC },
+        ],
+      },
       {
         titre: 'Exploitation',
         lignes: [
-          { libelle: 'Agritourisme (visites)', aide: 'Visites de la ferme, formules et groupes', icone: 'leaf-outline', route: '/visites' },
           { libelle: 'Mon établissement', aide: 'Informations, statut, dossiers des contacts.', icone: 'business-outline', route: ROUTES.ORGANISATION_ETABLISSEMENT },
           { libelle: 'Listes de choix', aide: 'Ce qu’une assurance couvre, les catégories de dépense : ajoutez, masquez.', icone: 'list-outline', route: ROUTES.ORGANISATION_LISTES },
-          { libelle: 'Contacts', aide: 'Le carnet d’adresses de vos contacts, leurs catégories et ce qu’elles changent.', icone: 'person-outline', route: ROUTES.ORGANISATION_TIERS },
           { libelle: 'Mes données', aide: 'Export et PDF, sauvegarde, Google Drive.', icone: 'server-outline', route: ROUTES.ORGANISATION_DONNEES },
           { libelle: 'Réglages', aide: 'Les règles que l’application applique aujourd’hui.', icone: 'settings-outline', route: ROUTES.ORGANISATION_REGLES },
         ],
@@ -293,22 +310,9 @@ export const RUBRIQUES: Record<string, Rubrique> = {
   // Ce que le mode avancé fait d'un mouvement d'animaux : ouverte depuis la tuile « Mouvement » des chèvres.
   mouvement: {
     titre: 'Mouvement',
-    sousTitre: 'Entrées, sorties, vente',
-    sections: [
-      {
-        titre: 'Entrées',
-        lignes: [{ libelle: 'Entrée d’un animal', aide: 'Achat ou arrivée au troupeau', icone: 'enter-outline', route: ROUTES.CHEPTEL_NOUVELLE }],
-      },
-      {
-        titre: 'Sorties',
-        lignes: [
-          { libelle: 'Vente vivante', aide: 'Acheteur et document de circulation', icone: 'cash-outline', route: ROUTES.VENTES_VIVANTS },
-          { libelle: 'Envoi à l’abattoir', aide: 'Départ d’un lot d’animaux', icone: 'exit-outline', route: ROUTES.lotAbattoirNouveau() },
-          { libelle: 'Sortie ou mort', aide: 'Déclarer un décès, avec sa cause', icone: 'close-circle-outline', route: ROUTES.CHEPTEL_DECES },
-          { libelle: 'Équarrissage', aide: 'Enlèvement d’un animal mort', icone: 'trash-outline', route: ROUTES.lieu('equarrissage') },
-        ],
-      },
-    ],
+    // Les entrées et les sorties ne passent plus par cette page : elles se font depuis les Naissances et les Décès (leurs boutons « + »).
+    sousTitre: '',
+    sections: [],
   },
 };
 

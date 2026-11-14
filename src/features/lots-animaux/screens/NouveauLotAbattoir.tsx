@@ -134,7 +134,7 @@ export default function NouveauLotAbattoir() {
           router.replace(
             `${nouvelle}?type=emise&categorie=${CATEGORIE_RECETTE.ANIMAL_VIVANT}&animaux=${choisis
               .map((a) => a.id)
-              .join(SEPARATEUR_ANIMAUX)}&etat=vivants&depart=vivants${acheteurId ? `&client=${acheteurId}` : ''}` as never,
+              .join(SEPARATEUR_ANIMAUX)}&etat=vivants&depart=vivants&lot=${vente.id}${acheteurId ? `&client=${acheteurId}` : ''}` as never,
           );
         } else {
           router.replace(ROUTES.venteVivants(vente.id) as never);

@@ -75,12 +75,14 @@ export const commandeOuverte = (commande: Pick<Commande, 'statut'>): boolean =>
 /** Les pièces à préparer pour un ensemble de commandes : chaque fromage avec la quantité totale à sortir. */
 export function totalAPreparer(
   commandes: Commande[],
-): { article: string; libelle: string; quantite: number }[] {
-  const parArticle = new Map<string, { article: string; libelle: string; quantite: number }>();
+): { article: string; libelle: string; quantite: number; nombre?: number }[] {
+  const parArticle = new Map<string, { article: string; libelle: string; quantite: number; nombre?: number }>();
   for (const c of commandes.filter(commandeOuverte)) {
     for (const l of c.lignes) {
       const ligne = parArticle.get(l.article) ?? { article: l.article, libelle: l.libelle, quantite: 0 };
       ligne.quantite += l.quantite;
+      // Le nombre de pièces (informatif) : la somme des nombres saisis, s'il y en a.
+      if (l.nombre !== undefined) ligne.nombre = (ligne.nombre ?? 0) + l.nombre;
       parArticle.set(l.article, ligne);
     }
   }

@@ -16,6 +16,8 @@ interface Props {
   reajustementPossible: boolean;
   reajustement: boolean;
   onReajustement: (reajustement: boolean) => void;
+  /** Le numéro n'est pas obligatoire (une vente de départ verrouillé) : pas d'astérisque. */
+  facultatif?: boolean;
 }
 
 /** Le numéro de facture d'une vente déclarée, avec la case « Réajustement » d'un récolteur. */
@@ -26,6 +28,7 @@ export function ChampNumeroFacture({
   reajustementPossible,
   reajustement,
   onReajustement,
+  facultatif,
 }: Props) {
   const fond = useFondChamp();
   const champ = (
@@ -44,7 +47,7 @@ export function ChampNumeroFacture({
       <View style={styles.entete}>
         <Text style={commonStyles.lineSemiBold}>
           {TEXTES.comptabilite.nouvelleEcriture.nDeFacture}
-          {reajustement ? null : <Text style={commonStyles.required}> *</Text>}
+          {reajustement || facultatif ? null : <Text style={commonStyles.required}> *</Text>}
         </Text>
         {reajustementPossible ? (
           <Checkbox

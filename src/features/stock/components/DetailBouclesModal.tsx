@@ -1,3 +1,4 @@
+import { fondDeFenetre } from '@/shared/styles/fondDeFenetre';
 import { Modal, Pressable, Text, View } from 'react-native';
 import { Button } from '@/shared/components/Button';
 import { FiltresBoucles, TableauBoucles } from '@/features/stock/components/TableauBoucles';
@@ -26,7 +27,7 @@ export function DetailBouclesModal({ visible, article, boucles, mouvements, onFe
   const liste = useListeBoucles(boucles, article?.cle, mouvements);
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onFermer}>
-      <Pressable style={commonStyles.backdrop} onPress={onFermer}>
+      <Pressable style={fondDeFenetre()} onPress={onFermer}>
         <Pressable style={commonStyles.modalSheet} onPress={(e) => e.stopPropagation()}>
           <Text style={commonStyles.subheading}>{T.titre(article?.libelle ?? '')}</Text>
           {article ? (

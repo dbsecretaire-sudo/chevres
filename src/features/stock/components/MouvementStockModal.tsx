@@ -1,3 +1,4 @@
+import { fondDeFenetre } from '@/shared/styles/fondDeFenetre';
 import { useEffect, useState } from 'react';
 import { Modal, Platform, Pressable, Text, View } from 'react-native';
 import { Button } from '@/shared/components/Button';
@@ -113,7 +114,7 @@ export function MouvementStockModal({
 
   return (
     <Modal visible={!!article} transparent animationType="fade" onRequestClose={onFermer}>
-      <Pressable style={commonStyles.backdrop} onPress={onFermer}>
+      <Pressable style={fondDeFenetre()} onPress={onFermer}>
         <Pressable style={commonStyles.modalSheet} onPress={(e) => e.stopPropagation()}>
           <Text style={commonStyles.subheading}>{T.titre(article?.libelle ?? '')}</Text>
           {avecUnite ? (

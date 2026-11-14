@@ -30,11 +30,12 @@ describe('démarches d’accueil du public', () => {
     for (const etape of ETAPES_ACCUEIL_OBLIGATOIRES.slice(0, -1))
       await enregistrerEtapeAccueil(etape, { fait: true, date: '2026-10-01', reference: 'R1' });
     let archive = { ...(await lireArchiveCommercial()), formules: [formule] };
-    expect(etapesAccueilManquantes(archive)).toEqual([ETAPE_ACCUEIL.DDPP]);
+    // L'assurance se lit dans les assurances : le contrat de responsabilité civile existe ici (`true`).
+    expect(etapesAccueilManquantes(archive, true)).toEqual([ETAPE_ACCUEIL.DDPP]);
     expect(archive.accueilPublic?.[ETAPE_ACCUEIL.ERP]).toMatchObject({ fait: true, reference: 'R1' });
     await enregistrerEtapeAccueil(ETAPE_ACCUEIL.DDPP, { fait: true });
     archive = { ...(await lireArchiveCommercial()), formules: [formule] };
-    expect(rappelsAccueilPublic(archive, '2026-10-22')).toEqual([]);
+    expect(rappelsAccueilPublic(archive, '2026-10-22', true)).toEqual([]);
   });
 
   it('la relecture ne garde que des démarches bien formées', () => {

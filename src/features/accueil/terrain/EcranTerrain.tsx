@@ -18,6 +18,8 @@ import {
 import { GrilleDeTuiles } from '@/features/accueil/terrain/GrilleDeTuiles';
 import { GroupeAccueil } from '@/features/accueil/components/GroupeAccueil';
 import { MenusRepliables } from '@/features/accueil/components/MenusRepliables';
+import { SectionsRubrique } from '@/features/accueil/components/SectionsRubrique';
+import { RUBRIQUES } from '@/features/accueil/rubriques/rubriquesDuPlus';
 import { BlocLignes } from '@/shared/components/BlocListe';
 import { ListRow } from '@/shared/components/ListRow';
 import { useOuvrir } from '@/shared/navigation/useOuvrir';
@@ -35,8 +37,8 @@ const TUILE_PRINCIPALE: Partial<Record<ZoneTerrain, string>> = {
 
 /** Les tuiles mises en tête de chaque zone, dans cet ordre ; les autres suivent. Toutes les tuiles de la zone sont toujours affichées. */
 const TUILES_EN_TETE: Partial<Record<ZoneTerrain, string[]>> = {
-  troupeau: ['cheptel', 'scanner', 'naissance', 'traitement', 'mouvement', 'deces'],
-  atelier: ['fabriquer', 'scanLot', 'ventes', 'lait', 'stock', 'recettes'],
+  troupeau: ['cheptel', 'scanner', 'naissance', 'traitement', 'deces'],
+  atelier: ['fabriquer', 'scanLot', 'lait', 'stock', 'recettes', 'lots'],
 };
 
 /**
@@ -53,7 +55,16 @@ export function GrilleTerrain({ zone, enTete, remplir = false }: { zone: ZoneTer
   // « Écrire le numéro de boucle » : la photo se ferme, et on tape le numéro (il ouvre la même fiche que le scan).
   const [saisieOuverte, setSaisieOuverte] = useState(false);
   const [numeroSaisi, setNumeroSaisi] = useState('');
-  const surTuile =(t: TuileTerrain) => (t.cle === 'scanner' ? setScanOuvert(true) : ouvrir(t.route));
+  // Les Chèvres : « Gestion » et « Soin / traitement » déroulent, en bas de la page, leurs menus ; un seul reste déroulé à la fois.
+  const [deroule, setDeroule] = useState<'gestion' | 'sante' | 'lots' | null>(null);
+  const basculer = (cle: 'gestion' | 'sante' | 'lots') => setDeroule((d) => (d === cle ? null : cle));
+  const surTuile = (t: TuileTerrain) => {
+    if (t.cle === 'gestion') return basculer('gestion');
+    if (t.cle === 'traitement') return basculer('sante');
+    if (t.cle === 'lots') return basculer('lots');
+    if (t.cle === 'scanner') return setScanOuvert(true);
+    return ouvrir(t.route);
+  };
   const trouverLaChevre = async (numero: string) => {
     const animaux = await listTousLesAnimauxDeLEspece();
     const animal = animaux.find((a) => (a.numeroBoucle ?? '').trim() === numero.trim() && a.statut === STATUT_CHEVRE.VIVANTE);
@@ -81,12 +92,20 @@ export function GrilleTerrain({ zone, enTete, remplir = false }: { zone: ZoneTer
   // « Fabriquer » : les quatre produits en grandes tuiles à pastille, pour que la page ne paraisse pas vide.
   const grandes = zone === 'fabriquer';
   const ordre = TUILES_EN_TETE[zone];
-  const tuiles = ordre
+  const tuilesRangees = ordre
     ? [
         ...ordre.map((cle) => toutes.find((t) => t.cle === cle)).filter((t): t is TuileTerrain => t !== undefined),
         ...toutes.filter((t) => !ordre.includes(t.cle)),
       ]
     : toutes;
+  // Le nombre de pages que chaque tuile déroulée ouvre, écrit sous son titre : les menus de Gestion et des Lots, et ceux de la Santé.
+  const menusDe = (groupe: string) => toutes.filter((t) => t.ligne && (t.groupe ?? 'Gestion') === groupe).length;
+  const pagesDe: Record<string, number> = {
+    gestion: menusDe('Gestion'),
+    lots: menusDe('Lots'),
+    traitement: RUBRIQUES.sante.sections.reduce((n, s) => n + s.lignes.length, 0),
+  };
+  const tuiles = tuilesRangees.map((t) => (pagesDe[t.cle] ? { ...t, pages: pagesDe[t.cle] } : t));
   // Les lignes (réglages, rubriques du « Plus ») se rangent sous les grandes tuiles, en liste titrée « Gestion ».
   const grandesTuiles = tuiles.filter((t) => !t.ligne);
   // Un menu titré par groupe (« Gestion » par défaut), dans l'ordre où les groupes apparaissent.
@@ -108,6 +127,38 @@ export function GrilleTerrain({ zone, enTete, remplir = false }: { zone: ZoneTer
       ))}
     </MenusRepliables>
   );
+  // Les Chèvres : la tuile « Gestion » déroule ses menus (une seule liste, en bas de la page) ; les autres zones gardent leurs groupes repliables.
+  const gestionDeroulee = (
+    <GroupeAccueil titre="Gestion">
+      <BlocLignes>
+        {lignesDeMenu.map((t) => (
+          <ListRow key={t.cle} title={t.titre} icone={t.icone} onPress={() => surTuile(t)} />
+        ))}
+      </BlocLignes>
+    </GroupeAccueil>
+  );
+  // Les menus de la Santé, dépliables un par un, comme les rubriques de la Santé.
+  const santeDeroulee = (
+    <MenusRepliables>
+      <SectionsRubrique sections={RUBRIQUES.sante.sections} retour={ROUTES.rubrique('sante')} />
+    </MenusRepliables>
+  );
+  // L'Atelier : la tuile « Lots » déroule, en bas de la page, les lots par produit (et les étiquettes).
+  const lotsDeroulee = (
+    <GroupeAccueil titre="Lots">
+      <BlocLignes>
+        {lignesDeMenu.map((t) => (
+          <ListRow key={t.cle} title={t.titre} icone={t.icone} onPress={() => surTuile(t)} />
+        ))}
+      </BlocLignes>
+    </GroupeAccueil>
+  );
+  const gestionAffichee =
+    zone === 'troupeau'
+      ? deroule === 'gestion' ? gestionDeroulee : deroule === 'sante' ? santeDeroulee : null
+      : zone === 'atelier'
+        ? deroule === 'lots' ? lotsDeroulee : null
+        : gestion;
   return (
     <AccentColorProvider color={colors.primary} softColor={colors.badgeBg}>
       {/* Ce qui demande une action (alertes de santé, rappels) passe au-dessus des tuiles. Avec « remplir », les tuiles prennent la place restante, sans défiler. */}
@@ -125,7 +176,7 @@ export function GrilleTerrain({ zone, enTete, remplir = false }: { zone: ZoneTer
                 variante={grandes ? 'simple' : 'avance'}
                 grandes={grandes}
               />
-              {gestion}
+              {gestionAffichee}
             </ScrollView>
           </View>
         </View>
@@ -139,7 +190,7 @@ export function GrilleTerrain({ zone, enTete, remplir = false }: { zone: ZoneTer
             variante={grandes ? 'simple' : 'avance'}
             grandes={grandes}
           />
-          {gestion}
+          {gestionAffichee}
         </ScrollView>
       )}
       <ScannerBoucleModal

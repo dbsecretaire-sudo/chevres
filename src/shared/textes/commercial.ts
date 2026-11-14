@@ -148,6 +148,8 @@ export const TEXTES_COMMERCIAL = {
       titre: 'À préparer',
       aide: 'Le total à sortir du stock pour les commandes en cours.',
       ligne: (quantite: number, libelle: string) => `${quantite} × ${libelle}`,
+      /** Le nombre de pièces réservées (des cabris), à côté du produit : informatif. */
+      ligneNombre: (nombre: number, libelle: string) => `${nombre} × ${libelle}`,
     },
     ligne: {
       detail: (client: string, livraison?: string) =>
@@ -179,6 +181,10 @@ export const TEXTES_COMMERCIAL = {
         : `En stock : ${stock} — il en restera ${apres} après cette commande.`,
     quantite: 'Quantité (pièces)',
     prix: 'Prix à la pièce (€)',
+    /** Un animal (cabri, animal sur pied, vivant) se vend au kilo : la quantité est un poids total. */
+    quantiteKg: 'Poids total (kg)',
+    nombre: 'Nombre de pièces (informatif)',
+    prixKg: 'Prix au kg (€)',
     total: (montant: string) => `Total : ${montant}`,
     note: 'Note',
     notePlaceholder: 'Précisions, heure de passage, adresse…',

@@ -61,6 +61,12 @@ export interface ContratAssurance {
   prime: number;
   periodicite: PeriodiciteAssurance;
   prochaineEcheance: string;
+  /** Le contrat de responsabilité civile (l'accueil de visiteurs et le contact avec les animaux) : le cadre réglementaire le lit. */
+  responsabiliteCivile?: boolean;
+  /** Son numéro de contrat, sa date de début et ses pièces jointes (le contrat signé, l'attestation). */
+  numero?: string;
+  debut?: string;
+  fichiers?: PieceJointe[];
 }
 
 /** Le produit fini d'une analyse : le fromage, la charcuterie, un plat préparé ou un savon. */
@@ -85,9 +91,36 @@ export interface AnalyseProduit {
   fabricationId?: string;
   /** Les résultats, par paramètre (voir PARAMETRES) ; un paramètre non analysé est absent. */
   resultats: Record<string, ResultatParametre>;
+  /** Le grade A, B ou C de chaque critère noté, saisi à l'analyse (comme pour le lait) ; absent quand le critère n'a pas de grade. */
+  grades?: Partial<Record<string, GradeCritere>>;
   /** Le rapport du laboratoire (PDF, photo, scan), rangé dans l'appareil. */
   fichiers?: PieceJointe[];
   notes?: string;
+}
+
+/** Un contrôle spécifique à un produit (sa date, l'organisme, ce qu'il a donné, ses pièces) : l'onglet Contrôles de son registre. */
+export interface ControleProduit {
+  id: string;
+  /** La date du contrôle (AAAA-MM-JJ). */
+  date: string;
+  /** Le type ou le motif du contrôle, saisi librement (« Contrôle DDPP », « Visite de l'inspecteur »…). */
+  type: string;
+  organisme?: string;
+  /** Le résultat, tel qu'il a été noté (« conforme », « à corriger »…). */
+  resultat?: string;
+  notes?: string;
+  fichiers?: PieceJointe[];
+}
+
+/** Le grade d'un critère noté : A (conforme), B (à surveiller) ou C (non conforme), comme pour le lait. */
+export type GradeCritere = 'A' | 'B' | 'C';
+
+/** Un critère d'analyse qu'on ajoute soi-même : un résultat décimal, avec ou sans grade A, B ou C. */
+export interface CritereAnalysePersonnalise {
+  id: string;
+  nom: string;
+  /** Le grade : oui, chaque analyse se note A, B ou C pour ce critère ; non, le résultat est seulement relevé. */
+  note: boolean;
 }
 
 /** Les réglages de TVA du pilotage : le régime, la périodicité du découpage et, au remboursement forfaitaire agricole, son taux (%). */
@@ -394,8 +427,6 @@ export interface InfosExploitation {
   rappelsDesactives?: string[];
   /** Vrai : le didacticiel est désactivé sur l'accueil (absent : activé). */
   didacticielMasque?: boolean;
-  /** Vrai : l'accueil classique, en liste (absent : l'accueil « ferme », en images). */
-  accueilClassique?: boolean;
   /** Partenariats (agritourisme) : les catégories de tiers cochées, dont les contacts rejoignent la page (en plus de l'office de tourisme). */
   categoriesPartenariats?: string[];
   /** Les listes de choix que l'utilisateur personnalise (voir listesPerso) : ce que couvre une assurance, les catégories de dépense. */
@@ -463,6 +494,12 @@ export interface InfosExploitation {
   echeancierAssurance?: boolean;
   /** Les analyses des produits finis (fromage, charcuterie) : leurs résultats et leurs rapports. */
   analysesProduits?: AnalyseProduit[];
+  /** Les germes que l'on analyse, par produit (leurs identifiants, voir PARAMETRES) ; à défaut, les germes communs. */
+  criteresAnalyses?: Partial<Record<ProduitAnalyse, string[]>>;
+  /** Les contrôles spécifiques à chaque produit (l'onglet Contrôles de son registre), par produit. */
+  controlesProduits?: Partial<Record<ProduitAnalyse, ControleProduit[]>>;
+  /** Les critères qu'on ajoute soi-même à chaque produit (un nom, un résultat décimal, un grade oui ou non), par produit. */
+  criteresPersonnalises?: Partial<Record<ProduitAnalyse, CritereAnalysePersonnalise[]>>;
   contratsAssurance?: ContratAssurance[];
   /** Le régime de TVA et sa périodicité (voir shared/constants/tva) : à défaut, le réel simplifié, mois par mois. */
   tva?: ReglagesTva;

@@ -1,14 +1,11 @@
 import { useCallback, useState } from 'react';
 import { Alert, Text, View } from 'react-native';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { Stack, useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { verdictDeLAnalyse, type Verdict } from '@/features/analyses/services/analysesProduits';
-import {
-  analysesSansFabrication,
-  fabricationsDuRegistre,
-  PRODUITS_DU_REGISTRE,
-} from '@/features/analyses/services/registreAnalyses';
+import { analysesSansFabrication, fabricationsDuRegistre, PRODUITS_DU_REGISTRE } from '@/features/analyses/services/registreAnalyses';
+import { criteresDeLExploitation, type Verdict } from '@/features/analyses/services/analysesProduits';
 import { laiterieActive } from '@/features/comptabilite/utils/recettes';
+import { MenuDePage } from '@/features/cheptel/components/MenuDePage';
 import { useAppSettings } from '@/features/settings/context/AppSettingsContext';
 import type { ProduitAnalyse } from '@/features/settings/settings';
 import { lireArchiveStock } from '@/features/stock/repository';
@@ -16,12 +13,11 @@ import type { ArchiveStock } from '@/features/stock/types';
 import { especeCourante } from '@/shared/dictionnaire/animaux';
 import { exporterRegistreAnalysesPdf } from '@/features/export/documents/registreAnalysesPdf';
 import { BlocLignes } from '@/shared/components/BlocListe';
-import { Button } from '@/shared/components/Button';
 import { Fab } from '@/shared/components/Fab';
 import { TableauDeDonnees, type ColonneDuTableau } from '@/shared/components/TableauDeDonnees';
+import { TuileMaquette } from '@/shared/components/TuileMaquette';
 import { useDispositionComptable } from '@/shared/hooks/useDispositionComptable';
 import { OptionsModal } from '@/shared/components/OptionsModal';
-import { SectionDeroulante } from '@/shared/components/SectionDeroulante';
 import { GroupeAccueil } from '@/features/accueil/components/GroupeAccueil';
 import { ListRow } from '@/shared/components/ListRow';
 import { Screen } from '@/shared/components/Screen';
@@ -70,9 +66,9 @@ const APPARENCE: Record<Verdict, { icone: keyof typeof Ionicons.glyphMap; couleu
 };
 
 /**
- * Le registre des analyses de l'atelier : pour chaque produit qu'on fabrique (fromages, charcuterie, plats préparés, savons), ses fabrications — les lots nés ensemble —
- * avec leurs analyses : celle qui a été faite et son jugement, ou « À analyser ». Un appui ouvre l'analyse (ou en note une nouvelle, déjà rattachée à la fabrication) ;
- * les analyses faites hors suivi des lots se retrouvent dans la liste de chaque produit.
+ * Le registre des analyses de l'atelier. Sur le téléphone : une tuile par catégorie (fromage, charcuterie, plats préparés, savons, lait) ; un appui ouvre
+ * la liste des analyses de cette catégorie, où se trouvent le « + » et le détail de chaque analyse. Sur le poste de comptabilité : un tableau des
+ * fabrications par produit (les lots nés ensemble, avec leurs analyses et leur jugement). L'impression est dans la roue du titre.
  */
 export default function RegistreAnalyses() {
   const router = useRouter();
@@ -80,8 +76,6 @@ export default function RegistreAnalyses() {
   const { settings } = useAppSettings();
   const [archive, setArchive] = useState<ArchiveStock | null>(null);
   const [impression, setImpression] = useState(false);
-  /** Le produit déroulé (téléphone) : un seul à la fois, tous enroulés au départ. */
-  const [ouvert, setOuvert] = useState<string | null>(null);
   const imprimer = (liste: readonly ProduitAnalyse[]) => {
     setImpression(false);
     exporterRegistreAnalysesPdf(liste).catch((e: unknown) => Alert.alert(R.erreurImpression, e instanceof Error ? e.message : ''));
@@ -103,103 +97,81 @@ export default function RegistreAnalyses() {
     router.push((derniere ? ROUTES.analyseProduit(produit, derniere.id) : ROUTES.analyseProduit(produit, undefined, f.id)) as never);
   };
 
+  /** Les fabrications d'un produit. */
+  const fabricationsDe = (produit: ProduitAnalyse) =>
+    archive ? fabricationsDuRegistre(archive, analyses, produit, criteresDeLExploitation(produit, settings.exploitation)) : [];
+
   return (
     <Screen>
+      {/* La roue du titre : l'impression du registre (un produit, ou tous). */}
+      <Stack.Screen
+        options={{
+          headerRight: () => (
+            <MenuDePage
+              titre={R.imprimer}
+              options={[{ label: R.imprimer, icon: 'print-outline', onPress: () => setImpression(true) }]}
+            />
+          ),
+        }}
+      />
       <Text style={commonStyles.note}>{R.intro}</Text>
-      {/* Une page à garder : une ligne par analyse (rien à signaler, ou à signaler), pour un produit ou pour tous. */}
-      <Button variant="secondary" label={R.imprimer} onPress={() => setImpression(true)} />
-      {produits.map((produit: ProduitAnalyse) => {
-        const fabrications = archive ? fabricationsDuRegistre(archive, analyses, produit) : [];
-        const horsLots = analysesSansFabrication(analyses, produit, fabrications);
-        // Le poste de comptabilité : un tableau par produit, et les ajouts dessous (comme « Ajouter au cheptel »).
-        if (comptable) {
-          return (
-            <GroupeAccueil key={produit} titre={T.produits[produit].titre}>
-              <TableauDeDonnees
-                integre
-                colonnes={COLONNES}
-                lignes={fabrications}
-                cleDeLaLigne={(fab) => fab.id}
-                tri={{ cle: 'date', decroissant: true }}
-                vide={R.aucuneFabrication}
-                onLigne={(fab) => ouvrirFabrication(produit, fab)}
-              />
-              <Fab
-                options={[
-                  { label: T.nouvelle, icon: 'add', onPress: () => router.push(ROUTES.analyseProduit(produit) as never) },
-                  { label: R.toutes(T.produits[produit].nom), icon: 'list', color: colors.text, onPress: () => router.push(ROUTES.analysesProduit(produit) as never) },
-                  ...(horsLots.length > 0
-                    ? [{ label: R.horsLots(horsLots.length), icon: 'flask-outline' as const, color: colors.text, onPress: () => router.push(ROUTES.analysesProduit(produit) as never) }]
-                    : []),
-                ]}
-              />
-            </GroupeAccueil>
-          );
-        }
-        return (
-          <SectionDeroulante
-            key={produit}
-            titre={T.produits[produit].titre}
-            nombre={fabrications.length}
-            accordeon
-            ouverte={ouvert === produit}
-            onBasculer={() => setOuvert((actuel) => (actuel === produit ? null : produit))}
-          >
-            <BlocLignes>
-              {fabrications.length === 0 ? <Text style={commonStyles.mutedItalic}>{R.aucuneFabrication}</Text> : null}
-              {fabrications.map((f) => {
-                const apparence = f.verdict ? APPARENCE[f.verdict] : undefined;
-                const derniere = f.analyses[0];
-                return (
-                  <ListRow
-                    key={f.id}
-                    title={`${f.libelle} · ${formatDateShortFR(f.date)}`}
-                    subtitle={[
-                      R.lots(f.numeros),
-                      derniere
-                        ? `${R.analyses(f.analyses.length)} · ${formatDateFR(derniere.date)}${f.verdict ? ` · ${T.verdicts[f.verdict]}` : ''}`
-                        : R.aAnalyser,
-                    ].join(' · ')}
-                    trailing={
-                      apparence ? (
-                        <View>
-                          <Ionicons name={apparence.icone} size={26} color={apparence.couleur} />
-                        </View>
-                      ) : (
-                        <Ionicons name="flask-outline" size={24} color={colors.textMuted} />
-                      )
-                    }
-                    onPress={() =>
-                      router.push(
-                        (derniere
-                          ? ROUTES.analyseProduit(produit, derniere.id)
-                          : ROUTES.analyseProduit(produit, undefined, f.id)) as never,
-                      )
-                    }
-                  />
-                );
-              })}
-              {horsLots.length > 0 ? (
-                <ListRow
-                  title={R.horsLots(horsLots.length)}
-                  subtitle={`${formatDateFR(horsLots[0].date)}${verdictDeLAnalyse(horsLots[0]) ? ` · ${T.verdicts[verdictDeLAnalyse(horsLots[0]) as Verdict]}` : ''}`}
-                  onPress={() => router.push(ROUTES.analysesProduit(produit) as never)}
+      {comptable ? (
+        <>
+          {produits.map((produit: ProduitAnalyse) => {
+            const fabrications = fabricationsDe(produit);
+            const horsLots = analysesSansFabrication(analyses, produit, fabrications);
+            // Le poste de comptabilité : un tableau par produit, et les ajouts dessous (comme « Ajouter au cheptel »).
+            return (
+              <GroupeAccueil key={produit} titre={T.produits[produit].titre}>
+                <TableauDeDonnees
+                  integre
+                  colonnes={COLONNES}
+                  lignes={fabrications}
+                  cleDeLaLigne={(fab) => fab.id}
+                  tri={{ cle: 'date', decroissant: true }}
+                  vide={R.aucuneFabrication}
+                  onLigne={(fab) => ouvrirFabrication(produit, fab)}
                 />
-              ) : null}
-              <ListRow
-                title={R.toutes(T.produits[produit].nom)}
-                icone="list"
-                onPress={() => router.push(ROUTES.analysesProduit(produit) as never)}
-              />
-              <ListRow
-                title={T.nouvelle}
-                icone="add-circle"
-                onPress={() => router.push(ROUTES.analyseProduit(produit) as never)}
-              />
+                <Fab
+                  options={[
+                    { label: T.nouvelle, icon: 'add', onPress: () => router.push(ROUTES.analyseProduit(produit) as never) },
+                    { label: R.toutes(T.produits[produit].nom), icon: 'list', color: colors.text, onPress: () => router.push(ROUTES.analysesProduit(produit) as never) },
+                    ...(horsLots.length > 0
+                      ? [{ label: R.horsLots(horsLots.length), icon: 'flask-outline' as const, color: colors.text, onPress: () => router.push(ROUTES.analysesProduit(produit) as never) }]
+                      : []),
+                  ]}
+                />
+              </GroupeAccueil>
+            );
+          })}
+          <GroupeAccueil titre={R.laitTitre}>
+            <BlocLignes>
+              <ListRow title={R.laitLien} icone="flask" onPress={() => router.push(ROUTES.santeControles(FAMILLE_CONTROLE.LAITIER) as never)} />
             </BlocLignes>
-          </SectionDeroulante>
-        );
-      })}
+          </GroupeAccueil>
+        </>
+      ) : (
+        // Le téléphone : une tuile par catégorie ; un appui ouvre sa liste d'analyses (qui porte le « + »).
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+          {/* Le lait en premier, en vert foncé (la tuile principale) ; puis les produits. */}
+          <TuileMaquette
+            variante="avance"
+            principale
+            libelle={R.laitTitre}
+            icone={(couleur) => <Ionicons name="water-outline" size={32} color={couleur} />}
+            onPress={() => router.push(ROUTES.santeControles(FAMILLE_CONTROLE.LAITIER) as never)}
+          />
+          {produits.map((produit: ProduitAnalyse) => (
+            <TuileMaquette
+              key={produit}
+              variante="avance"
+              libelle={T.produits[produit].tuile}
+              icone={(couleur) => <Ionicons name="flask-outline" size={32} color={couleur} />}
+              onPress={() => router.push(ROUTES.analysesProduit(produit) as never)}
+            />
+          ))}
+        </View>
+      )}
       <OptionsModal
         visible={impression}
         onClose={() => setImpression(false)}
@@ -213,15 +185,6 @@ export default function RegistreAnalyses() {
           { label: R.imprimerTout, icon: 'documents-outline' as const, onPress: () => imprimer(produits) },
         ]}
       />
-      <GroupeAccueil titre={R.laitTitre}>
-        <BlocLignes>
-          <ListRow
-            title={R.laitLien}
-            icone="flask"
-            onPress={() => router.push(ROUTES.santeControles(FAMILLE_CONTROLE.LAITIER) as never)}
-          />
-        </BlocLignes>
-      </GroupeAccueil>
     </Screen>
   );
 }

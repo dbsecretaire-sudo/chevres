@@ -8,6 +8,7 @@ import { BlocSante } from '@/features/sante/components/BlocSante';
 
 
 import { colors } from '@/shared/theme/colors';
+import { LARGEUR_MAX } from '@/shared/theme/miseEnPage';
 import { TEXTES } from '@/shared/textes';
 
 
@@ -56,7 +57,7 @@ const styles = StyleSheet.create({
   },
   fenetre: {
     width: '100%',
-    maxWidth: 420,
+    maxWidth: LARGEUR_MAX,
     backgroundColor: colors.surface,
     borderRadius: 20,
     padding: 18,

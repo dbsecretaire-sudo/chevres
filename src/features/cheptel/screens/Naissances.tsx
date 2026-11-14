@@ -1,11 +1,10 @@
 import { useCallback, useState } from 'react';
 import { useAdresseCourante } from '@/shared/hooks/useAdresseCourante';
 import { SelecteurEspece } from '@/features/etablissements/components/SelecteurEspece';
-import { Button } from '@/shared/components/Button';
 import { exporterCarnetMiseBasPdf } from '@/features/export/documents/carnetMiseBasPdf';
 import { FlatList, Pressable, Text, View } from 'react-native';
-import { useFocusEffect, useRouter } from 'expo-router';
-import { Fab } from '@/shared/components/Fab';
+import { Stack, useFocusEffect, useRouter } from 'expo-router';
+import { MenuDePage } from '@/features/cheptel/components/MenuDePage';
 import { Screen } from '@/shared/components/Screen';
 import { Card } from '@/shared/components/Card';
 import { LigneDeBloc } from '@/shared/components/BlocListe';
@@ -69,18 +68,6 @@ export default function Naissances() {
   const libelleVide = filtre
     ? TEXTES.cheptel.naissances.aucuneNaissanceFiltree
     : TEXTES.cheptel.naissances.aucuneNaissanceEnregistree;
-  /** Où en sont aujourd'hui les petits de ces naissances. */
-  const repartition = (() => {
-    const petits = affichees.flatMap((p) => p.cabrits);
-    const compte = (statuts: string[]) => petits.filter((c) => statuts.includes(c.statut)).length;
-    return {
-      vivants: compte([STATUT_CHEVRE.VIVANTE]),
-      vendus: compte([STATUT_CHEVRE.VENDUE]),
-      abattoir: compte([STATUT_CHEVRE.ABATTOIR]),
-      autoconsommes: compte([STATUT_CHEVRE.AUTOCONSOMMEE]),
-      morts: compte([STATUT_CHEVRE.MORTE, STATUT_CHEVRE.MORT_NE]),
-    };
-  })();
 
   useFocusEffect(
     useCallback(() => {
@@ -100,12 +87,6 @@ export default function Naissances() {
   // Le carnet, les statuts et la recherche font partie de la page qui défile avec la liste : seuls les années et l'espèce restent en haut.
   const entete = portees.length > 0 ? (
         <View style={[styles.carnet, styles.enteteDeListe]}>
-          <Button
-            variant="secondary"
-            label={TEXTES.cheptel.naissances.carnetLivretBouton}
-            onPress={() => exporterCarnetMiseBasPdf('livret').catch(() => undefined)}
-          />
-          <Text style={commonStyles.note}>{TEXTES.cheptel.naissances.carnetLivretAide}</Text>
           {/* Pour info : les naissances et les mères de la période affichée. */}
           <Text style={commonStyles.lineBold}>
             {TEXTES.cheptel.naissances.bilan(
@@ -113,8 +94,6 @@ export default function Naissances() {
               new Set(affichees.map((p) => p.mereNumeroBoucle)).size,
             )}
           </Text>
-          {/* Où en sont aujourd'hui les petits de ces naissances : vivants, vendus, morts… */}
-          <Text style={commonStyles.note}>{TEXTES.cheptel.naissances.repartition(repartition)}</Text>
           <View style={commonStyles.row}>
             {STATUTS_NAISSANCES.map(({ valeur, libelle }) => (
               <Pressable
@@ -133,6 +112,24 @@ export default function Naissances() {
 
   return (
     <Screen scroll={false}>
+      {/* La roue du titre : les mouvements du troupeau, et le carnet de mise bas à imprimer en livret à plier. */}
+      <Stack.Screen
+        options={{
+          headerRight: () => (
+            <MenuDePage
+              titre="Naissances"
+              options={[
+                { label: 'Mouvements du troupeau', icon: 'swap-horizontal', onPress: () => router.push(ROUTES.rubrique('mouvement') as never) },
+                {
+                  label: TEXTES.cheptel.naissances.carnetLivretBouton,
+                  icon: 'book-outline',
+                  onPress: () => exporterCarnetMiseBasPdf('livret').catch(() => undefined),
+                },
+              ]}
+            />
+          ),
+        }}
+      />
       <LigneFiltres>
         <YearPicker
           annees={annees}
@@ -200,16 +197,6 @@ export default function Naissances() {
         )}
       />
       )}
-      {/* Déclarer une naissance : le bouton + en bas à droite, sous le pouce. */}
-      <Fab
-        options={[
-          {
-            label: TEXTES.accueil.ferme.bulles.naissance,
-            icon: 'heart',
-            onPress: () => router.push(ROUTES.CHEPTEL_NAISSANCE_NOUVELLE as never),
-          },
-        ]}
-      />
     </Screen>
   );
 }

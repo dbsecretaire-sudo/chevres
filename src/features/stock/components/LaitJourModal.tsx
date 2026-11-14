@@ -1,3 +1,4 @@
+import { fondDeFenetre } from '@/shared/styles/fondDeFenetre';
 import { useEffect, useState } from 'react';
 import { Modal, Pressable, Text, View } from 'react-native';
 import { Button } from '@/shared/components/Button';
@@ -44,7 +45,7 @@ export function LaitJourModal({ visible, entree, onValider, onSupprimer, onFerme
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onFermer}>
-      <Pressable style={commonStyles.backdrop} onPress={onFermer}>
+      <Pressable style={fondDeFenetre()} onPress={onFermer}>
         <Pressable style={commonStyles.modalSheet} onPress={(e) => e.stopPropagation()}>
           <Text style={commonStyles.subheading}>{entree ? T.modifier : T.ajouter}</Text>
           <DateField label={T.date} required value={date} onChange={setDate} />

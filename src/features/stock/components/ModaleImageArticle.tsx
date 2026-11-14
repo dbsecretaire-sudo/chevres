@@ -1,3 +1,4 @@
+import { fondDeFenetre } from '@/shared/styles/fondDeFenetre';
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { ChampImageArticle } from '@/features/stock/components/ChampImageArticle';
@@ -21,7 +22,7 @@ export function ModaleImageArticle({
   };
   return (
     <Modal visible={!!article} transparent animationType="fade" onRequestClose={fermer}>
-      <Pressable style={commonStyles.backdrop} onPress={fermer}>
+      <Pressable style={fondDeFenetre()} onPress={fermer}>
         <Pressable style={[commonStyles.modalSheet, { maxHeight: '92%' }]} onPress={(e) => e.stopPropagation()}>
           <Text style={commonStyles.subheading}>{article?.titre}</Text>
           <ScrollView style={{ flexShrink: 1 }}>

@@ -5,6 +5,8 @@ import { quitterRetour, useRetourContexte } from '@/shared/navigation/contexteRe
 import { ecranParEspeceSauf } from '@/features/etablissements/components/EcranParEspece';
 import { useEtablissement } from '@/features/etablissements/context/EtablissementContext';
 import { enteteBureau } from '@/bureau/FlecheRetourBureau';
+import { MenuCategoriesContact } from '@/features/contacts/components/MenuCategoriesContact';
+import { MenuStocks } from '@/features/stock/components/MenuStocks';
 import { colors } from '@/shared/theme/colors';
 import { TEXTES } from '@/shared/textes';
 
@@ -44,7 +46,10 @@ export default function ComptabiliteLayout() {
       <Stack.Screen name="index" options={{ title: TEXTES.commun.general.comptabilite }} />
       <Stack.Screen name="liste" options={{ title: TEXTES.comptabilite.accueil.ecritures }} />
       <Stack.Screen name="inventaire" options={{ title: TEXTES.comptabilite.accueil.inventaire.titre }} />
-      <Stack.Screen name="stocks" options={{ title: TEXTES.comptabilite.accueil.inventaire.stocks }} />
+      <Stack.Screen
+        name="stocks"
+        options={{ title: TEXTES.comptabilite.accueil.inventaire.stocks, headerRight: () => <MenuStocks /> }}
+      />
       <Stack.Screen name="stock-historique" options={{ title: TEXTES.stock.historique.titre }} />
       <Stack.Screen name="stock-statistiques" options={{ title: TEXTES.stock.statistiques.titre }} />
       <Stack.Screen name="stock-structure" options={{ title: TEXTES.stock.structure.titre }} />
@@ -87,7 +92,11 @@ export default function ComptabiliteLayout() {
       <Stack.Screen name="tva" options={{ title: TEXTES.comptabilite.accueil.tva.titre }} />
       <Stack.Screen
         name="contacts/index"
-        options={{ title: TEXTES.contacts.titre, headerLeft: flecheOrganisation ?? enteteBureau() }}
+        options={{
+          title: TEXTES.contacts.titre,
+          headerLeft: flecheOrganisation ?? enteteBureau(),
+          headerRight: () => <MenuCategoriesContact />,
+        }}
       />
       <Stack.Screen
         name="contacts/nouveau"

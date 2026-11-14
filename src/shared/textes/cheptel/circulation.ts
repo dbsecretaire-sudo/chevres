@@ -45,6 +45,7 @@ export const circulationTextes = {
   /** Le bouton qui crée la vente du départ, au nom de l'acheteur (le détenteur d'arrivée). */
   facturerLeDepart: 'Facturer ce départ au détenteur d’arrivée',
   facturerApresDocument: 'Déposez d’abord le document de circulation : il est obligatoire avant la facture.',
+  voirLEcriture: 'Voir l’écriture de cette vente',
   aide: 'Pré-rempli d’après la vente, pour exemple : à recopier sur la liasse officielle de la Chambre d’agriculture.',
   fichier: 'document_circulation',
   exemple: 'EXEMPLE',

@@ -3,7 +3,8 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { noterAEnvoyer } from '@/shared/storage/aEnvoyer';
 import { enregistrerEtapeAccueil, lireArchiveCommercial } from '@/features/commercial/repository';
-import { etapesAccueilManquantes } from '@/features/commercial/services/accueilPublic';
+import { contratResponsabiliteCivile, etapesAccueilManquantes } from '@/features/commercial/services/accueilPublic';
+import { useAppSettings } from '@/features/settings/context/AppSettingsContext';
 import type { ArchiveCommercial } from '@/features/commercial/types';
 import { ListeDeChoix } from '@/features/production/simple/ListeDeChoix';
 import { Button } from '@/shared/components/Button';
@@ -31,6 +32,9 @@ export function AccueilPublicSimple({ onTerminer }: { onTerminer: () => void }) 
   const [archive, setArchive] = useState<ArchiveCommercial | null>(null);
   const [choisie, setChoisie] = useState<string | null>(null);
   const [fait, setFait] = useState(false);
+  // L'assurance est faite par le contrat de responsabilité civile saisi dans les assurances.
+  const { settings } = useAppSettings();
+  const contratRC = contratResponsabiliteCivile(settings.exploitation?.contratsAssurance);
   const [date, setDate] = useState('');
   const [reference, setReference] = useState('');
   const [enCours, setEnCours] = useState(false);
@@ -89,7 +93,7 @@ export function AccueilPublicSimple({ onTerminer }: { onTerminer: () => void }) 
     );
   }
 
-  const manque = archive ? etapesAccueilManquantes(archive) : [];
+  const manque = archive ? etapesAccueilManquantes(archive, !!contratRC) : [];
   return (
     <ScrollView contentContainerStyle={{ padding: 16, gap: 16 }}>
       <Text style={styles.titre}>{T.titre}</Text>

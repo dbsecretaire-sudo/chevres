@@ -24,6 +24,7 @@ import {
 import type { DocumentIdentification } from '@/features/identification/types';
 import { TYPES_FICHIERS_ACCEPTES } from '@/shared/constants/fichiers';
 import { NATURE_DOCUMENT_IDENTIFICATION } from '@/shared/constants/identification';
+import { ETAPES_ATELIER } from '@/shared/constants/cadreAtelier';
 import { AccentColorProvider } from '@/shared/theme/AccentColorContext';
 import { colors } from '@/shared/theme/colors';
 import { commonStyles } from '@/shared/styles/commonStyles';
@@ -46,6 +47,8 @@ export default function FicheDocumentIdentification() {
   const [nature, setNature] = useState<DocumentIdentification['nature']>(NATURE_DOCUMENT_IDENTIFICATION[0]);
   const [date, setDate] = useState(todayISO());
   const [notes, setNotes] = useState('');
+  /** Le dossier du cadre réglementaire (vide : sans dossier). */
+  const [dossier, setDossier] = useState('');
   const [fichiers, setFichiers] = useState<PieceJointe[]>([]);
   /** Les fichiers retirés : leur copie n'est effacée de l'appareil qu'à l'enregistrement. */
   const [retires, setRetires] = useState<PieceJointe[]>([]);
@@ -62,6 +65,7 @@ export default function FicheDocumentIdentification() {
       setNature(document.nature);
       setDate(document.date);
       setNotes(document.notes ?? '');
+      setDossier(document.dossier ?? '');
       setFichiers(document.fichiers ?? []);
       setCharge(true);
     });
@@ -101,6 +105,7 @@ export default function FicheDocumentIdentification() {
       date,
       notes: notes.trim() || undefined,
       fichiers: fichiers.length > 0 ? fichiers : undefined,
+      dossier: dossier || undefined,
     });
     for (const piece of retires) await supprimerPiece(piece);
     if (auto) setRetires([]);
@@ -111,7 +116,7 @@ export default function FicheDocumentIdentification() {
   // Un document existant : tout changement s'enregistre tout seul.
   useEnregistrementAuto({
     actif: existant && charge,
-    signature: JSON.stringify([titre, nature, date, notes, fichiers]),
+    signature: JSON.stringify([titre, nature, date, notes, dossier, fichiers]),
     enregistrer: () => enregistrer(true),
   });
 
@@ -148,6 +153,18 @@ export default function FicheDocumentIdentification() {
           value={nature}
           onChange={setNature}
           options={NATURE_DOCUMENT_IDENTIFICATION.map((valeur) => ({ value: valeur, label: T.nature[valeur] }))}
+        />
+        <SelectField
+          label={T.dossiers.champ}
+          value={dossier}
+          onChange={setDossier}
+          options={[
+            { value: '', label: T.dossiers.aucunDossier },
+            ...ETAPES_ATELIER.map((cle) => ({
+              value: cle,
+              label: TEXTES.exploitation.cadreAtelier.etapes[cle as keyof typeof TEXTES.exploitation.cadreAtelier.etapes].titre,
+            })),
+          ]}
         />
         <DateField label={T.fiche.date} required value={date} onChange={setDate} />
         <FormField

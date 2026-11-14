@@ -1,3 +1,4 @@
+import { fondDeFenetre } from '@/shared/styles/fondDeFenetre';
 import { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Button } from '@/shared/components/Button';
@@ -108,7 +109,7 @@ export function FenetreEstive({
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={commonStyles.backdrop} onPress={onClose}>
+      <Pressable style={fondDeFenetre()} onPress={onClose}>
         {/* Une feuille compacte : tout y tient sans défiler (les dates côte à côte, le gestionnaire seulement quand ce n'est pas soi-même). */}
         <Pressable style={[styles.feuille, compacte.feuille]}>
           <ScrollView contentContainerStyle={[styles.feuilleContenu, compacte.contenu]}>

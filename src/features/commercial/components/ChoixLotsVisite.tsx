@@ -1,3 +1,4 @@
+import { fondDeFenetre } from '@/shared/styles/fondDeFenetre';
 import { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import {
@@ -64,7 +65,7 @@ export function ChoixLotsVisite({
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onAnnuler}>
-      <Pressable style={commonStyles.backdrop} onPress={onAnnuler}>
+      <Pressable style={fondDeFenetre()} onPress={onAnnuler}>
         <Pressable style={commonStyles.modalSheet} onPress={(e) => e.stopPropagation()}>
           <Text style={commonStyles.subheading}>{T.choixTitre}</Text>
           <Text style={commonStyles.note}>{T.choixAide}</Text>

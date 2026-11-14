@@ -25,6 +25,7 @@ import { colors } from '@/shared/theme/colors';
 import { TEXTES } from '@/shared/textes';
 import { TableauContacts } from '@/features/contacts/components/TableauContacts';
 import { useDispositionComptable } from '@/shared/hooks/useDispositionComptable';
+import { comparerAlphabetique } from '@/shared/utils/personne';
 
 const T = TEXTES.contacts;
 /** Les puces de catégorie : toutes les catégories, ou celles dont le choix reste à faire. */
@@ -57,7 +58,12 @@ export default function ListeContacts() {
   const [choixOuvert, setChoixOuvert] = useState(false);
   /** La catégorie dépliée (son titre) : les autres restent repliées, une seule à la fois. */
   const [categorieOuverte, setCategorieOuverte] = useState<string | null>(null);
-  const { categories, idsConnus } = useCategoriesContact();
+  const { categories: categoriesDuCarnet, idsConnus } = useCategoriesContact();
+  /** Toutes les catégories, dans l'ordre alphabétique (« Général » compris). */
+  const categories = useMemo(
+    () => [...categoriesDuCarnet].sort((a, b) => comparerAlphabetique(a.nom, b.nom)),
+    [categoriesDuCarnet],
+  );
 
   /** Ce que dit la ligne d'un contact : recettes et/ou dépenses, sa catégorie (ou « à choisir »), ses coordonnées. */
   const sousTitreDe = (c: Contact): string => {

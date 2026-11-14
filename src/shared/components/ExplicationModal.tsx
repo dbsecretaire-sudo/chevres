@@ -1,3 +1,4 @@
+import { fondDeFenetre } from '@/shared/styles/fondDeFenetre';
 import { Linking, Modal, Pressable, ScrollView, Text } from 'react-native';
 import { ImageZoomable } from '@/shared/components/ImageZoomable';
 import { Button } from '@/shared/components/Button';
@@ -28,7 +29,7 @@ interface Props {
 export function ExplicationModal({ visible, titre, explication, onClose }: Props) {
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={commonStyles.backdrop} onPress={onClose}>
+      <Pressable style={fondDeFenetre()} onPress={onClose}>
         <Pressable style={commonStyles.modalSheet} onPress={(e) => e.stopPropagation()}>
           <Text style={commonStyles.subheading}>{titre}</Text>
           <ScrollView style={commonStyles.listeDeFenetre} contentContainerStyle={commonStyles.gap10}>

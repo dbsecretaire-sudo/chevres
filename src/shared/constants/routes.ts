@@ -173,6 +173,13 @@ export const ROUTES = {
   PRODUCTION_LOTS: '/production/lots',
   /** Les analyses d'un produit fini (`produit` : fromage, charcuterie, plat ou savon), et une analyse (nouvelle sans identifiant, sinon modifiée). */
   analysesProduit: (produit: string) => `/production/analyses-produit?produit=${produit}` as const,
+  /** Les critères d'analyse d'un produit (`produit`) : ceux que ses analyses notent, à ajouter ou à retirer. */
+  criteresAnalyses: (produit: string) => `/production/criteres-analyses?produit=${produit}` as const,
+  /** Un critère personnalisé d'un produit : nouveau sans identifiant, sinon celui dont on donne l'identifiant. */
+  critereAnalyse: (produit: string, id?: string) => `/production/critere-analyse?produit=${produit}${id ? `&id=${id}` : ''}` as const,
+  /** Un contrôle d'un produit : nouveau sans identifiant, sinon celui dont on donne l'identifiant. */
+  controleProduit: (produit: string, id?: string) =>
+    `/production/controle-produit?produit=${produit}${id ? `&id=${id}` : ''}` as const,
   analyseProduit: (produit: string, id?: string, fabrication?: string) =>
     `/production/analyse-produit?produit=${produit}${id ? `&id=${id}` : ''}${fabrication ? `&fabrication=${encodeURIComponent(fabrication)}` : ''}` as const,
   /** La bibliothèque de recettes de l'atelier (fromages, charcuterie, plats préparés, savons). */

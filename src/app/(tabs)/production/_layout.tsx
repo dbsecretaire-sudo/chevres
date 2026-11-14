@@ -159,6 +159,9 @@ export default function ProductionLayout() {
         options={{ title: TEXTES.analysesProduits.registre.titre, headerLeft: enteteDuBatiment() }}
       />
       <Stack.Screen name="analyse-produit" options={{ title: TEXTES.analysesProduits.modifier }} />
+      <Stack.Screen name="criteres-analyses" options={{ title: TEXTES.analysesProduits.criteres.titre }} />
+      <Stack.Screen name="critere-analyse" options={{ title: TEXTES.analysesProduits.criteres.titreCritere }} />
+      <Stack.Screen name="controle-produit" options={{ title: TEXTES.analysesProduits.controles.titre }} />
       <Stack.Screen name="lot-abattoir" options={{ title: TEXTES.cheptel.lots.depart.titre }} />
       <Stack.Screen name="documents-gds" options={{ title: TEXTES.gds.documents.titre }} />
       <Stack.Screen name="flotte" options={{ title: TEXTES.flotte.titre }} />

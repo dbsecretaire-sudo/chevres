@@ -1,3 +1,4 @@
+import { fondDeFenetre } from '@/shared/styles/fondDeFenetre';
 import { Modal, Pressable, Text, View } from 'react-native';
 import { Button } from '@/shared/components/Button';
 import { commonStyles } from '@/shared/styles/commonStyles';
@@ -17,7 +18,7 @@ interface Props {
 export function InfoModal({ visible, title, message, onClose }: Props) {
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={commonStyles.backdrop} onPress={onClose}>
+      <Pressable style={fondDeFenetre()} onPress={onClose}>
         <View style={commonStyles.modalSheet}>
           <Text style={commonStyles.subheading}>{title}</Text>
           {message ? <Text style={commonStyles.message}>{message}</Text> : null}

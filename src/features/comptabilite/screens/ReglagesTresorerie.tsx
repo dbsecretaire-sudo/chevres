@@ -1,5 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Alert, Pressable, Text, View } from 'react-native';
+import { ListeFichiers } from '@/features/fichiers/components/ListeFichiers';
+import { choisirFichiers, rangerFichier, supprimerPiece } from '@/features/fichiers/services/pieces';
+import type { PieceJointe } from '@/features/fichiers/types';
+import { TYPES_FICHIERS_ACCEPTES } from '@/shared/constants/fichiers';
 import { Ionicons } from '@expo/vector-icons';
 import { Screen } from '@/shared/components/Screen';
 import { Button } from '@/shared/components/Button';
@@ -46,6 +50,11 @@ interface SaisieContrat {
   prime: string;
   periodicite: PeriodiciteAssurance;
   prochaineEcheance: string;
+  /** Le contrat de responsabilité civile : le cadre réglementaire de l'accueil du public le lit. */
+  responsabiliteCivile: boolean;
+  numero: string;
+  debut: string;
+  fichiers: PieceJointe[];
 }
 
 interface Saisie {
@@ -84,6 +93,10 @@ export default function ReglagesTresorerie() {
       prime: enTexte(c.prime),
       periodicite: c.periodicite,
       prochaineEcheance: c.prochaineEcheance,
+      responsabiliteCivile: !!c.responsabiliteCivile,
+      numero: c.numero ?? '',
+      debut: c.debut ?? '',
+      fichiers: c.fichiers ?? [],
     })),
     emprunts: (infos?.emprunts ?? []).map((e) => ({
       id: e.id,
@@ -137,6 +150,10 @@ export default function ReglagesTresorerie() {
                 nom: c.nom,
                 prime: nombreOuRien(c.prime) ?? 0,
                 periodicite: c.periodicite,
+                responsabiliteCivile: c.responsabiliteCivile || undefined,
+                numero: c.numero.trim() || undefined,
+                debut: c.debut || undefined,
+                fichiers: c.fichiers.length > 0 ? c.fichiers : undefined,
                 prochaineEcheance: c.prochaineEcheance,
               }))
             : undefined,
@@ -155,6 +172,26 @@ export default function ReglagesTresorerie() {
 
   const majContrat = (id: string, patch: Partial<SaisieContrat>) =>
     setSaisie((s) => ({ ...s, contrats: s.contrats.map((c) => (c.id === id ? { ...c, ...patch } : c)) }));
+  /** Les pièces du contrat : rangées dans l'appareil, puis gardées avec le contrat à l'enregistrement. */
+  const ajouterFichiersContrat = async (id: string) => {
+    try {
+      const nouveaux: PieceJointe[] = [];
+      for (const choisi of await choisirFichiers(TYPES_FICHIERS_ACCEPTES, true)) nouveaux.push(await rangerFichier(choisi));
+      setSaisie((s) => ({
+        ...s,
+        contrats: s.contrats.map((c) => (c.id === id ? { ...c, fichiers: [...c.fichiers, ...nouveaux] } : c)),
+      }));
+    } catch (erreur: unknown) {
+      Alert.alert(erreur instanceof Error ? erreur.message : TEXTES.fichiers.erreurAjout);
+    }
+  };
+  const retirerFichierContrat = async (id: string, piece: PieceJointe) => {
+    await supprimerPiece(piece);
+    setSaisie((s) => ({
+      ...s,
+      contrats: s.contrats.map((c) => (c.id === id ? { ...c, fichiers: c.fichiers.filter((f) => f.id !== piece.id) } : c)),
+    }));
+  };
   const majEmprunt = (id: string, patch: Partial<SaisieEmprunt>) =>
     setSaisie((s) => ({ ...s, emprunts: s.emprunts.map((e) => (e.id === id ? { ...e, ...patch } : e)) }));
 
@@ -267,6 +304,20 @@ export default function ReglagesTresorerie() {
                   value={c.prochaineEcheance}
                   onChange={(prochaineEcheance) => majContrat(c.id, { prochaineEcheance })}
                 />
+                <Checkbox
+                  label={T.responsabiliteCivile}
+                  value={c.responsabiliteCivile}
+                  onChange={(responsabiliteCivile) => majContrat(c.id, { responsabiliteCivile })}
+                />
+                <FormField label={T.numeroContrat} value={c.numero} onChangeText={(numero) => majContrat(c.id, { numero })} />
+                <DateField label={T.debutContrat} value={c.debut} onChange={(debut) => majContrat(c.id, { debut })} />
+                <ListeFichiers
+                  titre={T.fichiersContrat}
+                  libelleAjout={T.ajouterFichierContrat}
+                  pieces={c.fichiers}
+                  onAjouter={() => ajouterFichiersContrat(c.id)}
+                  onRetirer={(piece) => retirerFichierContrat(c.id, piece)}
+                />
                 <Button variant="danger" label={T.supprimerContrat} onPress={() => setContratASupprimer(c.id)} />
               </View>
             </Card>
@@ -300,6 +351,10 @@ export default function ReglagesTresorerie() {
                     prime: enTexte(p.prime),
                     periodicite: p.periodicite,
                     prochaineEcheance: p.prochaineEcheance ?? todayISO(),
+                    responsabiliteCivile: false,
+                    numero: '',
+                    debut: '',
+                    fichiers: [],
                   },
                 ],
               }));
@@ -324,7 +379,7 @@ export default function ReglagesTresorerie() {
             ...s,
             contrats: [
               ...s.contrats,
-              { id: generateId(), nom, prime: '', periodicite: 'annuelle', prochaineEcheance: todayISO() },
+              { id: generateId(), nom, prime: '', periodicite: 'annuelle', prochaineEcheance: todayISO(), responsabiliteCivile: false, numero: '', debut: '', fichiers: [] },
             ],
           }));
           setContratAjoutOuvert(false);

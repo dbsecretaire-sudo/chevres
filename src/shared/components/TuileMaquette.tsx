@@ -21,6 +21,8 @@ interface Props {
   alerte?: boolean;
   /** Une ligne sous le titre (« 3 saisies en attente », « 236 chèvres »). */
   detail?: string;
+  /** Le nombre de pages que la tuile ouvre, écrit sous le détail (« 4 pages »). */
+  pages?: number;
   /** Rien à faire pour le moment : la tuile est grisée et ne réagit pas. */
   desactive?: boolean;
   /** La tuile prend toute la largeur. */
@@ -41,6 +43,7 @@ export function TuileMaquette({
   nombre,
   alerte = false,
   detail,
+  pages,
   desactive = false,
   large = false,
   hauteur,
@@ -85,6 +88,11 @@ export function TuileMaquette({
           <Text style={[styles.nombreSimple, alerte ? styles.nombreAlerte : null, principale ? styles.blanc : null]}>{nombre}</Text>
         ) : null}
         {detail ? <Text style={[styles.detail, simple ? styles.centre : null, { color: couleurDetail }]}>{detail}</Text> : null}
+        {pages ? (
+          <Text style={[styles.detail, simple ? styles.centre : null, { color: couleurDetail }]}>
+            {pages === 1 ? '1 page' : `${pages} pages`}
+          </Text>
+        ) : null}
       </View>
     </Pressable>
   );

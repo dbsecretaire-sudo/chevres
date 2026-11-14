@@ -1,3 +1,4 @@
+import { fondDeFenetre } from '@/shared/styles/fondDeFenetre';
 import { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { Button } from '@/shared/components/Button';
@@ -176,7 +177,7 @@ export function ArticleStockModal({
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onAnnuler}>
-      <Pressable style={commonStyles.backdrop} onPress={onAnnuler}>
+      <Pressable style={fondDeFenetre()} onPress={onAnnuler}>
         {/* Dans une fenêtre peu haute, les champs défilent (sinon ils s'écrasent et seuls les boutons restent) ; le titre et les boutons ne bougent pas. */}
         <Pressable style={[commonStyles.modalSheet, { maxHeight: '92%' }]} onPress={(e) => e.stopPropagation()}>
           <Text style={commonStyles.subheading}>{titre}</Text>

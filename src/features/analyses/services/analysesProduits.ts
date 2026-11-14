@@ -1,4 +1,4 @@
-import type { AnalyseProduit, ProduitAnalyse, ResultatParametre } from '@/features/settings/settings';
+import type { AnalyseProduit, CritereAnalysePersonnalise, GradeCritere, ProduitAnalyse, ResultatParametre } from '@/features/settings/settings';
 
 /**
  * Les analyses des produits finis (fromage, charcuterie) : les autocontrôles microbiologiques d'un produit de la ferme. Les critères sont ceux du
@@ -12,6 +12,10 @@ export type TypeParametre = 'absence' | 'ufc';
 export interface ParametreAnalyse {
   id: string;
   type: TypeParametre;
+  /** Le nom d'un critère personnalisé (un germe de la liste n'en a pas : son nom vient des textes). */
+  nom?: string;
+  /** Un critère noté : chaque analyse porte son grade A, B ou C (et non un jugement d'après un seuil). */
+  grade?: boolean;
   /** Pour un dénombrement : le seuil de satisfaction (m) et le seuil limite (M), en UFC/g. Sans eux, le résultat se note sans être jugé. */
   m?: number;
   M?: number;
@@ -52,12 +56,68 @@ export const PARAMETRES: Record<ProduitAnalyse, readonly ParametreAnalyse[]> = {
   ],
 };
 
+/** Les germes communs aux produits alimentaires : analysés d'office ; les autres de la liste s'ajoutent dans la roue du registre. */
+export const GERMES_COMMUNS: readonly string[] = ['listeria', 'salmonelle', 'staphylocoques', 'ecoli'];
+
+/**
+ * Les germes à analyser pour un produit : ceux qu'on a choisis (à défaut, les germes communs ; un savon garde tous les siens). Les germes
+ * viennent de la liste complète du produit (PARAMETRES), dans son ordre.
+ */
+export function criteresDuProduit(
+  produit: ProduitAnalyse,
+  choisis?: readonly string[],
+  personnalises: readonly CritereAnalysePersonnalise[] = [],
+): ParametreAnalyse[] {
+  const tous: ParametreAnalyse[] = [
+    ...PARAMETRES[produit],
+    // Un critère personnalisé est un résultat décimal ; avec grade, chaque analyse porte en plus sa lettre A, B ou C.
+    ...personnalises.map((c) => ({ id: c.id, type: 'ufc' as const, nom: c.nom, grade: c.note })),
+  ];
+  const ids = choisis ?? (produit === 'savon' ? PARAMETRES[produit].map((p) => p.id) : GERMES_COMMUNS);
+  return tous.filter((p) => ids.includes(p.id));
+}
+
+/** Les réglages de l'exploitation qui portent les critères : les germes choisis par produit, et les critères personnalisés. */
+export interface ReglagesCriteres {
+  criteresAnalyses?: Partial<Record<ProduitAnalyse, string[]>>;
+  criteresPersonnalises?: Partial<Record<ProduitAnalyse, CritereAnalysePersonnalise[]>>;
+}
+
+/** Les critères d'un produit d'après les réglages : ceux qu'il analyse, dans l'ordre de la liste puis des personnalisés. */
+export function criteresDeLExploitation(produit: ProduitAnalyse, reglages: ReglagesCriteres | undefined): ParametreAnalyse[] {
+  return criteresDuProduit(produit, reglages?.criteresAnalyses?.[produit], reglages?.criteresPersonnalises?.[produit]);
+}
+
+/** Les réglages sans un critère : retiré de ceux que le produit analyse, et supprimé de ses personnalisés s'il en est un. */
+export function sansCritere(reglages: ReglagesCriteres | undefined, produit: ProduitAnalyse, id: string): Required<ReglagesCriteres> {
+  const restants = criteresDeLExploitation(produit, reglages)
+    .map((p) => p.id)
+    .filter((x) => x !== id);
+  return {
+    criteresAnalyses: { ...reglages?.criteresAnalyses, [produit]: restants },
+    criteresPersonnalises: {
+      ...reglages?.criteresPersonnalises,
+      [produit]: (reglages?.criteresPersonnalises?.[produit] ?? []).filter((c) => c.id !== id),
+    },
+  };
+}
+
 /** Le produit d'analyse d'un paramètre d'adresse (`?produit=`) : le fromage quand il est absent ou inconnu. */
 export const produitAnalyse = (valeur: string | undefined): ProduitAnalyse =>
   valeur === 'charcuterie' || valeur === 'plat' || valeur === 'savon' ? valeur : 'fromage';
 
 /** Le jugement d'un résultat : conforme, à surveiller (entre les deux seuils), ou non conforme. */
 export type Verdict = 'conforme' | 'surveiller' | 'non_conforme';
+
+/** Les grades d'un critère noté, dans l'ordre où on les propose. */
+export const GRADES_CRITERE: readonly GradeCritere[] = ['A', 'B', 'C'];
+
+/** Le verdict d'un grade : A conforme, B à surveiller, C non conforme (comme les grades du lait). */
+export const VERDICT_PAR_GRADE: Record<GradeCritere, Verdict> = {
+  A: 'conforme',
+  B: 'surveiller',
+  C: 'non_conforme',
+};
 
 const GRAVITE: Record<Verdict, number> = { conforme: 0, surveiller: 1, non_conforme: 2 };
 
@@ -74,10 +134,19 @@ export function evaluer(parametre: ParametreAnalyse, resultat: ResultatParametre
 }
 
 /** Le jugement d'une analyse : le pire de ceux de ses paramètres ; rien quand aucun n'est jugé. */
-export function verdictDeLAnalyse(analyse: Pick<AnalyseProduit, 'produit' | 'resultats'>): Verdict | undefined {
+export function verdictDeLAnalyse(
+  analyse: Pick<AnalyseProduit, 'produit' | 'resultats' | 'grades'>,
+  criteres: readonly ParametreAnalyse[] = PARAMETRES[analyse.produit],
+): Verdict | undefined {
   let pire: Verdict | undefined;
-  for (const parametre of PARAMETRES[analyse.produit]) {
-    const verdict = evaluer(parametre, analyse.resultats[parametre.id]);
+  for (const parametre of criteres) {
+    // Un critère noté se juge sur son grade ; les autres, sur leur résultat et les repères du produit.
+    const lettre = analyse.grades?.[parametre.id];
+    const verdict = parametre.grade
+      ? lettre
+        ? VERDICT_PAR_GRADE[lettre]
+        : undefined
+      : evaluer(parametre, analyse.resultats[parametre.id]);
     if (verdict && (!pire || GRAVITE[verdict] > GRAVITE[pire])) pire = verdict;
   }
   return pire;

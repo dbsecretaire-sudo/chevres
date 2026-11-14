@@ -1,3 +1,4 @@
+import { fondDeFenetre } from '@/shared/styles/fondDeFenetre';
 import { useMemo, useState } from 'react';
 import { comparerAlphabetique } from '@/shared/utils/personne';
 import { FlatList, Modal, Pressable, Text, TextInput, View } from 'react-native';
@@ -136,7 +137,7 @@ export function SelectModal<T extends string>({
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={fermer}>
-      <Pressable style={commonStyles.backdrop} onPress={fermer}>
+      <Pressable style={fondDeFenetre()} onPress={fermer}>
         <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()} {...LISTE_DEROULANTE}>
           {/* Une liste en groupes porte déjà ses titres : celui de la fenêtre ferait doublon. */}
           {options.some((o) => o.groupe) && !avecPuces && !parCategories ? null : (

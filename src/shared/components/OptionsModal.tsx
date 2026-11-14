@@ -1,10 +1,10 @@
+import { fondDeFenetre } from '@/shared/styles/fondDeFenetre';
 import type { ComponentProps } from 'react';
 import { Modal, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '@/shared/theme/colors';
 import { LISTE_DEROULANTE, TITRE_LISTE_DEROULANTE } from '@/shared/utils/listeDeroulante';
 import { styles } from '@/shared/styles/components/OptionsModal.styles';
-import { commonStyles } from '@/shared/styles/commonStyles';
 
 export interface Option {
   label: string;
@@ -27,7 +27,7 @@ export function OptionsModal({ visible, onClose, title, options }: Props) {
   const { height } = useWindowDimensions();
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={commonStyles.backdrop} onPress={onClose}>
+      <Pressable style={fondDeFenetre()} onPress={onClose}>
         <View style={styles.sheet} {...LISTE_DEROULANTE}>
           {title ? <Text style={styles.modalTitle} {...TITRE_LISTE_DEROULANTE}>{title}</Text> : null}
           <ScrollView style={{ maxHeight: height * 0.7 }} showsVerticalScrollIndicator>

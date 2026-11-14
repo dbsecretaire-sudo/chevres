@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
+import { MenusRepliables } from '@/features/accueil/components/MenusRepliables';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
@@ -208,6 +209,7 @@ export default function ListesDeChoix() {
     return (
       <Screen>
         <Text style={commonStyles.note}>{T.intro}</Text>
+        <MenusRepliables>
         <GroupeAccueil titre={T.assuranceDe}>
           <Text style={commonStyles.note}>{T.assuranceAide}</Text>
           {tableau('objetsAssurance', objets, true)}
@@ -223,6 +225,7 @@ export default function ListesDeChoix() {
           {tableau('categoriesDepense', categories, false)}
           <Fab options={[{ label: T.nouvelleCategorie, icon: 'add', onPress: () => setEdition({}) }]} />
         </GroupeAccueil>
+        </MenusRepliables>
         <FenetreCategorieDepense
           key={edition ? (edition.choix?.id ?? 'nouvelle') : 'fermee'}
           visible={!!edition}
@@ -268,6 +271,7 @@ export default function ListesDeChoix() {
     <Screen>
       <Text style={commonStyles.note}>{T.intro}</Text>
 
+      <MenusRepliables>
       <GroupeAccueil titre={T.assuranceDe}>
         <Text style={commonStyles.note}>{T.assuranceAide}</Text>
         <View style={styles.bloc}>{objets.map((c) => ligne('objetsAssurance', c, true))}</View>
@@ -342,6 +346,7 @@ export default function ListesDeChoix() {
           />
         </View>
       </GroupeAccueil>
+      </MenusRepliables>
 
       <NomModal
         visible={!!aRenommer}

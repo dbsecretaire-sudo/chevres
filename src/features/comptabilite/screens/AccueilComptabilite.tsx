@@ -1,14 +1,13 @@
+import { View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Screen } from '@/shared/components/Screen';
-import { BlocLignes } from '@/shared/components/BlocListe';
-import { GroupeAccueil } from '@/features/accueil/components/GroupeAccueil';
-import { MenusRepliables } from '@/features/accueil/components/MenusRepliables';
-import { ListRow } from '@/shared/components/ListRow';
 import { AncreVisite } from '@/shared/components/AncreVisite';
+import { TuileMaquette } from '@/shared/components/TuileMaquette';
+import { TuilesDeGroupes } from '@/features/accueil/components/GroupeDeTuiles';
 import { SelecteurEspece } from '@/features/etablissements/components/SelecteurEspece';
 import { useOuvrir } from '@/shared/navigation/useOuvrir';
 import { ROUTES } from '@/shared/constants/routes';
-import { useAccueilEnDeuxColonnes, useLigneActive } from '@/bureau/colonnes';
+import { useAccueilEnDeuxColonnes } from '@/bureau/colonnes';
 import { inventaireAccessible } from '@/features/settings/utils/rubriques';
 import { TEXTES } from '@/shared/textes';
 
@@ -22,7 +21,6 @@ const G = T.groupes;
  */
 export default function AccueilComptabilite() {
   const ouvrir = useOuvrir();
-  const estActive = useLigneActive();
   // Deux colonnes : le menu est déjà à gauche, la colonne de droite montre les écritures.
   const redirection = useAccueilEnDeuxColonnes(ROUTES.COMPTABILITE_LISTE);
   if (redirection) return redirection;
@@ -86,7 +84,6 @@ export default function AccueilComptabilite() {
       route: ROUTES.COMPTES_PCG,
     },
     { cle: 'plan', titre: TEXTES.comptesPcg.planGeneral.titre, icone: 'book', route: ROUTES.PLAN_COMPTABLE },
-    { cle: 'flotte', titre: TEXTES.flotte.titre, aide: 'Les véhicules de l’exploitation et leurs assurances', icone: 'car', route: ROUTES.FLOTTE },
   ];
   const technique: Rubrique[] = [
     {
@@ -98,34 +95,46 @@ export default function AccueilComptabilite() {
     },
   ];
   const groupes = [
-    { titre: G.ecritures, lignes: ecritures },
     { titre: G.pilotage, lignes: pilotage },
     { titre: G.declarations, lignes: declarations },
-    { titre: 'Comptes et véhicules', lignes: comptesEtVehicules },
+    { titre: 'Comptes PCG', lignes: comptesEtVehicules },
     { titre: G.technique, lignes: technique },
   ];
   return (
     <Screen>
       <SelecteurEspece />
-      <MenusRepliables>
-        {groupes.map((groupe) => (
-          <GroupeAccueil key={groupe.titre} titre={groupe.titre}>
-            <BlocLignes>
-              {groupe.lignes.map((l) => (
-                <AncreVisite key={l.cle} id={`rubrique:${l.route}`}>
-                  <ListRow
-                    title={l.titre}
-                    subtitle={l.aide}
-                    icone={l.icone}
-                    actif={estActive(l.route)}
-                    onPress={() => ouvrir(l.route)}
-                  />
-                </AncreVisite>
-              ))}
-            </BlocLignes>
-          </GroupeAccueil>
+      {/* Les écritures et l'inventaire : chacun une tuile qui ouvre directement sa page, deux par ligne. */}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+        {ecritures.map((l) => (
+          <AncreVisite key={l.cle} id={`rubrique:${l.route}`} style={{ width: '48%' }}>
+            <TuileMaquette
+              variante="avance"
+              large
+              libelle={l.titre}
+              detail={l.aide}
+              icone={(couleur) => <Ionicons name={l.icone} size={32} color={couleur} />}
+              onPress={() => ouvrir(l.route)}
+            />
+          </AncreVisite>
         ))}
-      </MenusRepliables>
+      </View>
+      {/* Chaque groupe est un titre et ses tuiles, en deux colonnes (comme la page Visites). */}
+      <TuilesDeGroupes
+        groupes={groupes
+          .filter((g) => g.lignes.length > 0)
+          .map((groupe) => ({
+            titre: groupe.titre,
+            icone: groupe.lignes[0].icone,
+            tuiles: groupe.lignes.map((l) => ({
+              cle: l.cle,
+              titre: l.titre,
+              aide: l.aide,
+              icone: l.icone,
+              ancre: `rubrique:${l.route}`,
+              onPress: () => ouvrir(l.route),
+            })),
+          }))}
+      />
     </Screen>
   );
 }

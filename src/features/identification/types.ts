@@ -13,4 +13,6 @@ export interface DocumentIdentification {
   date: string;
   notes?: string;
   fichiers?: PieceJointe[];
+  /** Le dossier du cadre réglementaire auquel le document se range (une démarche de l'atelier), ou rien (sans dossier). */
+  dossier?: string;
 }

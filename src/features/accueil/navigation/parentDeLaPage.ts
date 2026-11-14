@@ -19,6 +19,11 @@ const PAGES_DE_L_ACCUEIL: Record<string, string> = {
   '/cheptel/boucle-detail': ROUTES.santeControlesOnglet(FAMILLE_CONTROLE.ANIMAUX, FAMILLE_CONTROLE.BOUCLES),
   '/cheptel/boucles-sorte': ROUTES.santeControlesOnglet(FAMILLE_CONTROLE.ANIMAUX, FAMILLE_CONTROLE.BOUCLES),
   '/cheptel/traitements': '/',
+  // La flotte est sur l'accueil : sa flèche y revient.
+  '/production/flotte': '/',
+  // Les documents d'identification sont dans Ferme › Documents › Administratif : la liste revient aux Documents, et une fiche à la liste.
+  '/documents-identification': '/rubrique/documents',
+  '/document-identification': '/documents-identification',
   '/commercial/partenaires': '/',
   '/rappels': '/',
   '/rappels-historique': '/rappels',
@@ -45,8 +50,11 @@ const LIEUX_DU_CHEPTEL = ['animaux'];
 const COMMERCIAL_DES_VISITES = ['/commercial/visite', '/commercial/visites-simple', '/commercial/visite-simple', '/commercial/agritourisme', '/commercial/formules', '/commercial/formule', '/commercial/formules-simple', '/commercial/accueil-public', '/commercial/accueil-public-simple', '/commercial/groupes'];
 
 /** La page d'où l'on vient pour une page donnée ; rien pour une page racine. */
-export function parentDeLaPage(adresse: string, lieu?: string): string | undefined {
+export function parentDeLaPage(adresse: string, lieu?: string, famille?: string): string | undefined {
   if (PAGES_RACINES.includes(adresse)) return undefined;
+  // Les analyses (la qualité du lait, la liste d'une catégorie, une analyse) reviennent au registre des analyses.
+  if (adresse.endsWith('/liste') && famille === FAMILLE_CONTROLE.LAITIER) return ROUTES.PRODUCTION_REGISTRE_ANALYSES;
+  if (adresse === '/production/analyses-produit' || adresse === '/production/analyse-produit') return ROUTES.PRODUCTION_REGISTRE_ANALYSES;
   if (adresse in PAGES_DE_L_ACCUEIL) return PAGES_DE_L_ACCUEIL[adresse];
   // Les pages du Commerce (ventes, commandes, circuits, tarifs, viande) reviennent au Commerce ; celles des Documents, aux Documents.
   if (estUnEcranDeLaRubrique('commerce', adresse, lieu)) return '/rubrique/commerce';

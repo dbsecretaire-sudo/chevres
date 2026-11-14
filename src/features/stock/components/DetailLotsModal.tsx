@@ -1,3 +1,4 @@
+import { fondDeFenetre } from '@/shared/styles/fondDeFenetre';
 import { useEffect, useState } from 'react';
 import { Modal, Pressable, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -146,7 +147,7 @@ export function DetailLotsModal({ visible, article, lots, sansLot, onChange, onF
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={fermer}>
-      <Pressable style={commonStyles.backdrop} onPress={fermer}>
+      <Pressable style={fondDeFenetre()} onPress={fermer}>
         <Pressable style={commonStyles.modalSheet} onPress={(e) => e.stopPropagation()}>
           <View style={commonStyles.rowSpaceBetween}>
             <View style={commonStyles.flex1}>

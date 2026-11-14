@@ -69,8 +69,8 @@ export function SectionRecetteContact({
         label={e.avecFacture ? TEXTES.comptabilite.nouvelleEcriture.avecFacture : TEXTES.comptabilite.nouvelleEcriture.sansFacture}
         onPress={() => {
           e.basculerAvecFacture();
-          // Avec facture, les animaux ont une boucle ; sans, ils n'en ont pas : ceux déjà choisis ne conviennent plus.
-          e.setAnimaux([]);
+          // Avec facture, les animaux ont une boucle ; sans, ils n'en ont pas : ceux déjà choisis ne conviennent plus (sauf ceux d'un départ verrouillé).
+          if (!e.departVerrouille) e.setAnimaux([]);
         }}
       />
     </View>
@@ -117,6 +117,7 @@ export function SectionRecetteContact({
                   reajustementPossible={e.reajustementPossible}
                   reajustement={e.reajustement}
                   onReajustement={e.setReajustement}
+                  facultatif={e.departVerrouille}
                 />
               </View>
             ) : (
@@ -130,10 +131,12 @@ export function SectionRecetteContact({
                     ? TEXTES.comptabilite.nouvelleEcriture.avecFacture
                     : TEXTES.comptabilite.nouvelleEcriture.sansFacture
                 }
+                // Un départ verrouillé : ses animaux ont des boucles, la vente reste déclarée.
+                disabled={e.departVerrouille}
                 onPress={() => {
                   e.basculerAvecFacture();
-                  // Avec facture, les animaux ont une boucle ; sans, ils n'en ont pas : ceux déjà choisis ne conviennent plus.
-                  e.setAnimaux([]);
+                  // Avec facture, les animaux ont une boucle ; sans, ils n'en ont pas : ceux déjà choisis ne conviennent plus (sauf ceux d'un départ verrouillé).
+                  if (!e.departVerrouille) e.setAnimaux([]);
                 }}
               />
             </View>

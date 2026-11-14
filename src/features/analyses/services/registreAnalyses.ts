@@ -1,4 +1,4 @@
-import { verdictDeLAnalyse, type Verdict } from '@/features/analyses/services/analysesProduits';
+import { verdictDeLAnalyse, type ParametreAnalyse, type Verdict } from '@/features/analyses/services/analysesProduits';
 import type { AnalyseProduit, ProduitAnalyse } from '@/features/settings/settings';
 import { estArticleSavon } from '@/features/stock/services/dossiersSavons';
 import { estArticleFromage, estArticlePlat } from '@/features/stock/services/lots';
@@ -48,6 +48,8 @@ export function fabricationsDuRegistre(
   archive: Pick<ArchiveStock, 'lots' | 'articles' | 'noms' | 'listes'>,
   analyses: readonly AnalyseProduit[] | undefined,
   produit: ProduitAnalyse,
+  /** Les critères du produit (ceux de ses réglages) : à défaut, ceux de la liste de base. */
+  criteres?: readonly ParametreAnalyse[],
 ): FabricationDuRegistre[] {
   const groupes = new Map<string, LotFromage[]>();
   for (const lot of archive.lots ?? []) {
@@ -67,7 +69,7 @@ export function fabricationsDuRegistre(
         numeros: plage(lots),
         nombreDeLots: lots.length,
         analyses: liees,
-        verdict: liees[0] ? verdictDeLAnalyse(liees[0]) : undefined,
+        verdict: liees[0] ? verdictDeLAnalyse(liees[0], criteres) : undefined,
       };
     })
     .sort((a, b) => b.date.localeCompare(a.date) || a.numeros.localeCompare(b.numeros));

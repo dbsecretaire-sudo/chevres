@@ -69,8 +69,8 @@ export function EnTeteApplication({ options, back, navigation, route }: PropsEnT
   // Le fil d'Ariane ne reste que pour le poste de comptabilité et Windows : sur le téléphone, le titre de la page suffit.
   const filAffiche = comptable || afficheBureau() ? fil : [];
   // Le Précédent : la page d'où l'on vient, lue dans une seule règle (parentDeLaPage). Une page racine n'en a pas.
-  const { lieu, retour: retourDeLAppelant } = useGlobalSearchParams<{ lieu?: string; retour?: string }>();
-  const parent = parentDeLaPage(adresse, lieu);
+  const { lieu, retour: retourDeLAppelant, famille } = useGlobalSearchParams<{ lieu?: string; retour?: string; famille?: string }>();
+  const parent = parentDeLaPage(adresse, lieu, famille);
   // Une page ouverte d'un bouton (la viande, depuis Chèvres) revient d'où l'on a cliqué ; sinon, le Précédent de la page.
   // Une page ouverte depuis une autre (le lot, depuis une vente) revient à celle qui l'a appelée : son adresse est dans `retour`.
   const retourDuTelephone = useRetour(() => {

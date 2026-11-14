@@ -5,7 +5,6 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { changerAffichage } from '@/bureau/changerAffichage';
 import type { MenuBureau as DefinitionMenu } from '@/bureau/pont';
-import { useAppSettings } from '@/features/settings/context/AppSettingsContext';
 import { partiesDuMenu } from '@/shared/navigation/filAriane';
 import { useMenusSections } from '@/shared/navigation/menusSections';
 import { menusDeLaFenetre, menusDuPoste } from '@/features/accueil/shell/structureMenus';
@@ -27,8 +26,8 @@ const MARGE_DU_BAS = 64;
 export function PastilleMenus({ compact = false }: { compact?: boolean }) {
   const entrees = useMenusSections();
   const router = useRouter();
-  const { settings } = useAppSettings();
-  const avecPlanDeLaFerme = !settings.exploitation?.accueilClassique;
+  // L'accueil de la ferme, en images, est le seul accueil.
+  const avecPlanDeLaFerme = true;
   const comptable = useDispositionComptable();
   /** Le menu déroulé (son libellé) : un seul à la fois. */
   const [deroule, setDeroule] = useState<string | null>(null);

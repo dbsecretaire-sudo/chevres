@@ -68,21 +68,22 @@ export function rappelsStockATourisme(
       cible: ROUTES.visiteAgritourisme(visite.id),
     });
   }
+  // Chaque commande ouverte est à préparer, qu'elle soit livrée bientôt ou plus tard (une ligne par commande, à la date de livraison ou de commande).
   for (const commande of commercial.commandes) {
-    const livraison = commande.livraisonPrevue;
-    if (!commandeOuverte(commande) || !livraison || livraison < aujourdhui || livraison > limite) continue;
+    if (!commandeOuverte(commande)) continue;
+    const echeance = commande.livraisonPrevue ?? commande.date;
     const parArticle = new Map<string, number>();
     for (const l of commande.lignes) parArticle.set(l.article, (parArticle.get(l.article) ?? 0) + l.quantite);
     const besoins = [...parArticle].map(([article, quantite]) => ({ article, quantite })).filter((b) => b.quantite > 0);
     if (besoins.length === 0) continue;
-    const id = `${GENRE_RAPPEL.STOCK_A_PREVOIR}:commande:${commande.id}@${livraison}`;
+    const id = `${GENRE_RAPPEL.STOCK_A_PREVOIR}:commande:${commande.id}@${echeance}`;
     if (valides.includes(id)) continue;
     const { detail, manque } = detailDesBesoins(besoins, niveaux, stock);
     rappels.push({
       id,
       genre: GENRE_RAPPEL.STOCK_A_PREVOIR,
-      libelle: T.commande(commande.client, formatDateShortFR(livraison)),
-      echeance: livraison,
+      libelle: T.commande(commande.client, formatDateShortFR(echeance)),
+      echeance,
       enRetard: manque,
       detail,
       cible: ROUTES.commande(commande.id),

@@ -2,14 +2,14 @@ import { useCallback, useMemo, useState } from 'react';
 import { useAdresseCourante } from '@/shared/hooks/useAdresseCourante';
 import { SelecteurEspece } from '@/features/etablissements/components/SelecteurEspece';
 import { Alert, FlatList, View } from 'react-native';
-import { Button } from '@/shared/components/Button';
 import { SelectModal } from '@/shared/components/SelectModal';
 import { exporterBordereauxPertePdf } from '@/features/export/documents/bordereauPertePdf';
 import { anneesDuSuivi } from '@/features/cheptel/services/suiviMouvements';
 import { deEspeceCourante } from '@/features/cheptel/utils/espece';
 import { CATEGORIE_STOCKAGE } from '@/shared/constants/stockage';
 import { loadAllYears } from '@/shared/storage/localStore';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { Stack, useFocusEffect, useRouter } from 'expo-router';
+import { MenuDePage } from '@/features/cheptel/components/MenuDePage';
 import { Screen } from '@/shared/components/Screen';
 import { Badge } from '@/shared/components/Badge';
 import { ListRow } from '@/shared/components/ListRow';
@@ -22,7 +22,6 @@ import type { Chevre } from '@/features/cheptel/types';
 import { currentYear, formatDateFR } from '@/shared/utils/dates';
 import { detailDeLAnimal, libelleChevre, statutLabel } from '@/features/cheptel/utils/chevreLabel';
 import { styles } from '@/shared/styles/cheptel/Historique.styles';
-import { commonStyles } from '@/shared/styles/commonStyles';
 import type { ValeurDe } from '@/shared/constants/valeurDe';
 import { TRI_HISTORIQUE } from '@/shared/constants/cheptel';
 import { ROUTES } from '@/shared/constants/routes';
@@ -96,16 +95,25 @@ export default function Historique() {
 
   return (
     <Screen scroll={false}>
+      {/* La roue du titre : les mouvements du troupeau, et les bordereaux de perte (un par jour où des animaux sont morts). */}
+      <Stack.Screen
+        options={{
+          headerRight: () => (
+            <MenuDePage
+              titre="Décès"
+              options={[
+                { label: 'Mouvements du troupeau', icon: 'swap-horizontal', onPress: () => router.push(ROUTES.rubrique('mouvement') as never) },
+                {
+                  label: TEXTES.cheptel.suiviMouvements.genererBordereaux,
+                  icon: 'document-text-outline',
+                  onPress: () => setChoixAnnee(true),
+                },
+              ]}
+            />
+          ),
+        }}
+      />
       <SelecteurEspece />
-      {/* Les bordereaux de perte : un par jour où des animaux sont morts, d'après l'historique. */}
-      <View style={commonStyles.topPadded}>
-        <Button
-          variant="secondary"
-          label={TEXTES.cheptel.suiviMouvements.genererBordereaux}
-          onPress={() => setChoixAnnee(true)}
-          disabled={annees.length === 0}
-        />
-      </View>
       {comptable ? null : (
       <View style={styles.filtre}>
         <SelectField

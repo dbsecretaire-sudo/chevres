@@ -1,3 +1,4 @@
+import { fondDeFenetre } from '@/shared/styles/fondDeFenetre';
 import { useEffect, useState } from 'react';
 import { Modal, Pressable, Text, View } from 'react-native';
 import { Button } from '@/shared/components/Button';
@@ -80,7 +81,7 @@ export function CoutInvestissementModal({ visible, investissement, reglage, onVa
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onFermer}>
-      <Pressable style={commonStyles.backdrop} onPress={onFermer}>
+      <Pressable style={fondDeFenetre()} onPress={onFermer}>
         <Pressable style={commonStyles.modalSheet} onPress={(e) => e.stopPropagation()}>
           <Text style={commonStyles.subheading}>{textes.titre}</Text>
           {champ(T.coutLabel, cout, setCout)}

@@ -1,3 +1,4 @@
+import { fondDeFenetre } from '@/shared/styles/fondDeFenetre';
 import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Button } from '@/shared/components/Button';
@@ -87,7 +88,7 @@ export function DetailUgbPrimes({
   const coef = (n: number) => String(n).replace('.', ',');
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onFermer}>
-      <Pressable style={commonStyles.backdrop} onPress={onFermer}>
+      <Pressable style={fondDeFenetre()} onPress={onFermer}>
         <Pressable style={commonStyles.modalSheet} onPress={(e) => e.stopPropagation()}>
           <Text style={commonStyles.subheading}>{T.titre}</Text>
           <ScrollView style={commonStyles.listeDeFenetre} contentContainerStyle={commonStyles.gap10}>

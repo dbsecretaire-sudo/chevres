@@ -50,6 +50,7 @@ export function GrilleDeTuiles({
           nombre={t.nombre}
           alerte={t.alerte}
           detail={t.detail}
+          pages={t.pages}
           hauteur={hauteurTuile}
           grande={grandes}
           icone={(couleur) =>

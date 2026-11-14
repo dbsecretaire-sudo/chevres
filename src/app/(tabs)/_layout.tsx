@@ -11,7 +11,6 @@ import { ROUTES } from '@/shared/constants/routes';
 import { productionActive } from '@/features/comptabilite/utils/recettes';
 import { ecranParEspeceSauf } from '@/features/etablissements/components/EcranParEspece';
 import { useEtablissement } from '@/features/etablissements/context/EtablissementContext';
-import { useAppSettings } from '@/features/settings/context/AppSettingsContext';
 import { EtablissementHeaderButton } from '@/features/etablissements/components/EtablissementHeaderButton';
 import { colors } from '@/shared/theme/colors';
 import { TEXTES } from '@/shared/textes';
@@ -24,6 +23,7 @@ import { ExigerConnexion } from '@/features/sync/ExigerConnexion';
 import { useRole } from '@/features/roles/context/RoleContext';
 import { ROLE } from '@/shared/constants/roles';
 import { titreDeLaRubrique } from '@/features/accueil/rubriques/rubriquesDuPlus';
+import { MenuCategoriesContact } from '@/features/contacts/components/MenuCategoriesContact';
 
 /** Les pages (cachées de la barre) qui font partie de l'Organisation : son onglet y reste en couleur. */
 const PAGES_ORGANISATION = [
@@ -56,8 +56,8 @@ function Onglets() {
   // Se réaffiche au changement d'espèce : les titres lisent le vocabulaire de l'espèce active.
   const { espece } = useEtablissement();
   // L'accueil « ferme » (un élevage) a ses propres boutons : la barre d'icônes du bas y est masquée, elle revient sur les autres écrans.
-  const { settings } = useAppSettings();
-  const accueilFerme = !settings.exploitation?.accueilClassique;
+  // L'accueil de la ferme, en images, est le seul accueil.
+  const accueilFerme = true;
   return (
     <Tabs
       // La flèche (ou le retour du téléphone) ramène à l'onglet d'où l'on vient, pas toujours à l'accueil.
@@ -183,7 +183,7 @@ function Onglets() {
         }}
       />
       {/* La rubrique « Contacts » : clients, fournisseurs, intervenants, abattoir et équarrissage. */}
-      <Tabs.Screen name="contacts" options={{ title: TEXTES.contacts.titre }} />
+      <Tabs.Screen name="contacts" options={{ title: TEXTES.contacts.titre, headerRight: () => <MenuCategoriesContact /> }} />
       {/* La rubrique « Visites » : le tourisme, séparé des ventes et des contacts. Elle est dans Plus sur le téléphone. */}
       <Tabs.Screen name="visites" options={{ title: 'Visites' }} />
       <Tabs.Screen
@@ -298,6 +298,7 @@ function Onglets() {
           title: TEXTES.identification.titre,
           // Un document revient à la liste des documents d'identification.
           headerLeft: () => <HeaderBackTo to={ROUTES.DOCUMENTS_IDENTIFICATION} />,
+          // (La liste elle-même revient aux Documents, voir parentDeLaPage.)
         }}
       />
       <Tabs.Screen

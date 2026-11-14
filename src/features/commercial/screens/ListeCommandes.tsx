@@ -102,6 +102,9 @@ export default function ListeCommandes() {
       ...ventes.filter((v) => c.venteIds?.includes(v.id)).flatMap((v) => idsDesAnimaux(v)),
     ]).size;
   const aPreparer = useMemo(() => totalAPreparer(commandes), [commandes]);
+  /** Une commande ouverte d'ici revient à cette liste, par le bouton précédent (et non à Commerce). */
+  const avecRetour = (adresse: string) =>
+    `${adresse}${adresse.includes('?') ? '&' : '?'}retour=${encodeURIComponent(ROUTES.COMMERCIAL_COMMANDES)}`;
 
   return (
     <Screen scroll={false}>
@@ -120,7 +123,7 @@ export default function ListeCommandes() {
             <Text style={commonStyles.lineBold}>{T.aPreparer.titre}</Text>
             {aPreparer.map((a) => (
               <Text key={a.article} style={commonStyles.line}>
-                {T.aPreparer.ligne(a.quantite, a.libelle)}
+                {a.nombre !== undefined ? T.aPreparer.ligneNombre(a.nombre, a.libelle) : T.aPreparer.ligne(a.quantite, a.libelle)}
               </Text>
             ))}
           </View>
@@ -148,7 +151,7 @@ export default function ListeCommandes() {
                   <Badge label={LABEL_STATUT_COMMANDE[item.statut]} color={couleurStatut(item.statut)} />
                 </View>
               }
-              onPress={() => router.push(ROUTES.commande(item.id) as never)}
+              onPress={() => router.push(avecRetour(ROUTES.commande(item.id)) as never)}
             />
           </LigneDeBloc>
         )}
@@ -158,7 +161,7 @@ export default function ListeCommandes() {
           {
             label: T.nouvelle,
             icon: 'add-circle',
-            onPress: () => router.push(ROUTES.COMMERCIAL_COMMANDE as never),
+            onPress: () => router.push(avecRetour(ROUTES.COMMERCIAL_COMMANDE) as never),
           },
         ]}
       />

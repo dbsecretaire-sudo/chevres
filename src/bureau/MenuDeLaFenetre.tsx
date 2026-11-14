@@ -3,7 +3,6 @@ import { useRouter } from 'expo-router';
 import { changerAffichage } from '@/bureau/changerAffichage';
 import { useVisiteGuidee } from '@/features/didacticiel/context/VisiteGuidee';
 import { useEtablissement } from '@/features/etablissements/context/EtablissementContext';
-import { useAppSettings } from '@/features/settings/context/AppSettingsContext';
 import { menusDeLApplication } from '@/features/accueil/shell/structureMenus';
 import { afficheBureau, modeAffichage, modeDeLaCommande } from '@/shared/utils/affichage';
 import { estBureau } from '@/shared/utils/plateforme';
@@ -15,8 +14,8 @@ import { estBureau } from '@/shared/utils/plateforme';
  */
 export function MenuDeLaFenetre() {
   const router = useRouter();
-  const { settings } = useAppSettings();
-  const accueilClassique = !!settings.exploitation?.accueilClassique;
+  // L'accueil de la ferme est le seul accueil : les menus sont ceux de la ferme.
+  const accueilClassique = false;
   // Les menus changent avec l'établissement (une entreprise n'a ni cheptel ni production) : on les redonne quand il change.
   const etablissement = useEtablissement();
   // Un choix de menu valide l'étape de la visite guidée qui demandait de l'ouvrir (même quand il mène à la page où l'on est déjà).

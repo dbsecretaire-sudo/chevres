@@ -30,14 +30,15 @@ describe('écrans terrain des zones de l’accueil', () => {
     for (const zone of ZONES_TERRAIN) {
       const tuiles = tuilesDuTerrain(zone, comptes());
       expect(new Set(tuiles.map((t) => t.cle)).size).toBe(tuiles.length);
-      expect(tuiles.every((t) => t.route.startsWith('/'))).toBe(true);
+      // « Gestion » déroule ses menus sur place : sa tuile n'a pas d'adresse.
+      expect(tuiles.every((t) => ['gestion', 'traitement', 'lots'].includes(t.cle) || t.route.startsWith('/'))).toBe(true);
     }
   });
 
   it('le troupeau montre les six tuiles de la maquette, dans l’ordre ; le cheptel donne le nombre d’animaux, et le délai d’attente se signale en rouge', () => {
     const propre = tuilesDuTerrain('troupeau', comptes());
-    // Les six tuiles du troupeau, puis les lignes « Gestion » (réglages du cheptel, bilan), puis celles de l'Historique, sans chiffre.
-    expect(propre.slice(0, 6).map((t) => t.cle)).toEqual(['scanner', 'naissance', 'traitement', 'mouvement', 'deces', 'cheptel']);
+    // Les cinq tuiles du troupeau, puis « Gestion » (la dernière tuile), puis ses menus (réglages, bilan, lots, lait).
+    expect(propre.slice(0, 6).map((t) => t.cle)).toEqual(['scanner', 'naissance', 'traitement', 'deces', 'cheptel', 'gestion']);
     expect(propre.slice(0, 6).some((t) => t.ligne)).toBe(false);
     expect(propre.slice(6, 8).map((t) => t.titre)).toEqual(['Réglages du cheptel', 'Bilan annuel']);
     expect(propre.slice(6).every((t) => t.ligne)).toBe(true);
@@ -49,31 +50,40 @@ describe('écrans terrain des zones de l’accueil', () => {
     expect(alertes.find((t) => t.cle === 'traitement')).toMatchObject({ nombre: 3, alerte: true });
   });
 
-  it('le mouvement des chèvres s’ouvre dans sa rubrique, et signale les ventes vivantes sans document en rouge', () => {
-    expect(tuilesDuTerrain('troupeau', comptes()).find((t) => t.cle === 'mouvement')?.route).toBe(ROUTES.rubrique('mouvement'));
-    expect(tuilesDuTerrain('troupeau', comptes({ ventesSansDocument: 2 })).find((t) => t.cle === 'mouvement')).toMatchObject({ nombre: 2, alerte: true });
-  });
-
-  it('l’historique s’affiche dans son groupe, sans ligne « Historique » qui fasse doublon et sans « à compléter »', () => {
+  it('le mouvement n’est plus une tuile ; la tuile Gestion signale les ventes vivantes sans document en rouge', () => {
     const tuiles = tuilesDuTerrain('troupeau', comptes());
-    expect(tuiles.some((t) => t.titre === 'Historique')).toBe(false);
-    const historique = tuiles.filter((t) => t.groupe === 'Historique');
-    expect(historique.map((t) => t.titre)).toEqual(expect.arrayContaining(['Naissances', 'Sorties et morts', 'Stock']));
-    expect(historique.some((t) => t.titre === 'À compléter')).toBe(false);
-    expect(historique.every((t) => t.ligne)).toBe(true);
-    expect(historique.find((t) => t.titre === 'Naissances')).toMatchObject({ route: ROUTES.CHEPTEL_NAISSANCES });
+    expect(tuiles.some((t) => t.cle === 'mouvement')).toBe(false);
+    expect(tuiles.find((t) => t.cle === 'gestion')).toMatchObject({ titre: 'Gestion' });
+    expect(tuilesDuTerrain('troupeau', comptes({ ventesSansDocument: 2 })).find((t) => t.cle === 'gestion')).toMatchObject({ nombre: 2, alerte: true });
   });
 
-  it('l’atelier suit la maquette : six tuiles (fabriquer, scanner un lot, vendre, lait, stock, recettes), et des menus dessous ; un stock négatif se signale', () => {
+  it('Gestion regroupe les réglages du cheptel, le bilan, les lots et le lait ; l’historique n’a plus de groupe, ni de doublon avec les tuiles', () => {
+    const tuiles = tuilesDuTerrain('troupeau', comptes());
+    expect(tuiles.filter((t) => t.groupe === 'Gestion').map((t) => t.titre)).toEqual([
+      'Réglages du cheptel',
+      'Bilan annuel',
+      'Lots d’animaux',
+      'Lait par animal',
+    ]);
+    expect(tuiles.some((t) => t.groupe === 'Historique')).toBe(false);
+    expect(tuiles.some((t) => t.titre === 'Naissances' || t.titre === 'Sorties et morts' || t.titre === 'Stock')).toBe(false);
+  });
+
+  it('l’atelier est celui de la fabrication : six tuiles (fabriquer, scanner un lot, lait, stock, recettes, lots), et des menus dessous ; un stock négatif se signale', () => {
     const tuiles = tuilesDuTerrain('atelier', comptes({ viandeAFacturer: 4, stockNegatif: true, lotsARappeler: 1 }));
     const tuilesPrincipales = tuiles.filter((t) => !t.ligne).map((t) => t.cle);
-    expect(tuilesPrincipales.sort()).toEqual(['fabriquer', 'lait', 'recettes', 'scanLot', 'stock', 'ventes']);
-    // Toutes les ventes sont réunies dans une tuile « Vendre », sans chiffre.
-    expect(tuiles.find((t) => t.cle === 'ventes')).toMatchObject({ titre: 'Vendre' });
-    expect(tuiles.find((t) => t.cle === 'ventes')?.nombre).toBeUndefined();
+    expect(tuilesPrincipales.sort()).toEqual(['fabriquer', 'lait', 'lots', 'recettes', 'scanLot', 'stock']);
+    // La vente, la viande et la réglementation ne sont plus à l'atelier : elles sont au Commerce et dans Documents.
+    expect(tuiles.some((t) => t.cle === 'ventes' || t.cle === 'viandeAtelier' || t.cle === 'cadreAtelier')).toBe(false);
     expect(tuiles.find((t) => t.cle === 'stock')?.alerte).toBe(true);
-    // Les menus : les lots (avec les étiquettes et la viande), la réglementation, les partenaires, les bilans et l'argent.
-    expect(tuiles.filter((t) => t.ligne && t.groupe === 'Lots').map((t) => t.cle)).toEqual(['etiquettes', 'lotsDeLAtelier', 'viandeAtelier', 'historiqueRappels']);
+    // La tuile Lots déroule les menus par produit : fromages, viande, charcuterie, plats et savons (les étiquettes sont dans Documents).
+    expect(tuiles.filter((t) => t.ligne && t.groupe === 'Lots').map((t) => t.cle)).toEqual([
+      'lotsFromage',
+      'lotsViande',
+      'lotsCharcuterie',
+      'lotsPlat',
+      'lotsSavon',
+    ]);
     // L'argent, les bilans et les partenaires ne sont plus dans l'atelier : ils sont dans la Comptabilité et les Contacts.
     expect(tuiles.filter((t) => t.ligne && ['Argent', 'Bilans', 'Partenaires'].includes(t.groupe ?? '')).length).toBe(0);
     // Le contact n'est pas sur l'atelier.

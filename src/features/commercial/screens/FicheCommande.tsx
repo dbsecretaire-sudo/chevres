@@ -48,7 +48,7 @@ import { idsDesAnimaux } from '@/features/comptabilite/utils/ventes';
 import { SelectModalMultiple } from '@/shared/components/SelectModalMultiple';
 import { STATUT_CHEVRE } from '@/shared/constants/cheptel';
 import { ROUTES } from '@/shared/constants/routes';
-import { articlesDuGenre, type ArticleAffiche } from '@/features/stock/services/stock';
+import { articlesDuGenre, roleDeLaViande, type ArticleAffiche } from '@/features/stock/services/stock';
 import { useNiveauxStock } from '@/features/stock/hooks/useNiveauxStock';
 import { ajouterMois } from '@/features/comptabilite/services/tresorerie';
 import { ajouterJours } from '@/shared/utils/calendrier';
@@ -68,11 +68,19 @@ import { retournerALaPageDAvant } from '@/shared/navigation/retourAvant';
 
 const T = TEXTES.commercial.commande;
 
+/** Un animal (cabri, animal sur pied, vivant) se vend au kilo : sa quantité est un poids total, à la décimale près. */
+const auKiloDeLigne = (article: string): boolean => roleDeLaViande(article) !== undefined;
+/** La quantité d'une ligne : un nombre de pièces (entier), ou un poids en kilos pour un animal. */
+const quantiteDeLigne = (l: { article: string; quantite: string }): number =>
+  auKiloDeLigne(l.article) ? parseDecimal(l.quantite) : Math.round(parseDecimal(l.quantite));
+
 /** Une ligne en cours de saisie : les nombres restent du texte jusqu'à l'enregistrement. */
 interface LigneSaisie {
   id: string;
   article: string;
   quantite: string;
+  /** Le nombre de pièces réservées : informatif. */
+  nombre: string;
   prix: string;
 }
 
@@ -160,6 +168,7 @@ export default function FicheCommande() {
               id: l.id,
               article: l.article,
               quantite: texte(l.quantite),
+              nombre: l.nombre !== undefined ? String(l.nombre) : '',
               prix: texte(l.prixUnitaire),
             })),
           );
@@ -196,7 +205,7 @@ export default function FicheCommande() {
     const prix = prixPour(premier.cle, categorieClient);
     setLignes((courantes) => [
       ...courantes,
-      { id: generateId(), article: premier.cle, quantite: '1', prix: prix !== undefined ? texte(prix) : '' },
+      { id: generateId(), article: premier.cle, quantite: '1', nombre: '', prix: prix !== undefined ? texte(prix) : '' },
     ]);
   };
 
@@ -217,8 +226,9 @@ export default function FicheCommande() {
           fromages.find((f) => f.cle === l.article)?.libelle ??
           existante?.lignes.find((e) => e.id === l.id)?.libelle ??
           l.article,
-        quantite: Math.round(parseDecimal(l.quantite)),
+        quantite: quantiteDeLigne(l),
         prixUnitaire: parseDecimal(l.prix) || 0,
+        nombre: Math.round(parseDecimal(l.nombre)) || undefined,
         // Les lots réservés restent attachés à la ligne.
         lotIds: existante?.lignes.find((e) => e.id === l.id)?.lotIds,
       }))
@@ -413,27 +423,38 @@ export default function FicheCommande() {
             {numerosDesLots(l.id).length > 0 ? (
               <Text style={commonStyles.note}>{T.lotsReserves(numerosDesLots(l.id).join(', '))}</Text>
             ) : null}
-            {/* Ce qui reste en stock de ce produit, et ce qu'il en restera une fois la commande livrée. */}
-            <Text style={commonStyles.note}>
-              {T.resteEnStock(
-                enStock(l.article),
-                enStock(l.article) - Math.round(parseDecimal(l.quantite)),
-              )}
-            </Text>
+            {/* Ce qui reste en stock de ce produit (en pièces), et ce qu'il en restera une fois la commande livrée. Un animal au kilo n'a pas de compte de pièces à comparer. */}
+            {auKiloDeLigne(l.article) ? null : (
+              <Text style={commonStyles.note}>
+                {T.resteEnStock(
+                  enStock(l.article),
+                  enStock(l.article) - Math.round(parseDecimal(l.quantite)),
+                )}
+              </Text>
+            )}
             <View style={styles.champsLigne}>
+              {/* Le nombre de pièces (des cabris) : pour l'information dans les commandes ; le poids s'ajuste avant la facturation. */}
               <View style={styles.champLigne}>
                 <FormField
-                  label={T.quantite}
-                  value={l.quantite}
-                  onChangeText={(quantite) => changerLigne(l.id, { quantite })}
-                  // Des lots réservés : leur nombre fait la quantité.
-                  editable={numerosDesLots(l.id).length === 0}
+                  label={T.nombre}
+                  value={l.nombre}
+                  onChangeText={(nombre) => changerLigne(l.id, { nombre })}
                   keyboardType="number-pad"
                 />
               </View>
               <View style={styles.champLigne}>
                 <FormField
-                  label={T.prix}
+                  label={auKiloDeLigne(l.article) ? T.quantiteKg : T.quantite}
+                  value={l.quantite}
+                  onChangeText={(quantite) => changerLigne(l.id, { quantite })}
+                  // Des lots réservés : leur nombre fait la quantité.
+                  editable={numerosDesLots(l.id).length === 0}
+                  keyboardType={auKiloDeLigne(l.article) ? 'decimal-pad' : 'number-pad'}
+                />
+              </View>
+              <View style={styles.champLigne}>
+                <FormField
+                  label={auKiloDeLigne(l.article) ? T.prixKg : T.prix}
                   value={l.prix}
                   onChangeText={(prix) => changerLigne(l.id, { prix })}
                   keyboardType="decimal-pad"
@@ -444,7 +465,7 @@ export default function FicheCommande() {
               <Text style={commonStyles.lineBold}>
                 {formatMontant(
                   totalLigne({
-                    quantite: Math.round(parseDecimal(l.quantite)),
+                    quantite: quantiteDeLigne(l),
                     prixUnitaire: parseDecimal(l.prix),
                   }),
                 )}

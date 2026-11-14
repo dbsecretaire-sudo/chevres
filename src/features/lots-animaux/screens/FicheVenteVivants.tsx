@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Text } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Button } from '@/shared/components/Button';
 import { ConfirmModal } from '@/shared/components/ConfirmModal';
 import { OptionsModal } from '@/shared/components/OptionsModal';
@@ -8,6 +8,7 @@ import { Screen } from '@/shared/components/Screen';
 import { SectionForm } from '@/shared/components/SectionForm';
 import { useActionsDocumentCirculation } from '@/features/comptabilite/hooks/useActionsDocumentCirculation';
 import { listTousLesAnimauxDeLEspece } from '@/features/cheptel/repository/chevres';
+import { listToutesVentes } from '@/features/comptabilite/repository/ventes';
 import type { Chevre } from '@/features/cheptel/types';
 import { ChampBoucles } from '@/features/lots-animaux/components/ChampBoucles';
 import { ChoixAcheteurDuDepart, useClientsDuDepart } from '@/features/lots-animaux/components/ChoixAcheteurDuDepart';
@@ -52,6 +53,16 @@ export default function FicheVenteVivants() {
       .then(setAnimaux)
       .catch(() => undefined);
   }, []);
+  /** L'écriture de cette vente, une fois facturée : elle se rattache au départ (son lot). */
+  const [ecritureId, setEcritureId] = useState<string | undefined>(undefined);
+  useFocusEffect(
+    useCallback(() => {
+      if (!id) return;
+      listToutesVentes()
+        .then((ventes) => setEcritureId(ventes.find((v) => v.lotId === id)?.id))
+        .catch(() => undefined);
+    }, [id]),
+  );
   // La vente se lit une fois, dès que les réglages sont là.
   useEffect(() => {
     if (!existant || lu) return;
@@ -98,17 +109,27 @@ export default function FicheVenteVivants() {
         </SectionForm>
 
         {/* La vente elle-même, au nom de l'acheteur (le détenteur d'arrivée) : après le document de circulation. */}
-        <Button
-          label={C.facturerLeDepart}
-          disabled={!document || !existant || idsDesAnimaux.length === 0}
-          onPress={() =>
-            existant &&
-            router.push(
-              `${ROUTES.COMPTABILITE_NOUVELLE}?type=emise&categorie=${CATEGORIE_RECETTE.ANIMAL_VIVANT}&animaux=${idsDesAnimaux.join(SEPARATEUR_ANIMAUX)}&etat=vivants&depart=vivants${acheteur ? `&client=${acheteur}` : ''}` as never,
-            )
-          }
-        />
-        {document ? null : <Text style={commonStyles.note}>{C.facturerApresDocument}</Text>}
+        {ecritureId ? (
+          <Button
+            variant="secondary"
+            label={C.voirLEcriture}
+            onPress={() => router.push(ROUTES.ficheVente(ecritureId) as never)}
+          />
+        ) : (
+          <>
+            <Button
+              label={C.facturerLeDepart}
+              disabled={!document || !existant || idsDesAnimaux.length === 0}
+              onPress={() =>
+                existant &&
+                router.push(
+                  `${ROUTES.COMPTABILITE_NOUVELLE}?type=emise&categorie=${CATEGORIE_RECETTE.ANIMAL_VIVANT}&animaux=${idsDesAnimaux.join(SEPARATEUR_ANIMAUX)}&etat=vivants&depart=vivants&lot=${existant.id}${acheteur ? `&client=${acheteur}` : ''}` as never,
+                )
+              }
+            />
+            {document ? null : <Text style={commonStyles.note}>{C.facturerApresDocument}</Text>}
+          </>
+        )}
 
         {existant ? <Button variant="danger" label={T.supprimer} onPress={() => setSuppressionOuverte(true)} /> : null}
         <ConfirmModal

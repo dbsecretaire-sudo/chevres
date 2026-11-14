@@ -1,3 +1,4 @@
+import { fondDeFenetre } from '@/shared/styles/fondDeFenetre';
 import { FlatList, Modal, Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Button } from '@/shared/components/Button';
@@ -46,7 +47,7 @@ export function ChoixCategoriesTiers({
   const accent = useAccentColor();
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={commonStyles.backdrop} onPress={onClose}>
+      <Pressable style={fondDeFenetre()} onPress={onClose}>
         <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()}>
           <Text style={styles.sheetTitle}>{titre}</Text>
           <Text style={commonStyles.note}>{aide}</Text>

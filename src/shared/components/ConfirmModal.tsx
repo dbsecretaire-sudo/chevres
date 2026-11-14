@@ -1,3 +1,4 @@
+import { fondDeFenetre } from '@/shared/styles/fondDeFenetre';
 import { Modal, Pressable, Text, View } from 'react-native';
 import { Button } from '@/shared/components/Button';
 import { commonStyles } from '@/shared/styles/commonStyles';
@@ -26,7 +27,7 @@ export function ConfirmModal({
 }: Props) {
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
-      <Pressable style={commonStyles.backdrop} onPress={onCancel}>
+      <Pressable style={fondDeFenetre()} onPress={onCancel}>
         <View style={commonStyles.modalSheet}>
           <Text style={commonStyles.subheading}>{title}</Text>
           <Text style={commonStyles.message}>{message}</Text>

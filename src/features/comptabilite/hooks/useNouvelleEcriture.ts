@@ -19,6 +19,7 @@ import { STATUT_COMMANDE } from '@/shared/constants/commercial';
 import { lireArchiveStock } from '@/features/stock/repository';
 import {
   roleDeLaLigneDeLaVente,
+  roleDeLaViande,
 } from '@/features/stock/services/stock';
 import { erreurAchatBoucles } from '@/features/stock/services/boucles';
 import {
@@ -107,7 +108,7 @@ import {
   UNITE_VENTE,
   VOLET_COOPERATIVE,
 } from '@/shared/constants/comptabilite';
-import { GENRE_ARTICLE } from '@/shared/constants/stock';
+import { GENRE_ARTICLE, ROLE_VIANDE } from '@/shared/constants/stock';
 import { COMPTE_PAR_DEPENSE, COMPTE_PAR_RECETTE } from '@/shared/constants/planComptable';
 
 /** Taux de TVA proposé pour une recette (celui de la vente de production, 0 pour une aide ou autre). */
@@ -312,6 +313,12 @@ export function useNouvelleEcriture(
 
   // --- Valeurs calculées ---
   const clientSelectionne = clients.find((c) => c.id === clientId);
+  /** Le client d'ouverture (un départ, une réservation) : son circuit privilégié se prend d'office, une fois le client lu (sans l'écraser). */
+  const [circuitClientVu, setCircuitClientVu] = useState<string | undefined>(undefined);
+  if (clientSelectionne && circuitClientVu !== clientSelectionne.id) {
+    setCircuitClientVu(clientSelectionne.id);
+    if (clientSelectionne.circuit && !circuit) setCircuit(clientSelectionne.circuit);
+  }
   /** Le prix d'un récolteur est libre (saisi) ; son numéro de facture peut avoir des lettres, celui des autres seulement des chiffres. */
   const prixLibre = prixLibreDuClient(clientSelectionne);
   /** Les frais d'abattoir se facturent à ce client (sa catégorie : réglage, sinon oui sauf à prix libre). */
@@ -547,6 +554,17 @@ export function useNouvelleEcriture(
 
   /** Reprend une ligne de commande : sa catégorie (fromage, ou viande / charcuterie), son produit et sa quantité. */
   const appliquerLigne = (ligne: LigneCommande) => {
+    // Un animal vendu au kilo (cabri, animal sur pied, vivant) : la catégorie Viande, et sa quantité est un poids total en kilos — pas un
+    // nombre d'animaux. Le nombre d'animaux se choisit ensuite, à la vente.
+    if (estLigneDeViande(ligne.article) && roleDeLaViande(ligne.article) !== undefined) {
+      changerCategorieRecette(CATEGORIE_RECETTE.VIANDE);
+      setPrecision(ligne.libelle);
+      setPoidsKg(String(ligne.quantite).replace('.', ','));
+      setQuantite('');
+      // Un animal vivant se vend au poids vif : le poids (et son prix au kilo) sont ceux de la ligne.
+      if (roleDeLaViande(ligne.article) === ROLE_VIANDE.VIVANT) setVenduAuPoids(true);
+      return;
+    }
     if (estLigneDeViande(ligne.article)) {
       changerCategorieRecette(
         ligne.article.startsWith(`${GENRE_ARTICLE.SAVON}:`)
@@ -721,6 +739,7 @@ export function useNouvelleEcriture(
         estProductionVente,
         avecFacture,
         numeroFacture,
+        departVerrouille,
         enAttente,
         sansFacture,
         offertDepense,

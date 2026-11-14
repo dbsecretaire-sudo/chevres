@@ -1,7 +1,6 @@
 import type { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { PRODUIT_A_LOTS } from '@/shared/constants/stock';
 import { ROUTES } from '@/shared/constants/routes';
-import { RUBRIQUES } from '@/features/accueil/rubriques/rubriquesDuPlus';
 import { TEXTES } from '@/shared/textes';
 
 /**
@@ -32,6 +31,8 @@ export interface TuileTerrain {
   ligne?: boolean;
   /** Le menu titré où range la ligne (« Gestion » par défaut) : Lots, Réglementation, Partenaires, Bilans, Argent… */
   groupe?: string;
+  /** Le nombre de pages que la tuile déroulée ouvre : écrit sous son titre (Gestion, Soin / traitement, Lots). */
+  pages?: number;
 }
 
 /** Ce que les boutons comptent : ce que l'accueil sait déjà (voir useFermeAccueil). */
@@ -71,17 +72,6 @@ const T = TEXTES.accueil.ferme.terrain.tuiles;
  * Les menus de l'Historique (naissances, sorties, soins, lots, stock, rappels…) : ils s'affichent directement dans le groupe « Historique » de la page
  * Chèvres, sans une ligne « Historique » qui ferait doublon avec le titre.
  */
-const TUILES_DE_L_HISTORIQUE: TuileTerrain[] = RUBRIQUES.historique.sections
-  .flatMap((section) => section.lignes)
-  .map((ligne) => ({
-    cle: `historique-${ligne.route}`,
-    titre: ligne.libelle,
-    icone: ligne.icone,
-    route: ligne.route,
-    ligne: true,
-    groupe: 'Historique',
-  }));
-
 /** Le titre de l'écran terrain d'une zone. */
 export const titreDuTerrain = (zone: ZoneTerrain): string => TEXTES.accueil.ferme.terrain.titres[zone];
 
@@ -100,20 +90,24 @@ export function tuilesDuTerrain(zone: ZoneTerrain, c: ComptesTerrain): TuileTerr
           cle: 'traitement',
           titre: T.traitement,
           icone: 'medkit',
-          route: ROUTES.rubrique('sante'),
+          // Pas d'adresse : la tuile déroule, en bas de la page, les menus de la Santé (comme Gestion).
+          route: '',
           ...avec(c.delais, true),
           ...(c.grammesParAnimalParJour !== undefined
             ? { detail: `Aliment par animal et par jour : ${Math.round(c.grammesParAnimalParJour).toLocaleString('fr-FR')} g` }
             : {}),
         },
-        // Les ventes de vivants sans document de circulation se signalent sur Mouvement (où se font les ventes vivantes).
-        { cle: 'mouvement', titre: T.mouvement, icone: 'swap-horizontal', route: ROUTES.rubrique('mouvement'), ...avec(c.ventesSansDocument, true) },
-        { cle: 'deces', titre: T.deces, icone: 'add', route: ROUTES.CHEPTEL_DECES },
+        // Décès : d'abord les sorties et morts ; un « + » flottant y déclare un nouveau décès.
+        { cle: 'deces', titre: T.deces, icone: 'exit-outline', route: ROUTES.CHEPTEL_HISTORIQUE },
         // Le cheptel montre le nombre d'animaux.
         { cle: 'cheptel', titre: T.cheptel, icone: 'list', route: ROUTES.CHEPTEL_LISTE, ...avec(c.animaux) },
-        { cle: 'reglagesCheptel', titre: 'Réglages du cheptel', icone: 'settings-outline', route: ROUTES.CHEPTEL_REGLAGES, ligne: true },
-        { cle: 'bilanAnnuel', titre: 'Bilan annuel', icone: 'stats-chart-outline', route: ROUTES.CHEPTEL_BILAN, ligne: true },
-        ...TUILES_DE_L_HISTORIQUE,
+        // « Gestion » : la dernière tuile. Un appui déroule, en bas de la page, ses menus (réglages, bilan, lots, lait). Les ventes de vivants sans
+        // document de circulation se signalent ici.
+        { cle: 'gestion', titre: 'Gestion', icone: 'settings-outline', route: '', ...avec(c.ventesSansDocument, true) },
+        { cle: 'reglagesCheptel', titre: 'Réglages du cheptel', icone: 'settings-outline', route: ROUTES.CHEPTEL_REGLAGES, ligne: true, groupe: 'Gestion' },
+        { cle: 'bilanAnnuel', titre: 'Bilan annuel', icone: 'stats-chart-outline', route: ROUTES.CHEPTEL_BILAN, ligne: true, groupe: 'Gestion' },
+        { cle: 'lotsAnimaux', titre: 'Lots d’animaux', icone: 'layers-outline', route: ROUTES.CHEPTEL_LOTS, ligne: true, groupe: 'Gestion' },
+        { cle: 'laitParAnimal', titre: 'Lait par animal', icone: 'water-outline', route: ROUTES.PRODUCTION_LAIT, ligne: true, groupe: 'Gestion' },
       ];
     case 'atelier':
       // Comme sur la maquette : le lait, fabriquer (une page avec les produits), scanner un lot, les étiquettes, vendre, le stock.
@@ -122,21 +116,15 @@ export function tuilesDuTerrain(zone: ZoneTerrain, c: ComptesTerrain): TuileTerr
         { cle: 'fabriquer', titre: T.fabriquer, icone: 'restaurant', iconeMci: 'silverware-fork-knife', route: ROUTES.terrain('fabriquer') },
         // Scanner un lot (son numéro, puis sa fabrication, son contrôle, sa vente).
         { cle: 'scanLot', titre: T.scanLot, icone: 'qr-code', route: ROUTES.PRODUCTION_SCAN_LOT_SIMPLE },
-        { cle: 'etiquettes', titre: T.etiquettes, icone: 'pricetags', route: ROUTES.PRODUCTION_ETIQUETTES_SIMPLE, ligne: true, groupe: 'Lots' },
-        // Toutes les ventes sont réunies ici : on choisit ensuite le produit (le fromage, la charcuterie, un plat, un savon, le lait, la viande à vendre ou à facturer). Aucun chiffre sur la tuile.
-        { cle: 'ventes', titre: T.ventes, icone: 'cash', route: ROUTES.PRODUCTION_VENTES_SIMPLE },
         { cle: 'stock', titre: T.stock, icone: 'cube', route: `${ROUTES.COMPTABILITE_STOCKS}?vue=atelier`, ...(c.stockNegatif ? { alerte: true } : {}) },
         { cle: 'recettes', titre: 'Recettes', icone: 'book', route: ROUTES.PRODUCTION_RECETTES },
-        // Les menus sous les six tuiles, comme sur la page Chèvres : les lots, la réglementation, les partenaires, les bilans et l'argent.
-        { cle: 'lotsDeLAtelier', titre: 'Lots de l’atelier', icone: 'cube-outline', route: ROUTES.PRODUCTION_LOTS, ligne: true, groupe: 'Lots' },
-        { cle: 'viandeAtelier', titre: 'Viande', icone: 'restaurant-outline', route: ROUTES.PRODUCTION_VIANDE, ligne: true, groupe: 'Lots' },
-        { cle: 'historiqueRappels', titre: 'Historique des rappels', icone: 'time-outline', route: ROUTES.RAPPELS_HISTORIQUE, ligne: true, groupe: 'Lots' },
-        { cle: 'cadreAtelier', titre: 'Cadre réglementaire pour l’atelier', icone: 'shield-checkmark-outline', route: ROUTES.CADRE_REGLEMENTAIRE_ATELIER, ligne: true, groupe: 'Réglementation' },
-        { cle: 'controleLaitier', titre: 'Contrôle laitier', icone: 'water-outline', route: ROUTES.santeControlesOnglet('laitier', 'laitier'), ligne: true, groupe: 'Réglementation' },
-        { cle: 'analyses', titre: 'Analyses', icone: 'flask-outline', route: ROUTES.santeControlesOnglet('laitier', 'analyse'), ligne: true, groupe: 'Réglementation' },
-        { cle: 'registreAnalyses', titre: 'Registre des analyses', icone: 'list-outline', route: ROUTES.PRODUCTION_REGISTRE_ANALYSES, ligne: true, groupe: 'Réglementation' },
-        { cle: 'rappelsLots', titre: 'Rappels de lots', icone: 'notifications-outline', route: ROUTES.PRODUCTION_RAPPELS_LOTS, ligne: true, groupe: 'Réglementation' },
-        { cle: 'ventesAtelier', titre: 'Ventes', icone: 'cash-outline', route: ROUTES.COMMERCIAL_VENTES, ligne: true, groupe: 'Ventes' },
+        // Les lots : une tuile qui déroule, en bas de la page, les lots par produit (et les étiquettes).
+        { cle: 'lots', titre: 'Lots', icone: 'cube', route: '' },
+        { cle: 'lotsFromage', titre: 'Fromages', icone: 'restaurant-outline', route: ROUTES.productionLotsSimple(PRODUIT_A_LOTS.FROMAGE), ligne: true, groupe: 'Lots' },
+        { cle: 'lotsViande', titre: 'Viande', icone: 'restaurant-outline', route: ROUTES.productionLotsViandeSimple('avendre'), ligne: true, groupe: 'Lots' },
+        { cle: 'lotsCharcuterie', titre: 'Boucherie et charcuterie', icone: 'restaurant-outline', route: ROUTES.productionLotsSimple(PRODUIT_A_LOTS.CHARCUTERIE), ligne: true, groupe: 'Lots' },
+        { cle: 'lotsPlat', titre: 'Plats préparés', icone: 'restaurant-outline', route: ROUTES.productionLotsSimple(PRODUIT_A_LOTS.PLAT), ligne: true, groupe: 'Lots' },
+        { cle: 'lotsSavon', titre: 'Savons', icone: 'restaurant-outline', route: ROUTES.productionLotsSimple(PRODUIT_A_LOTS.SAVON), ligne: true, groupe: 'Lots' },
       ];
     case 'fabriquer':
       // Les quatre produits, chacun avec son flux en très grands boutons.

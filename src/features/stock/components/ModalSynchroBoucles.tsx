@@ -1,3 +1,4 @@
+import { fondDeFenetre } from '@/shared/styles/fondDeFenetre';
 import { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { Button } from '@/shared/components/Button';
@@ -38,7 +39,7 @@ export function ModalSynchroBoucles({ visible, possibles, onValider, onAnnuler }
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onAnnuler}>
-      <Pressable style={commonStyles.backdrop} onPress={onAnnuler}>
+      <Pressable style={fondDeFenetre()} onPress={onAnnuler}>
         <Pressable style={commonStyles.modalSheet} onPress={(e) => e.stopPropagation()}>
           <Text style={commonStyles.subheading}>{T.titreModal}</Text>
           <Text style={commonStyles.muted}>{T.consigne}</Text>

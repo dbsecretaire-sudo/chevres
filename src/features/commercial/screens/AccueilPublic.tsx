@@ -2,10 +2,11 @@ import { useCallback, useState } from 'react';
 import { Alert, Linking, Pressable, Text, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { lireArchiveCommercial, enregistrerEtapeAccueil } from '@/features/commercial/repository';
-import { etapesAccueilManquantes } from '@/features/commercial/services/accueilPublic';
+import { contratResponsabiliteCivile, etapesAccueilManquantes } from '@/features/commercial/services/accueilPublic';
+import { useAppSettings } from '@/features/settings/context/AppSettingsContext';
 import type { ArchiveCommercial } from '@/features/commercial/types';
 import { ListeFichiers } from '@/features/fichiers/components/ListeFichiers';
-import { choisirFichiers, rangerFichier, supprimerPiece } from '@/features/fichiers/services/pieces';
+import { choisirFichiers, ouvrirPiece, rangerFichier, supprimerPiece } from '@/features/fichiers/services/pieces';
 import type { PieceJointe } from '@/features/fichiers/types';
 import type { EtapeReglementaire } from '@/features/stock/types';
 import { Checkbox } from '@/shared/components/Checkbox';
@@ -36,6 +37,9 @@ export default function AccueilPublic() {
   /** Les démarches déroulées : toutes sont enroulées à l'ouverture. */
   const [ouvertes, setOuvertes] = useState<string[]>([]);
   const basculer = (cle: string) => setOuvertes((courantes) => (courantes.includes(cle) ? courantes.filter((c) => c !== cle) : [...courantes, cle]));
+  // L'assurance se lit dans les assurances (le contrat de responsabilité civile), et n'a pas de saisie ici.
+  const { settings } = useAppSettings();
+  const contratRC = contratResponsabiliteCivile(settings.exploitation?.contratsAssurance);
   const charger = useCallback(
     () =>
       lireArchiveCommercial()
@@ -51,8 +55,11 @@ export default function AccueilPublic() {
 
   if (!archive) return <Screen>{null}</Screen>;
 
-  const manque = etapesAccueilManquantes(archive);
-  const etape = (e: string): EtapeReglementaire => archive.accueilPublic?.[e] ?? {};
+  const manque = etapesAccueilManquantes(archive, !!contratRC);
+  const etape = (e: string): EtapeReglementaire =>
+    e === ETAPE_ACCUEIL.ASSURANCE
+      ? { fait: contratRC ? true : undefined, date: contratRC?.debut, reference: contratRC?.numero, fichiers: contratRC?.fichiers }
+      : (archive.accueilPublic?.[e] ?? {});
   const maj = async (e: string, modification: Partial<EtapeReglementaire>) => {
     await enregistrerEtapeAccueil(e, modification);
     await charger();
@@ -99,28 +106,52 @@ export default function AccueilPublic() {
                 <Text style={commonStyles.lien}>{lien.titre}</Text>
               </Pressable>
             ))}
-            <Checkbox
-              label={T.fait}
-              value={!!donnees.fait}
-              onChange={(fait) => maj(e, { fait: fait || undefined, date: fait && !donnees.date ? todayISO() : donnees.date })}
-            />
-            <DateField label={T.date} value={donnees.date ?? ''} onChange={(date) => maj(e, { date })} />
-            <FormField
-              label={textes.reference}
-              defaultValue={donnees.reference ?? ''}
-              onEndEditing={(ev) => {
-                maj(e, { reference: ev.nativeEvent.text.trim() || undefined });
-              }}
-            />
-            <View>
-              <ListeFichiers
-                titre={T.fichiers}
-                libelleAjout={T.ajouterFichier}
-                pieces={donnees.fichiers ?? []}
-                onAjouter={() => ajouterFichiers(e)}
-                onRetirer={(piece) => retirerFichier(e, piece)}
-              />
-            </View>
+            {e === ETAPE_ACCUEIL.ASSURANCE ? (
+              // L'assurance : le contrat de responsabilité civile, saisi dans les assurances (Comptabilité › Trésorerie) ; on le lit ici.
+              <View style={{ gap: 6 }}>
+                <Text style={commonStyles.note}>
+                  {contratRC
+                    ? `Contrat : ${contratRC.nom}`
+                    : 'Aucun contrat de responsabilité civile. Saisissez-le dans Comptabilité › Trésorerie, dans les assurances, en cochant « Responsabilité civile ».'}
+                </Text>
+                {contratRC ? (
+                  <>
+                    {donnees.date ? <Text style={commonStyles.valueText}>{`${T.date} : ${donnees.date}`}</Text> : null}
+                    {donnees.reference ? <Text style={commonStyles.valueText}>{`${textes.reference} : ${donnees.reference}`}</Text> : null}
+                    {(donnees.fichiers ?? []).map((piece) => (
+                      <Pressable key={piece.id} onPress={() => void ouvrirPiece(piece)} accessibilityRole="link">
+                        <Text style={commonStyles.lien}>{piece.nom}</Text>
+                      </Pressable>
+                    ))}
+                  </>
+                ) : null}
+              </View>
+            ) : (
+              <>
+                <Checkbox
+                  label={T.fait}
+                  value={!!donnees.fait}
+                  onChange={(fait) => maj(e, { fait: fait || undefined, date: fait && !donnees.date ? todayISO() : donnees.date })}
+                />
+                <DateField label={T.date} value={donnees.date ?? ''} onChange={(date) => maj(e, { date })} />
+                <FormField
+                  label={textes.reference}
+                  defaultValue={donnees.reference ?? ''}
+                  onEndEditing={(ev) => {
+                    maj(e, { reference: ev.nativeEvent.text.trim() || undefined });
+                  }}
+                />
+                <View>
+                  <ListeFichiers
+                    titre={T.fichiers}
+                    libelleAjout={T.ajouterFichier}
+                    pieces={donnees.fichiers ?? []}
+                    onAjouter={() => ajouterFichiers(e)}
+                    onRetirer={(piece) => retirerFichier(e, piece)}
+                  />
+                </View>
+              </>
+            )}
           </SectionDeroulante>
         );
       })}

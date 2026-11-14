@@ -1,1 +1,1 @@
-export { default } from '@/features/settings/screens/RubriqueEtablissement';
+export { default } from '@/features/exploitation/screens/InformationsExploitation';

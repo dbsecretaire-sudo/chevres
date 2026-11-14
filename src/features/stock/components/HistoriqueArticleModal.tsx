@@ -1,3 +1,4 @@
+import { fondDeFenetre } from '@/shared/styles/fondDeFenetre';
 import { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { listToutesVentes } from '@/features/comptabilite/repository/ventes';
@@ -75,7 +76,7 @@ export function HistoriqueArticleModal({
   const unite = article?.unite ? ` ${article.unite}` : '';
   return (
     <Modal visible={!!article} transparent animationType="fade" onRequestClose={onFermer}>
-      <Pressable style={commonStyles.backdrop} onPress={onFermer}>
+      <Pressable style={fondDeFenetre()} onPress={onFermer}>
         <Pressable style={commonStyles.modalSheet} onPress={(e) => e.stopPropagation()}>
           {/* En haut à droite : la quantité (le poids), l'inventaire (dans la grange) et la fermeture, en boutons ronds. */}
           <View style={styles.entete}>

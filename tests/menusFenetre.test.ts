@@ -38,8 +38,8 @@ describe('menus de la fenêtre Windows : les quatre rubriques du téléphone', (
     expect(routes).toContain(ROUTES.CHEPTEL_BILAN);
   });
 
-  it('le mouvement des chèvres ouvre sa rubrique', () => {
-    expect(routesDe(fenetre)).toContain(ROUTES.rubrique('mouvement'));
+  it('le mouvement des chèvres n’est plus dans le menu de la fenêtre : il s’ouvre depuis la roue des Naissances et des Décès', () => {
+    expect(routesDe(fenetre)).not.toContain(ROUTES.rubrique('mouvement'));
   });
 
   it('le poste de comptabilité garde ses huit thèmes', () => {

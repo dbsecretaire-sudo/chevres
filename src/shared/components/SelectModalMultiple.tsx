@@ -1,3 +1,4 @@
+import { fondDeFenetre } from '@/shared/styles/fondDeFenetre';
 import { useMemo, useState } from 'react';
 import { FlatList, Modal, Pressable, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -114,7 +115,7 @@ export function SelectModalMultiple<T extends string>({
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={fermer}>
-      <Pressable style={commonStyles.backdrop} onPress={fermer}>
+      <Pressable style={fondDeFenetre()} onPress={fermer}>
         <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()} {...LISTE_DEROULANTE}>
           <Text style={styles.sheetTitle} {...TITRE_LISTE_DEROULANTE}>{titre}</Text>
           {filtres ? <PucesDefilantes puces={filtres.puces} valeur={puce} onChoisir={setPuce} /> : null}

@@ -1,3 +1,4 @@
+import { fondDeFenetre } from '@/shared/styles/fondDeFenetre';
 import { useState } from 'react';
 import { Modal, Pressable, Text, View } from 'react-native';
 import { FormField } from '@/shared/components/FormField';
@@ -54,7 +55,7 @@ export function FiltreTransactionsModal({ visible, onClose, valeur, onChange, an
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={commonStyles.backdrop} onPress={onClose}>
+      <Pressable style={fondDeFenetre()} onPress={onClose}>
         <Pressable style={styles.sheet}>
           <Text style={styles.titre}>{TEXTES.commun.general.filtrer}</Text>
 

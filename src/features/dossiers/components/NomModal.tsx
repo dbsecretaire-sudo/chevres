@@ -1,3 +1,4 @@
+import { fondDeFenetre } from '@/shared/styles/fondDeFenetre';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Modal, Pressable, Text, View } from 'react-native';
 import { Button } from '@/shared/components/Button';
@@ -38,7 +39,7 @@ export function NomModal({
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onAnnuler}>
-      <Pressable style={commonStyles.backdrop} onPress={onAnnuler}>
+      <Pressable style={fondDeFenetre()} onPress={onAnnuler}>
         <Pressable style={commonStyles.modalSheet} onPress={(e) => e.stopPropagation()}>
           <Text style={commonStyles.subheading}>{titre}</Text>
           <View style={styles.champNom}>

@@ -140,6 +140,8 @@ interface SaisieEcriture {
   natureUrssaf: string;
   /** Le numéro de la facture d'une vente déclarée (obligatoire quand le client souhaite la déclarer). */
   numeroFacture: string;
+  /** Une vente de départ verrouillé : son numéro de facture est facultatif. */
+  departVerrouille?: boolean;
   /** L'atelier d'une facture reçue (vide : une charge commune). */
   atelier?: string;
   /** Le véhicule de la flotte d'une réparation ou d'une assurance (vide : aucun). */
@@ -187,15 +189,16 @@ function construireVente(s: SaisieEcriture): ResultatSaisie {
   // Le client est obligatoire pour toute vente.
   if (!s.clientSelectionne) return { erreur: { titre: TEXTES.commun.general.clientRequis } };
 
-  // Une vente que le client souhaite déclarer a un numéro de facture.
-  if (s.avecFacture && !s.reajustement && !s.numeroFacture.trim()) {
+  // Une vente que le client souhaite déclarer a un numéro de facture (facultatif pour une vente de départ verrouillé).
+  if (s.avecFacture && !s.reajustement && !s.departVerrouille && !s.numeroFacture.trim()) {
     return { erreur: { titre: TEXTES.comptabilite.nouvelleEcriture.numeroFactureRequis } };
   }
 
-  // Hors récolteur, le numéro de facture est fait de chiffres (et de tirets, barres, points).
+  // Hors récolteur, le numéro de facture est fait de chiffres (et de tirets, barres, points), s'il est saisi.
   if (
     s.avecFacture &&
     !s.reajustement &&
+    s.numeroFacture.trim() !== '' &&
     !numeroFactureLibre(s.clientSelectionne) &&
     !MOTIF_NUMERO_FACTURE_NUMERIQUE.test(s.numeroFacture)
   ) {
@@ -307,7 +310,7 @@ function construireVente(s: SaisieEcriture): ResultatSaisie {
         ? s.precision.trim() || undefined
         : undefined,
       choixFacture: s.avecFacture ? TYPE_CHOIX_FACTURE.AVEC_FACTURE : TYPE_CHOIX_FACTURE.SANS_FACTURE,
-      numeroFacture: s.avecFacture && !s.reajustement ? s.numeroFacture.trim() : undefined,
+      numeroFacture: s.avecFacture && !s.reajustement ? s.numeroFacture.trim() || undefined : undefined,
       reajustement: s.reajustement ? true : undefined,
       // Offerte : les animaux le sont ; sinon la vente a son prix (les frais seuls, ou tout, sont facturés).
       offert: produitOffert ? true : undefined,

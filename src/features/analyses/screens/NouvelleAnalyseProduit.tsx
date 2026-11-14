@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Alert, Text, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Button } from '@/shared/components/Button';
-import { Card } from '@/shared/components/Card';
+import { EnteteResultats, LigneResultat } from '@/features/exploitation/components/LigneResultat';
+import { SectionForm } from '@/shared/components/SectionForm';
 import { ConfirmModal } from '@/shared/components/ConfirmModal';
 import { DateField } from '@/shared/components/DateField';
 import { FormField } from '@/shared/components/FormField';
@@ -16,23 +17,22 @@ import { laboratoiresDeLaListe } from '@/features/exploitation/services/laborato
 import { listFournisseurs } from '@/features/fournisseurs/repository';
 import type { Fournisseur } from '@/features/fournisseurs/types';
 import {
-  PARAMETRES,
-  evaluer,
+  criteresDeLExploitation,
+  GRADES_CRITERE,
   nombreSaisi,
   produitAnalyse,
   type ParametreAnalyse,
-  type Verdict,
 } from '@/features/analyses/services/analysesProduits';
 import { useAppSettings } from '@/features/settings/context/AppSettingsContext';
-import type { AnalyseProduit, ProduitAnalyse, ResultatParametre } from '@/features/settings/settings';
+import type { AnalyseProduit, GradeCritere, ProduitAnalyse, ResultatParametre } from '@/features/settings/settings';
 import { TYPES_ANALYSES_ACCEPTES } from '@/shared/constants/fichiers';
 import { ROUTES } from '@/shared/constants/routes';
 import { useAdresseCourante } from '@/shared/hooks/useAdresseCourante';
-import { colors } from '@/shared/theme/colors';
 import { commonStyles } from '@/shared/styles/commonStyles';
 import { TEXTES } from '@/shared/textes';
 import { generateId } from '@/shared/utils/id';
-import { fabricationsDuRegistre } from '@/features/analyses/services/registreAnalyses';
+import { fabricationsDuRegistre, produitAnalyseDeLArticle } from '@/features/analyses/services/registreAnalyses';
+import { libelleArticle } from '@/features/stock/services/stock';
 import { lireArchiveStock } from '@/features/stock/repository';
 import type { ArchiveStock } from '@/features/stock/types';
 import { estDateISO, formatDateShortFR, todayISO } from '@/shared/utils/dates';
@@ -42,12 +42,6 @@ const T = TEXTES.analysesProduits;
 
 /** Ce qu'on saisit pour un paramètre : « absence », « presence » ou un nombre en texte ; vide : non analysé. */
 type Saisie = Record<string, string>;
-
-const COULEUR_VERDICT: Record<Verdict, string> = {
-  conforme: colors.success,
-  surveiller: '#C98A2B',
-  non_conforme: colors.danger,
-};
 
 /** Le résultat d'un paramètre d'après ce qui est saisi. */
 function resultatDe(parametre: ParametreAnalyse, texte: string | undefined): ResultatParametre | undefined {
@@ -72,6 +66,8 @@ export default function NouvelleAnalyseProduit() {
   const infos = settings.exploitation;
   const existante = id ? infos?.analysesProduits?.find((a) => a.id === id) : undefined;
   const produit: ProduitAnalyse = existante?.produit ?? produitAnalyse(demande);
+  // Les germes à analyser pour ce produit : ceux qu'on a choisis dans la roue du registre (à défaut, les germes communs).
+  const criteres = criteresDeLExploitation(produit, infos);
 
   const [date, setDate] = useState(todayISO());
   const [laboratoireId, setLaboratoireId] = useState('');
@@ -82,6 +78,8 @@ export default function NouvelleAnalyseProduit() {
   const [fabricationId, setFabricationId] = useState('');
   const [archive, setArchive] = useState<ArchiveStock | null>(null);
   const [saisie, setSaisie] = useState<Saisie>({});
+  /** Le grade A, B ou C de chaque critère noté (comme pour le lait) : saisi à côté de son résultat. */
+  const [grades, setGrades] = useState<Partial<Record<string, GradeCritere>>>({});
   const [notes, setNotes] = useState('');
   const [fichiers, setFichiers] = useState<PieceJointe[]>([]);
   /** Les fichiers retirés : leur copie n'est effacée de l'appareil qu'à l'enregistrement. */
@@ -112,6 +110,7 @@ export default function NouvelleAnalyseProduit() {
       setNotes(existante.notes ?? '');
       setFichiers(existante.fichiers ?? []);
       setSaisie(Object.fromEntries(Object.entries(existante.resultats).map(([cle, v]) => [cle, String(v).replace('.', ',')])));
+      setGrades(existante.grades ?? {});
       setCharge(true);
     }
   }, [existante, charge]);
@@ -119,6 +118,22 @@ export default function NouvelleAnalyseProduit() {
   const majSaisie = (cle: string, valeur: string) => setSaisie((s) => ({ ...s, [cle]: valeur }));
 
   const fabrications = archive ? fabricationsDuRegistre(archive, infos?.analysesProduits, produit) : [];
+  /**
+   * Les produits de la catégorie : les articles fabriqués (lots) et les recettes de ce produit, par nom. Un produit déjà enregistré sans être dans
+   * la liste reste proposé, pour qu'il ne se perde pas à la modification.
+   */
+  const produitsProposes = (() => {
+    if (!archive) return [] as string[];
+    const noms = new Set<string>();
+    for (const lot of archive.lots ?? []) {
+      if (produitAnalyseDeLArticle(lot.article) === produit) noms.add(libelleArticle(lot.article, archive));
+    }
+    for (const recette of archive.recettes ?? []) {
+      if (recette.produit === produit) noms.add(recette.article ? libelleArticle(recette.article, archive) : recette.nom);
+    }
+    if (echantillon && !noms.has(echantillon)) noms.add(echantillon);
+    return [...noms].sort((a, b) => a.localeCompare(b, 'fr'));
+  })();
   /** Choisir une fabrication reprend son produit et ses numéros de lot, tant qu'on ne les a pas saisis. */
   const choisirFabrication = (cle: string) => {
     setFabricationId(cle);
@@ -153,9 +168,15 @@ export default function NouvelleAnalyseProduit() {
   const enregistrer = async () => {
     if (!estDateISO(date)) return Alert.alert(TEXTES.commun.dateField.invalide);
     const resultats: Record<string, ResultatParametre> = {};
-    for (const p of PARAMETRES[produit]) {
+    for (const p of criteres) {
       const r = resultatDe(p, saisie[p.id]);
       if (r !== undefined) resultats[p.id] = r;
+    }
+    // Seuls les grades des critères notés, et seulement ceux qui sont saisis, sont gardés.
+    const lettres: Partial<Record<string, GradeCritere>> = {};
+    for (const p of criteres) {
+      const g = grades[p.id];
+      if (p.grade && g) lettres[p.id] = g;
     }
     const analyse: AnalyseProduit = {
       id: existante?.id ?? generateId(),
@@ -167,6 +188,7 @@ export default function NouvelleAnalyseProduit() {
       lot: lot.trim() || undefined,
       fabricationId: fabricationId || undefined,
       resultats,
+      grades: Object.keys(lettres).length > 0 ? lettres : undefined,
       fichiers: fichiers.length > 0 ? fichiers : undefined,
       notes: notes.trim() || undefined,
     };
@@ -208,57 +230,72 @@ export default function NouvelleAnalyseProduit() {
           ]}
         />
       ) : null}
-      <FormField
+      {/* Le produit se choisit dans la liste de sa catégorie (les articles fabriqués et les recettes de ce produit). */}
+      <SelectField<string>
         label={T.champs.echantillon}
         value={echantillon}
-        onChangeText={setEchantillon}
-        placeholder={T.produits[produit].echantillonExemple}
+        onChange={setEchantillon}
+        options={[
+          { value: '', label: T.champs.echantillonAucun },
+          ...produitsProposes.map((nom) => ({ value: nom, label: nom })),
+        ]}
       />
+      {produitsProposes.length === 0 ? <Text style={commonStyles.note}>{T.champs.echantillonVide}</Text> : null}
       <FormField label={T.champs.lot} value={lot} onChangeText={setLot} placeholder={T.champs.lotExemple} />
       <FormField label={T.champs.rapport} value={numeroRapport} onChangeText={setNumeroRapport} />
 
-      <Text style={commonStyles.lineBold}>{T.champs.resultats}</Text>
       <Text style={commonStyles.note}>{T.reperes[produit]}</Text>
-      {PARAMETRES[produit].map((p) => {
-        const texte = T.parametres[p.id];
-        const verdict = evaluer(p, resultatDe(p, saisie[p.id]));
-        const critere =
-          p.type === 'absence'
-            ? texte.critere
-            : p.m !== undefined && p.M !== undefined
-              ? T.seuils(p.m, p.M)
-              : T.sansSeuil;
-        return (
-          <Card key={p.id}>
-            <Text style={commonStyles.cardTitle}>{texte.nom}</Text>
-            <Text style={commonStyles.note}>{critere}</Text>
-            {p.type === 'absence' ? (
-              <SelectField<string>
-                label={texte.nom}
-                libelleCache
-                value={saisie[p.id] ?? ''}
-                onChange={(v) => majSaisie(p.id, v)}
-                options={[
-                  { value: '', label: T.nonAnalyse },
-                  { value: 'absence', label: T.absence },
-                  { value: 'presence', label: T.presence },
-                ]}
-              />
-            ) : (
-              <FormField
-                label={T.ufc}
-                value={saisie[p.id] ?? ''}
-                onChangeText={(v) => /^\d*[.,]?\d*$/.test(v) && majSaisie(p.id, v)}
-                keyboardType="decimal-pad"
-                placeholder="0"
-              />
-            )}
-            {verdict ? (
-              <Text style={[commonStyles.lineBold, { color: COULEUR_VERDICT[verdict] }]}>{T.verdicts[verdict]}</Text>
-            ) : null}
-          </Card>
-        );
-      })}
+      {/* Comme le tableau du lait : pour chaque critère, son nom, sa valeur et, s'il est noté, son grade A, B ou C dans sa colonne. */}
+      <SectionForm titre={T.champs.resultats}>
+        <EnteteResultats />
+        {criteres.map((p) => {
+          const nom = p.nom ?? T.parametres[p.id]?.nom ?? p.id;
+          return (
+            <LigneResultat
+              key={p.id}
+              nom={nom}
+              precision={p.type === 'absence' ? T.parametres[p.id]?.critere || undefined : undefined}
+              grade={
+                p.grade ? (
+                  <SelectField<string>
+                    label={T.criteres.gradeLibelle}
+                    libelleCache
+                    value={grades[p.id] ?? ''}
+                    onChange={(v) => setGrades((g) => ({ ...g, [p.id]: (v || undefined) as GradeCritere | undefined }))}
+                    placeholder={T.valeurVide}
+                    options={[
+                      { value: '', label: T.criteres.gradeAucun, shortLabel: T.valeurVide },
+                      ...GRADES_CRITERE.map((g) => ({ value: g, label: g })),
+                    ]}
+                  />
+                ) : undefined
+              }
+            >
+              {p.type === 'absence' ? (
+                <SelectField<string>
+                  label={nom}
+                  libelleCache
+                  value={saisie[p.id] ?? ''}
+                  onChange={(v) => majSaisie(p.id, v)}
+                  placeholder={T.valeurVide}
+                  options={[
+                    { value: '', label: T.nonAnalyse, shortLabel: T.valeurVide },
+                    { value: 'absence', label: T.absence },
+                    { value: 'presence', label: T.presence },
+                  ]}
+                />
+              ) : (
+                <FormField
+                  value={saisie[p.id] ?? ''}
+                  onChangeText={(v) => /^\d*[.,]?\d*$/.test(v) && majSaisie(p.id, v)}
+                  keyboardType="decimal-pad"
+                  placeholder="0"
+                />
+              )}
+            </LigneResultat>
+          );
+        })}
+      </SectionForm>
 
       <FormField label={T.champs.notes} value={notes} onChangeText={setNotes} multiline style={commonStyles.textarea} />
       <ListeFichiers

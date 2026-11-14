@@ -1,15 +1,28 @@
 import type { Rappel } from '@/features/rappels/services/rappels';
 import type { ArchiveCommercial } from '@/features/commercial/types';
-import { ETAPES_ACCUEIL_OBLIGATOIRES } from '@/shared/constants/agritourisme';
+import type { ContratAssurance } from '@/features/settings/settings';
+import { ETAPE_ACCUEIL, ETAPES_ACCUEIL_OBLIGATOIRES } from '@/shared/constants/agritourisme';
 import { GENRE_RAPPEL } from '@/shared/constants/rappels';
 import { ROUTES } from '@/shared/constants/routes';
 import { TEXTES } from '@/shared/textes';
 
 const T = TEXTES.commercial.agritourisme.accueilPublic;
 
-/** Les démarches obligatoires d'accueil du public qui ne sont pas faites (dans l'ordre de la liste). */
-export const etapesAccueilManquantes = (archive: Pick<ArchiveCommercial, 'accueilPublic'>): string[] =>
-  ETAPES_ACCUEIL_OBLIGATOIRES.filter((etape) => !archive.accueilPublic?.[etape]?.fait);
+/**
+ * Le contrat de responsabilité civile, saisi une seule fois dans les assurances : l'étape « Assurance » du cadre réglementaire le lit, et
+ * n'a pas de saisie propre.
+ */
+export const contratResponsabiliteCivile = (contrats?: ContratAssurance[]): ContratAssurance | undefined =>
+  contrats?.find((c) => c.responsabiliteCivile);
+
+/**
+ * Les démarches obligatoires d'accueil du public qui ne sont pas faites (dans l'ordre de la liste). L'assurance est faite quand le contrat de
+ * responsabilité civile existe (`assuranceFaite`), pas par une case du cadre.
+ */
+export const etapesAccueilManquantes = (archive: Pick<ArchiveCommercial, 'accueilPublic'>, assuranceFaite = false): string[] =>
+  ETAPES_ACCUEIL_OBLIGATOIRES.filter((etape) =>
+    etape === ETAPE_ACCUEIL.ASSURANCE ? !assuranceFaite : !archive.accueilPublic?.[etape]?.fait,
+  );
 
 /** Vrai quand la ferme reçoit du public : des visites ou des formules d'agritourisme existent. */
 const accueilDuPublic = (archive: Pick<ArchiveCommercial, 'visites' | 'formules'>): boolean =>
@@ -22,9 +35,10 @@ const accueilDuPublic = (archive: Pick<ArchiveCommercial, 'visites' | 'formules'
 export function rappelsAccueilPublic(
   archive: Pick<ArchiveCommercial, 'visites' | 'formules' | 'accueilPublic'>,
   aujourdhui: string,
+  assuranceFaite = false,
 ): Rappel[] {
   if (!accueilDuPublic(archive)) return [];
-  const manquantes = etapesAccueilManquantes(archive);
+  const manquantes = etapesAccueilManquantes(archive, assuranceFaite);
   if (manquantes.length === 0) return [];
   return [
     {

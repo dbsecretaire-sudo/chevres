@@ -1,3 +1,4 @@
+import { fondDeFenetre } from '@/shared/styles/fondDeFenetre';
 import { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -51,7 +52,7 @@ export function ModalListeValeurs({
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onAnnuler}>
-      <Pressable style={commonStyles.backdrop} onPress={onAnnuler}>
+      <Pressable style={fondDeFenetre()} onPress={onAnnuler}>
         <Pressable style={commonStyles.modalSheet} onPress={(e) => e.stopPropagation()}>
           <Text style={commonStyles.subheading}>{titre}</Text>
           <ScrollView style={styles.liste} contentContainerStyle={commonStyles.gap10}>

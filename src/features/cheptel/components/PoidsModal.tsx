@@ -1,3 +1,4 @@
+import { fondDeFenetre } from '@/shared/styles/fondDeFenetre';
 import { useState } from 'react';
 import { Modal, Pressable, Text, View } from 'react-native';
 import { Button } from '@/shared/components/Button';
@@ -22,7 +23,7 @@ export function PoidsModal({ visible, titre, valeurInitiale, onValider, onFermer
   // La fenêtre se recrée à chaque ouverture : le champ repart du poids noté.
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onFermer}>
-      <Pressable style={commonStyles.backdrop} onPress={onFermer}>
+      <Pressable style={fondDeFenetre()} onPress={onFermer}>
         <Pressable style={commonStyles.modalSheet} onPress={(e) => e.stopPropagation()}>
           {titre ? <Text style={commonStyles.lineSemiBold}>{titre}</Text> : null}
           {visible ? <Contenu key={titre} valeurInitiale={valeurInitiale} onValider={onValider} /> : null}

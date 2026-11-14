@@ -10,6 +10,8 @@ export interface LigneCommande {
   /** Le nom du fromage au moment de la commande (il reste lisible si l'article est renommé ou retiré). */
   libelle: string;
   quantite: number;
+  /** Le nombre de pièces réservées (des cabris, par exemple) : informatif, la quantité (le poids) s'ajuste avant la facturation. */
+  nombre?: number;
   /** Le prix à la pièce (€) : le tarif de la catégorie du client, modifiable. */
   prixUnitaire: number;
   /** Les lots réservés pour cette commande (fromages, charcuterie) : ils sont vendus avec la ligne. */

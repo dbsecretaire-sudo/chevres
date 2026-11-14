@@ -1,11 +1,8 @@
 import { useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Badge } from '@/shared/components/Badge';
 import { Button } from '@/shared/components/Button';
-import { BlocLignes } from '@/shared/components/BlocListe';
-import { ListRow } from '@/shared/components/ListRow';
 import { ArticleStockModal } from '@/features/stock/components/ArticleStockModal';
 import { NomModal } from '@/features/dossiers/components/NomModal';
 import { OptionsModal } from '@/shared/components/OptionsModal';
@@ -38,7 +35,6 @@ import { useEtablissement } from '@/features/etablissements/context/Etablissemen
 import { useRole } from '@/features/roles/context/RoleContext';
 import { TYPE_ANIMAL_ETABLISSEMENT } from '@/shared/constants/etablissements';
 import { ROLE } from '@/shared/constants/roles';
-import { ROUTES } from '@/shared/constants/routes';
 import { CLE_PRIX_OEUFS, GENRE_ARTICLE, NATURE_PAR_GENRE, NATURE_STOCK, ORIGINE_MOUVEMENT } from '@/shared/constants/stock';
 import { SelectField } from '@/shared/components/SelectField';
 import { UNITES_STOCK, genreAvecUnite } from '@/features/stock/services/unites';
@@ -89,7 +85,6 @@ const ongletVisible = (cle: Onglet, espece: string): boolean => {
  * article avec son prix et son nombre en stock, un bouton pour ajouter, puis les rubriques avancées (structure des listes, historique, statistiques).
  */
 export default function StockLots() {
-  const router = useRouter();
   const { role } = useRole();
   const { espece } = useEtablissement();
   // Le mode normal regarde seulement : les rubriques avancées ne s'affichent pas.
@@ -191,13 +186,6 @@ export default function StockLots() {
     charger();
   };
 
-  const avance = (
-    <View style={styles.trailing}>
-      <Badge label="Avancé" color={colors.text} />
-      <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
-    </View>
-  );
-
   return (
     <ScrollView contentContainerStyle={styles.contenu} style={styles.fond}>
       {/* Une liste déroulante : toutes les catégories tiennent, même sur un petit écran (les pastilles en ligne coupaient les dernières). */}
@@ -295,28 +283,6 @@ export default function StockLots() {
         />
       ) : null}
 
-      {simple ? null : (
-        <BlocLignes>
-          <ListRow
-            title="Structure des listes"
-            icone="list"
-            trailing={avance}
-            onPress={() => router.push(ROUTES.STOCK_STRUCTURE)}
-          />
-          <ListRow
-            title="Historique"
-            icone="time"
-            trailing={avance}
-            onPress={() => router.push(ROUTES.stockHistorique())}
-          />
-          <ListRow
-            title="Statistiques"
-            icone="stats-chart"
-            trailing={avance}
-            onPress={() => router.push(ROUTES.STOCK_STATISTIQUES)}
-          />
-        </BlocLignes>
-      )}
 
       <ModaleImageArticle article={imageDe} onFermer={() => setImageDe(null)} />
 

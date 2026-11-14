@@ -1,3 +1,4 @@
+import { fondDeFenetre } from '@/shared/styles/fondDeFenetre';
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { ChampRecherche } from '@/shared/components/ChampRecherche';
@@ -83,7 +84,7 @@ function FenetreFiltres({
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={commonStyles.backdrop} onPress={onClose}>
+      <Pressable style={fondDeFenetre()} onPress={onClose}>
         <Pressable style={styles.feuille}>
           <Text style={styles.titreFeuille}>{TEXTES.commun.general.filtrer}</Text>
           <ScrollView contentContainerStyle={styles.feuilleContenu} keyboardShouldPersistTaps="handled">

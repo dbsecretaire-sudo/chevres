@@ -1,4 +1,4 @@
-import { verdictDeLAnalyse } from '@/features/analyses/services/analysesProduits';
+import { criteresDeLExploitation, verdictDeLAnalyse, type ParametreAnalyse } from '@/features/analyses/services/analysesProduits';
 import { fabricationsDuRegistre, analysesSansFabrication } from '@/features/analyses/services/registreAnalyses';
 import { documentHtml, ecrireEtPartagerPdf, noteHtml, sectionHtml, tableauHtml } from '@/features/export/services/htmlPdf';
 import { listFournisseurs } from '@/features/fournisseurs/repository';
@@ -12,8 +12,8 @@ import { formatDateFR, todayISO } from '@/shared/utils/dates';
 const P = TEXTES.export.pdf.registreAnalyses;
 
 /** Ce que dit l'analyse en un mot : « Rien à signaler » (conforme), « À signaler » (à surveiller ou non conforme) ou « Non jugé » (aucun repère pour ses résultats). */
-export const motDeLAnalyse = (a: Pick<AnalyseProduit, 'produit' | 'resultats'>): string => {
-  const verdict = verdictDeLAnalyse(a);
+export const motDeLAnalyse = (a: Pick<AnalyseProduit, 'produit' | 'resultats'>, criteres?: readonly ParametreAnalyse[]): string => {
+  const verdict = verdictDeLAnalyse(a, criteres);
   return verdict === 'conforme' ? P.resultat.rien : verdict ? P.resultat.asignaler : P.resultat.nonJuge;
 };
 
@@ -28,7 +28,8 @@ export async function exporterRegistreAnalysesPdf(produits: readonly ProduitAnal
   const aujourdhui = todayISO();
 
   const sections = produits.map((produit) => {
-    const fabrications = fabricationsDuRegistre(archive, analyses, produit);
+    const criteres = criteresDeLExploitation(produit, settings.exploitation);
+    const fabrications = fabricationsDuRegistre(archive, analyses, produit, criteres);
     const parFabrication = new Map(fabrications.map((f) => [f.id, f]));
     const toutes = [
       ...fabrications.flatMap((f) => f.analyses),
@@ -42,7 +43,7 @@ export async function exporterRegistreAnalysesPdf(produits: readonly ProduitAnal
         [P.colonnes.lots]: a.lot || fabrication?.numeros || '',
         [P.colonnes.laboratoire]: (a.laboratoireId && laboratoires.get(a.laboratoireId)) || '',
         [P.colonnes.rapport]: a.numeroRapport ?? '',
-        [P.colonnes.resultat]: motDeLAnalyse(a),
+        [P.colonnes.resultat]: motDeLAnalyse(a, criteres),
       };
     });
     const sansAnalyse = fabrications
