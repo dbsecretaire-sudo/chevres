@@ -254,7 +254,7 @@ export function libelleOrigineMouvement(
  */
 export function niveauxDeStock(
   mouvements: MouvementStock[],
-  effectifs?: Partial<Record<EspeceAnimale, { petits: number; sevres: number; femelles?: number; aFacturerAdultes?: number }>>,
+  effectifs?: Partial<Record<EspeceAnimale, { petits: number; sevres: number; femelles?: number; femellesAgees?: number; aFacturerAdultes?: number }>>,
 ): Map<string, number> {
   const niveaux = new Map<string, number>();
   for (const m of mouvements) niveaux.set(m.article, (niveaux.get(m.article) ?? 0) + m.delta);
@@ -270,9 +270,9 @@ export function niveauxDeStock(
   }
   for (const [espece, effectif] of Object.entries(effectifs ?? {})) {
     niveaux.set(cleArticle(GENRE_ARTICLE.VIANDE, `${espece}_${ROLE_VIANDE.JEUNE}`), effectif?.petits ?? 0);
-    // L'animal vivant : les adultes vivants, boucs compris. L'animal sur pied : les chèvres mortes, déjà à l'abattoir et pas
-    // encore facturées (les adultes, hors cabris et tiptag).
-    niveaux.set(cleArticle(GENRE_ARTICLE.VIANDE, `${espece}_${ROLE_VIANDE.VIVANT}`), effectif?.sevres ?? 0);
+    // L'animal vivant : les femelles vivantes de plus de 6 mois, comme le cheptel (les boucs se vendent à part). L'animal sur pied : les chèvres
+    // mortes, déjà à l'abattoir et pas encore facturées (les adultes, hors cabris et tiptag).
+    niveaux.set(cleArticle(GENRE_ARTICLE.VIANDE, `${espece}_${ROLE_VIANDE.VIVANT}`), effectif?.femellesAgees ?? 0);
     niveaux.set(cleArticle(GENRE_ARTICLE.VIANDE, `${espece}_${ROLE_VIANDE.SUR_PIED}`), effectif?.aFacturerAdultes ?? 0);
   }
   return niveaux;

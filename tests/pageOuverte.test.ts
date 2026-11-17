@@ -7,11 +7,10 @@ describe('la page ouverte dans le menu en arbre', () => {
     expect(estLaPageOuverte('/comptabilite/liste', '/comptabilite/contacts', {})).toBe(false);
   });
 
-  it('parmi les lieux d’une même page, seul celui des paramètres s’allume', () => {
-    const parametres = { lieu: 'animaux' };
-    expect(estLaPageOuverte('/production/lieu?lieu=animaux', '/production/lieu', parametres)).toBe(true);
-    expect(estLaPageOuverte('/production/lieu?lieu=grange', '/production/lieu', parametres)).toBe(false);
-    expect(estLaPageOuverte('/production/lieu?lieu=boucles', '/production/lieu', parametres)).toBe(false);
+  it('chaque lieu a sa propre adresse : seul celui de la page s’allume', () => {
+    expect(estLaPageOuverte('/ferme/atelier/lieu/animaux', '/ferme/atelier/lieu/animaux', {})).toBe(true);
+    expect(estLaPageOuverte('/ferme/atelier/lieu/grange', '/ferme/atelier/lieu/animaux', {})).toBe(false);
+    expect(estLaPageOuverte('/ferme/atelier/lieu/boucles', '/ferme/atelier/lieu/animaux', {})).toBe(false);
   });
 
   it('une route à plusieurs paramètres les demande tous', () => {

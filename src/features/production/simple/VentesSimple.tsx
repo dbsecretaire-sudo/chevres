@@ -1,12 +1,13 @@
-import { useState } from 'react';
-import { ScrollView, Text } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ScrollView } from 'react-native';
+import { useNavigation } from 'expo-router';
 import { ListeDeChoix } from '@/features/production/simple/ListeDeChoix';
+import { HistoriqueVentesProduit } from '@/features/production/simple/HistoriqueVentesProduit';
 import { VenteProduitSimple, type ProduitVendu } from '@/features/production/simple/VenteProduitSimple';
 import { ViandeAVendreSimple } from '@/features/production/simple/ViandeAVendreSimple';
 import { ViandeSimple } from '@/features/production/simple/ViandeSimple';
 import { CATEGORIE_VENTE } from '@/shared/constants/comptabilite';
 import { PRODUIT_A_LOTS } from '@/shared/constants/stock';
-import { styles } from '@/shared/styles/roles/Roles.styles';
 import { TEXTES } from '@/shared/textes';
 
 const T = TEXTES.production.ventesSimple;
@@ -23,23 +24,53 @@ const PRODUITS: ProduitVendu[] = [
 /** La viande a ses pages simples, ici même. */
 const AUTRES = { viandeAVendre: 'viandeAVendre', viandeAFacturer: 'viandeAFacturer' } as const;
 
+/** Le nom du choix (un produit, ou la viande à vendre ou à facturer), pour le titre de sa page. */
+export function libelleDuChoixVentes(cle: string): string {
+  const produit = PRODUITS.find((p) => p.cle === cle);
+  if (produit) return produit.libelle;
+  if (cle === AUTRES.viandeAVendre) return TEXTES.accueil.ferme.terrain.tuiles.viandeAVendre;
+  if (cle === AUTRES.viandeAFacturer) return TEXTES.accueil.ferme.terrain.tuiles.viandeAFacturer;
+  return '';
+}
+
+/** Une étape des ventes : la catégorie choisie (aucune, au choix), et si l'on ouvre une nouvelle vente de cette catégorie. */
+export interface EtapeVentes {
+  choix: string | null;
+  nouvelle: boolean;
+}
+
+/** L'étape d'avant : d'une nouvelle vente, l'historique du produit ; d'un produit (ou de la viande), le choix des catégories. */
+function etapeAvant(e: EtapeVentes): EtapeVentes {
+  return e.nouvelle ? { choix: e.choix, nouvelle: false } : { choix: null, nouvelle: false };
+}
+
 /**
- * Les ventes, au plus simple : on choisit ce qu'on vend. Fromage, charcuterie, plat, savon ou lait : le client, les lots (le type de fromage s'en déduit), le prix total — le prix
- * de l'inventaire × la quantité, proposé d'avance et demandé s'il manque — puis « Payé ? » ; la vente est notée d'un coup. La viande à vendre (les chèvres sans boucle) et la viande
- * à facturer (les jours d'abattage) ont leurs pages simples. `onRetour` ferme la page.
+ * Les pages des ventes, à l'étape donnée : le choix des catégories, l'historique d'un produit, une nouvelle vente, ou la viande. L'étape vient de l'appelant
+ * (la page ventes-simple la lit dans son adresse, pour que la flèche « précédent » de l'en-tête revienne à l'étape d'avant). `onChoisir` ouvre une catégorie,
+ * `onNouvelle` ouvre une nouvelle vente, `onRetour` revient d'une étape.
  */
-export function VentesSimple({ onRetour }: { onRetour: () => void }) {
-  const [choix, setChoix] = useState<string | null>(null);
-  const retourProduits = () => setChoix(null);
+export function VentesSimpleEtape({
+  choix,
+  nouvelle,
+  onChoisir,
+  onNouvelle,
+  onRetour,
+}: {
+  choix: string | null;
+  nouvelle: boolean;
+  onChoisir: (cle: string) => void;
+  onNouvelle: () => void;
+  onRetour: () => void;
+}) {
   const produit = PRODUITS.find((p) => p.cle === choix);
 
-  if (choix === AUTRES.viandeAVendre) return <ViandeAVendreSimple onRetour={retourProduits} />;
-  if (choix === AUTRES.viandeAFacturer) return <ViandeSimple onRetour={retourProduits} />;
-  if (produit) return <VenteProduitSimple produit={produit} onRetour={retourProduits} />;
+  if (choix === AUTRES.viandeAVendre) return <ViandeAVendreSimple onRetour={onRetour} />;
+  if (choix === AUTRES.viandeAFacturer) return <ViandeSimple onRetour={onRetour} />;
+  if (produit && nouvelle) return <VenteProduitSimple produit={produit} onRetour={onRetour} />;
+  if (produit) return <HistoriqueVentesProduit produit={produit} onNouvelle={onNouvelle} />;
 
   return (
     <ScrollView contentContainerStyle={{ padding: 16, gap: 16 }}>
-      <Text style={styles.titre}>{T.quoi}</Text>
       <ListeDeChoix
         presentation="tuiles"
         choix={[
@@ -47,8 +78,35 @@ export function VentesSimple({ onRetour }: { onRetour: () => void }) {
           { cle: AUTRES.viandeAVendre, libelle: TEXTES.accueil.ferme.terrain.tuiles.viandeAVendre, icone: 'food-steak' as const },
           { cle: AUTRES.viandeAFacturer, libelle: TEXTES.accueil.ferme.terrain.tuiles.viandeAFacturer, icone: 'food-steak' as const },
         ]}
-        onChoisir={(c) => setChoix(c.cle)}
+        onChoisir={(c) => onChoisir(c.cle)}
       />
     </ScrollView>
+  );
+}
+
+/**
+ * Les ventes gardées dans la page de l'atelier : l'étape est dans l'état de la page, et « précédent » (la flèche de l'en-tête) revient à l'étape d'avant.
+ */
+export function VentesSimple() {
+  const [etape, setEtape] = useState<EtapeVentes>({ choix: null, nouvelle: false });
+  const navigation = useNavigation();
+
+  // La flèche « précédent » de l'en-tête, d'une catégorie ouverte, revient à l'étape d'avant (et non à la page d'avant).
+  useEffect(() => {
+    if (!etape.choix) return undefined;
+    return navigation.addListener('beforeRemove', (e) => {
+      e.preventDefault();
+      setEtape(etapeAvant);
+    });
+  }, [etape.choix, navigation]);
+
+  return (
+    <VentesSimpleEtape
+      choix={etape.choix}
+      nouvelle={etape.nouvelle}
+      onChoisir={(cle) => setEtape({ choix: cle, nouvelle: false })}
+      onNouvelle={() => setEtape({ choix: etape.choix, nouvelle: true })}
+      onRetour={() => setEtape(etapeAvant)}
+    />
   );
 }

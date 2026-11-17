@@ -162,17 +162,17 @@ describe('lots verrouillés', () => {
 
 describe('flèche de retour d’un lot', () => {
   it('un lot revient aux lots d’animaux, pas aux animaux', () => {
-    expect(pageParente('/cheptel/lot?id=abc')).toBe('/cheptel/lots');
-    expect(pageParente('/cheptel/lots-categorie?categorie=abattoir')).toBe('/cheptel/lots');
+    expect(pageParente('/cheptel/lot?id=abc')).toBe('/ferme/gestion/lots');
+    expect(pageParente('/cheptel/lots-categorie?categorie=abattoir')).toBe('/ferme/gestion/lots');
     expect(pageParente('/cheptel/traitement?id=x')).toBe('/cheptel/traitements');
-    expect(pageParente('/cheptel/naissance-nouvelle')).toBe('/cheptel/naissances');
+    expect(pageParente('/cheptel/naissance-nouvelle')).toBe('/ferme/naissances');
   });
 });
 
 describe('documents de circulation (Windows)', () => {
   it('se rattachent au dossier PAC : retour et ligne du menu de gauche', () => {
-    expect(pageParente('/cheptel/documents-circulation')).toBe('/cheptel/dossier-pac');
-    expect(ligneDuMenuDe('/cheptel/documents-circulation')).toBe('/cheptel/dossier-pac');
+    expect(pageParente('/cheptel/documents-circulation')).toBe('/accueil/dossier-pac');
+    expect(ligneDuMenuDe('/cheptel/documents-circulation')).toBe('/accueil/dossier-pac');
     // Les autres écrans gardent leur propre adresse.
     expect(ligneDuMenuDe('/cheptel/liste')).toBe('/cheptel/liste');
   });
@@ -200,13 +200,13 @@ describe('accueil de rubrique (Windows)', () => {
 
 describe('documents et rapports d’essais du groupement sanitaire (Windows)', () => {
   it('la flèche de retour ramène à la page du groupement sanitaire, pas à la Production', () => {
-    expect(pageParente('/production/rapports-essais')).toBe('/production/lieu?lieu=groupementSanitaire');
-    expect(pageParente('/production/documents-gds')).toBe('/production/lieu?lieu=groupementSanitaire');
+    expect(pageParente('/ferme/atelier/rapports-essais')).toBe('/ferme/atelier/lieu/groupementSanitaire');
+    expect(pageParente('/ferme/atelier/documents-gds')).toBe('/ferme/atelier/lieu/groupementSanitaire');
   });
 });
 
 describe('page d’un lieu de la ferme (Windows)', () => {
   it('sans clic noté, la flèche de retour ramène à l’accueil, pas à la Production', () => {
-    expect(pageParente('/production/lieu')).toBe('/');
+    expect(pageParente('/ferme/atelier/lieu')).toBe('/');
   });
 });

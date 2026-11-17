@@ -215,7 +215,7 @@ export default function FicheBonDeLivraison({ id }: { id: string }) {
   }, [delIdUnique.length, delIdUnique[0]?.id]);
   /** L'adresse de ce bon (avec son propre retour, vers Production › Viande par exemple) : la flèche de retour d'une facture ouverte d'ici y ramène. */
   const cheminDuBon = existant
-    ? `${typeof retourDuLot === 'string' && retourDuLot.startsWith('/production') ? ROUTES.lotDeProduction(existant.id) : typeof retourDuLot === 'string' && retourDuLot.startsWith('/comptabilite') ? ROUTES.lotDeComptabilite(existant.id) : ROUTES.lot(existant.id)}${typeof retourDuLot === 'string' && retourDuLot.startsWith('/') ? `&retour=${encodeURIComponent(retourDuLot)}` : ''}`
+    ? `${typeof retourDuLot === 'string' && retourDuLot.startsWith('/ferme/atelier') ? ROUTES.lotDeProduction(existant.id) : typeof retourDuLot === 'string' && retourDuLot.startsWith('/comptabilite') ? ROUTES.lotDeComptabilite(existant.id) : ROUTES.lot(existant.id)}${typeof retourDuLot === 'string' && retourDuLot.startsWith('/') ? `&retour=${encodeURIComponent(retourDuLot)}` : ''}`
     : '';
   /** Les bêtes de ce jour d'abattage mortes pendant le transport : elles ne comptent pas parmi les animaux abattus. */
   const mortsTransport = (existant?.inconsommables ?? []).filter((i) => i.motif === 'transport' && abattusDuJour.some((a) => a.id === i.id)).length;
@@ -356,7 +356,7 @@ export default function FicheBonDeLivraison({ id }: { id: string }) {
                 ) : existant.depart ? null : (
                   <>
                     <Text style={commonStyles.note}>{T.aucuneFactureAbattoir}</Text>
-                    <Button variant="secondary" label={T.ouvrirLesContacts} onPress={() => router.push(ROUTES.CONTACTS as never)} />
+                    <Button variant="secondary" label={T.ouvrirLesContacts} onPress={() => router.push(ROUTES.CONTACTS_ACCUEIL as never)} />
                   </>
                 )}
               </>

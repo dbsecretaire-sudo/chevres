@@ -56,6 +56,9 @@ export const ETAPE_ACCUEIL = {
   CONVENTION_GROUPES: 'convention_groupes',
 } as const;
 
+/** Les dossiers du tourisme dans les documents d'identification : une démarche d'accueil du public chacun (le rangement de ses papiers). */
+export const DOSSIERS_TOURISME: readonly string[] = Object.values(ETAPE_ACCUEIL);
+
 /** Les démarches sans lesquelles on ne devrait pas recevoir de public : tant que l'une manque (et que la ferme organise des visites), un rappel s'affiche. */
 export const ETAPES_ACCUEIL_OBLIGATOIRES: readonly string[] = [
   ETAPE_ACCUEIL.ERP,

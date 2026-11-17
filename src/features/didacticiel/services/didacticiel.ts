@@ -173,7 +173,7 @@ export function didacticielDeLApplication(): ChapitreDidacticiel[] {
       titre: 'Contacts',
       presentation: 'Le carnet d’adresses : clients, fournisseurs, organismes.',
       etapes: [
-        { id: 'contacts.carnet', titre: TEXTES.contacts.titre, texte: 'Un contact reçoit des recettes, fait des dépenses, ou les deux : une seule fiche, une seule catégorie. La barre de recherche trouve un nom, un téléphone ou un e-mail.', chemin: 'Contacts', route: ROUTES.CONTACTS },
+        { id: 'contacts.carnet', titre: TEXTES.contacts.titre, texte: 'Un contact reçoit des recettes, fait des dépenses, ou les deux : une seule fiche, une seule catégorie. La barre de recherche trouve un nom, un téléphone ou un e-mail.', chemin: 'Contacts', route: ROUTES.CONTACTS_ACCUEIL },
         { id: 'contacts.categories', titre: 'Les catégories', texte: 'La catégorie d’un contact règle ce qu’il peut avoir : pour un client, le prix libre ou de l’inventaire et les recettes possibles ; pour un fournisseur, les dépenses possibles. Elles se renomment, s’ajoutent et se retirent dans Organisation.', chemin: 'Organisation › Contacts', route: ROUTES.ORGANISATION_TIERS },
       ],
     },

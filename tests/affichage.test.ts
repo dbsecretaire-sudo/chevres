@@ -13,6 +13,6 @@ describe('affichage de la version Windows', () => {
     expect(modeDeLaCommande('#affichage:sobre')).toBe(AFFICHAGE.SOBRE);
     expect(modeDeLaCommande('#affichage:bureau')).toBe(AFFICHAGE.BUREAU);
     expect(modeDeLaCommande('#affichage:inconnu')).toBeUndefined();
-    expect(modeDeLaCommande('/production/fromages')).toBeUndefined();
+    expect(modeDeLaCommande('/ferme/atelier/fromages')).toBeUndefined();
   });
 });

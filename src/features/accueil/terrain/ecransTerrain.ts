@@ -116,7 +116,7 @@ export function tuilesDuTerrain(zone: ZoneTerrain, c: ComptesTerrain): TuileTerr
         { cle: 'fabriquer', titre: T.fabriquer, icone: 'restaurant', iconeMci: 'silverware-fork-knife', route: ROUTES.terrain('fabriquer') },
         // Scanner un lot (son numéro, puis sa fabrication, son contrôle, sa vente).
         { cle: 'scanLot', titre: T.scanLot, icone: 'qr-code', route: ROUTES.PRODUCTION_SCAN_LOT_SIMPLE },
-        { cle: 'stock', titre: T.stock, icone: 'cube', route: `${ROUTES.COMPTABILITE_STOCKS}?vue=atelier`, ...(c.stockNegatif ? { alerte: true } : {}) },
+        { cle: 'stock', titre: T.stock, icone: 'cube', route: `${ROUTES.FERME_ATELIER_STOCKS}?vue=atelier`, ...(c.stockNegatif ? { alerte: true } : {}) },
         { cle: 'recettes', titre: 'Recettes', icone: 'book', route: ROUTES.PRODUCTION_RECETTES },
         // Les lots : une tuile qui déroule, en bas de la page, les lots par produit (et les étiquettes).
         { cle: 'lots', titre: 'Lots', icone: 'cube', route: '' },

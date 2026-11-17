@@ -17,19 +17,21 @@ import { ChampTauxTvaVente, type Props } from '@/features/comptabilite/component
  */
 export function ChampsVenteAnimal({ e }: Props) {
   const [animaux, setAnimaux] = useState<Chevre[]>([]);
+  // Un départ, ou un bon de commande : ses animaux réservés sont listés un par un (la vente ne change pas leur nombre).
+  const listes = e.departVerrouille || e.commandeVerrouillee;
   useEffect(() => {
-    if (!e.departVerrouille) return;
+    if (!listes) return;
     listTousLesAnimauxDeLEspece()
       .then(setAnimaux)
       .catch(() => undefined);
-  }, [e.departVerrouille]);
+  }, [listes]);
   const duDepart = e.animaux
     .map((id) => animaux.find((a) => a.id === id))
     .filter((a): a is Chevre => !!a);
   return (
     <>
       <AvertissementDelais type="viande" date={e.dateAbattoir || e.date} />
-      {e.departVerrouille ? (
+      {listes ? (
         <Card style={commonStyles.gap6}>
           <Text style={commonStyles.lineSemiBold}>{TEXTES.comptabilite.nouvelleEcriture.animauxDuDepart}</Text>
           {duDepart.map((a) => (
@@ -46,8 +48,8 @@ export function ChampsVenteAnimal({ e }: Props) {
             required
             value={e.quantite}
             onChangeText={e.setQuantite}
-            editable={!e.departVerrouille}
-            style={e.departVerrouille ? commonStyles.verrouille : undefined}
+            editable={!listes}
+            style={listes ? commonStyles.verrouille : undefined}
             keyboardType="decimal-pad"
             placeholder={TEXTES.comptabilite.nouvelleEcriture.ex2}
           />
@@ -57,6 +59,8 @@ export function ChampsVenteAnimal({ e }: Props) {
             label={TEXTES.commun.general.poidsKg}
             value={e.poidsKg}
             onChangeText={e.setPoidsKg}
+            editable={!e.commandeVerrouillee}
+            style={e.commandeVerrouillee ? commonStyles.verrouille : undefined}
             keyboardType="decimal-pad"
             placeholder={TEXTES.commun.general.facultatif}
           />

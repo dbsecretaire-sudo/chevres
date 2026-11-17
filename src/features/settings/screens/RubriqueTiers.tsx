@@ -15,21 +15,21 @@ export default function RubriqueTiers() {
           titre={TEXTES.contacts.titre}
           aide={TEXTES.contacts.aideRubrique}
           icone="people-circle"
-          route={ROUTES.CONTACTS}
+          route={ROUTES.CONTACTS_ACCUEIL}
           retour={ROUTES.ORGANISATION_TIERS}
         />
         <LigneRubrique
           titre={T.sectionCategoriesClient}
           aide={T.aideCategoriesClient}
           icone="pricetags"
-          route={ROUTES.ORGANISATION_CATEGORIES_CLIENT}
+          route={ROUTES.CONTACTS_CATEGORIES_RECETTES}
           retour={ROUTES.ORGANISATION_TIERS}
         />
         <LigneRubrique
           titre={T.sectionCategoriesTiers}
           aide={T.aideCategoriesTiers}
           icone="pricetags"
-          route={ROUTES.ORGANISATION_CATEGORIES_TIERS}
+          route={ROUTES.CONTACTS_CATEGORIES_DEPENSES}
           retour={ROUTES.ORGANISATION_TIERS}
         />
       </BlocLignes>

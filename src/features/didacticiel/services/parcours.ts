@@ -288,7 +288,7 @@ export function parcoursDeCas(): Parcours[] {
       resume: 'Du contact à la facture, en passant par le bon de commande.',
       schema: ['commande', 'animal', 'facture', 'argent'],
       etapes: [
-        etape('1', 'Le contact et son circuit de vente', 'La fiche du contact dit son circuit de vente privilégié (obligatoire) : la commande le reprend.', 'Contacts › un contact', ROUTES.CONTACTS),
+        etape('1', 'Le contact et son circuit de vente', 'La fiche du contact dit son circuit de vente privilégié (obligatoire) : la commande le reprend.', 'Contacts › un contact', ROUTES.CONTACTS_ACCUEIL),
         etape('2', 'Le bon de commande', 'Un seul bon de commande reste ouvert par client : les animaux et les produits réservés s’y rangent.', 'Commercial › Commandes à traiter', ROUTES.COMMERCIAL_COMMANDES),
         etape('3', 'Je réserve un animal', 'Depuis l’onglet « À vendre », réservez l’animal pour ce client.', 'Production › Viande › À vendre', VIANDE('avendre')),
         etape('4', 'Je réserve du fromage ou de la charcuterie', 'Dans le bon de commande, ajoutez une ligne de fromage ou de charcuterie et choisissez ses lots : ils sont réservés, et leurs numéros sont repris à la facturation.', 'Commercial › Commandes à traiter › une commande', ROUTES.COMMERCIAL_COMMANDE),

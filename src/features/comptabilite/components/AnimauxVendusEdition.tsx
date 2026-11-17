@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Card } from '@/shared/components/Card';
 import { ChampDateAbattoir } from '@/features/comptabilite/components/ChampDateAbattoir';
 import { SelectField } from '@/shared/components/SelectField';
+import { ConfirmModal } from '@/shared/components/ConfirmModal';
 
 import { SelectModalMultiple } from '@/shared/components/SelectModalMultiple';
 import {
@@ -67,6 +68,9 @@ export function AnimauxVendusEdition({ form, onChange }: Props) {
   const [abattusOuvert, setAbattusOuvert] = useState(false);
   const [unParUn, setUnParUn] = useState(false);
   const [detailOuvert, setDetailOuvert] = useState(false);
+  /** Un ajout ou un retrait d'animal attend la confirmation de l'utilisateur (« Confirmer » ou « Annuler »). */
+  const [aConfirmer, setAConfirmer] = useState<{ message: string; action: () => void } | null>(null);
+  const demander = (message: string, action: () => void) => setAConfirmer({ message, action });
   /** Les animaux que désigne une autre vente (de toutes les années) : ils ne sont plus à vendre ici, même s'ils étaient vivants à la date de la facture. */
   const [dejaVendus, setDejaVendus] = useState<ReadonlySet<string>>(new Set());
   const ids = idsDesAnimaux(form);
@@ -195,10 +199,12 @@ export function AnimauxVendusEdition({ form, onChange }: Props) {
               </Text>
             </View>
             <Pressable
-              onPress={() => {
-                appliquer([], { dateAbattoir: undefined });
-                setDetailOuvert(false);
-              }}
+              onPress={() =>
+                demander(`Retirer le lot d'abattoir du ${formatDateFR(jourChoisi.date)} de la vente ?`, () => {
+                  appliquer([], { dateAbattoir: undefined });
+                  setDetailOuvert(false);
+                })
+              }
               hitSlop={8}
               accessibilityLabel={T.retirerAbattoir}
             >
@@ -214,7 +220,11 @@ export function AnimauxVendusEdition({ form, onChange }: Props) {
                 <View key={animal.id} style={commonStyles.rowSpaceBetween}>
                   <Text style={commonStyles.valueText}>{libelleAnimalVendu(animal)}</Text>
                   <Pressable
-                    onPress={() => appliquer(choisis.filter((a) => a.id !== animal.id))}
+                    onPress={() =>
+                      demander(`Retirer ${libelleAnimalVendu(animal)} de la vente ?`, () =>
+                        appliquer(choisis.filter((a) => a.id !== animal.id)),
+                      )
+                    }
                     hitSlop={8}
                     accessibilityLabel={T.retirerAnimal}
                   >
@@ -253,7 +263,11 @@ export function AnimauxVendusEdition({ form, onChange }: Props) {
                 <View key={animal.id} style={commonStyles.rowSpaceBetween}>
                   <Text style={commonStyles.valueText}>{libelleAnimalVendu(animal)}</Text>
                   <Pressable
-                    onPress={() => appliquer(choisis.filter((a) => a.id !== animal.id))}
+                    onPress={() =>
+                      demander(`Retirer ${libelleAnimalVendu(animal)} de la vente ?`, () =>
+                        appliquer(choisis.filter((a) => a.id !== animal.id)),
+                      )
+                    }
                     hitSlop={8}
                     accessibilityLabel={T.retirerAnimal}
                   >
@@ -288,7 +302,9 @@ export function AnimauxVendusEdition({ form, onChange }: Props) {
         libelleValider={T.ajouterLesAnimaux}
         onValider={(valeurs) => {
           setAbattusOuvert(false);
-          appliquer([...choisis, ...abattusProposes.filter((a) => valeurs.includes(a.id))]);
+          const remis = abattusProposes.filter((a) => valeurs.includes(a.id));
+          if (remis.length === 0) return;
+          demander(`Remettre ${remis.length} animal(aux) dans la vente ?`, () => appliquer([...choisis, ...remis]));
         }}
         onClose={() => setAbattusOuvert(false)}
         numeroDe={(id) => {
@@ -308,9 +324,32 @@ export function AnimauxVendusEdition({ form, onChange }: Props) {
           setOuvert(false);
           // Exactement ceux qui sont cochés : ceux de la vente d'abord (dans leur ordre), puis ceux qu'on vient d'ajouter.
           const gardes = choisis.filter((a) => valeurs.includes(a.id));
-          appliquer([...gardes, ...proposes.filter((a) => valeurs.includes(a.id))]);
+          const ajoutes = proposes.filter((a) => valeurs.includes(a.id));
+          const retires = choisis.length - gardes.length;
+          const liste = [...gardes, ...ajoutes];
+          // Ajouter ou retirer un animal se confirme ; sans changement, rien à demander.
+          if (ajoutes.length === 0 && retires === 0) return appliquer(liste);
+          const message = [
+            ajoutes.length > 0 ? `Ajouter ${ajoutes.length} animal(aux) à la vente` : '',
+            retires > 0 ? `Retirer ${retires} animal(aux) de la vente` : '',
+          ]
+            .filter(Boolean)
+            .join(' et ');
+          demander(`${message} ?`, () => appliquer(liste));
         }}
         onClose={() => setOuvert(false)}
+      />
+      <ConfirmModal
+        visible={!!aConfirmer}
+        title="Confirmer la modification"
+        message={aConfirmer?.message ?? ''}
+        confirmLabel={TEXTES.commun.general.confirmer}
+        onCancel={() => setAConfirmer(null)}
+        onConfirm={() => {
+          const action = aConfirmer?.action;
+          setAConfirmer(null);
+          action?.();
+        }}
       />
     </View>
   );

@@ -25,6 +25,7 @@ import { idsDesAnimaux } from '@/features/comptabilite/utils/ventes';
 import type { Commande } from '@/features/commercial/types';
 import { listTousLesAnimauxDeLEspece } from '@/features/cheptel/repository/chevres';
 import { reservesDeLaCommande } from '@/features/cheptel/services/reservations';
+import { roleDeLaViande } from '@/features/stock/services/stock';
 import type { Chevre } from '@/features/cheptel/types';
 import { STATUT_COMMANDE } from '@/shared/constants/commercial';
 import { ROUTES } from '@/shared/constants/routes';
@@ -139,7 +140,12 @@ export default function ListeCommandes() {
             <ListRow
               title={`${item.numero} · ${item.client}`}
               subtitle={[
-                T.ligne.pieces(item.lignes.reduce((t, l) => t + l.quantite, 0)),
+                // Les pièces : les produits comptés à la pièce. Un animal au kilo (sa quantité est un poids) se compte à part, en animaux.
+                T.ligne.pieces(
+                  item.lignes
+                    .filter((l) => roleDeLaViande(l.article) === undefined)
+                    .reduce((t, l) => t + l.quantite, 0),
+                ),
                 nombreDAnimaux(item) > 0 ? T.ligne.animaux(nombreDAnimaux(item)) : '',
                 item.livraisonPrevue ? formatDateFR(item.livraisonPrevue) : formatDateFR(item.date),
               ]

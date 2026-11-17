@@ -27,6 +27,8 @@ export function ChampsVenteCabris({ e }: Props) {
             label={TEXTES.commun.general.poidsKg}
             value={e.poidsKg}
             onChangeText={e.setPoidsKg}
+            editable={!e.commandeVerrouillee}
+            style={e.commandeVerrouillee ? commonStyles.verrouille : undefined}
             keyboardType="decimal-pad"
             placeholder={TEXTES.commun.general.facultatif}
           />

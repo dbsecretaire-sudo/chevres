@@ -13,6 +13,7 @@ import { enregistrerCommande } from '@/features/commercial/repository';
 import {
   elementsAFacturer,
   estLigneDeViande,
+  totalLigne,
   type ElementACommande,
 } from '@/features/commercial/services/commandes';
 import { STATUT_COMMANDE } from '@/shared/constants/commercial';
@@ -62,8 +63,12 @@ import {
   enregistrerLaVente,
   sortirLesAnimauxDeLaVente,
 } from '@/features/comptabilite/hooks/nouvelleEcriture/enregistrement';
+import { getVente } from '@/features/comptabilite/repository/ventes';
 import { detailDesAnimaux } from '@/features/comptabilite/forms/detailDesAnimaux';
 import { optionsDesComptes } from '@/features/comptabilite/utils/optionsComptes';
+import { libelleCategorieVente } from '@/features/comptabilite/utils/ventes';
+import { generateId } from '@/shared/utils/id';
+import { TEXTES } from '@/shared/textes';
 import type {
   ActiviteComptable,
   CategorieDepense,
@@ -108,7 +113,7 @@ import {
   UNITE_VENTE,
   VOLET_COOPERATIVE,
 } from '@/shared/constants/comptabilite';
-import { GENRE_ARTICLE, ROLE_VIANDE } from '@/shared/constants/stock';
+import { GENRE_ARTICLE } from '@/shared/constants/stock';
 import { COMPTE_PAR_DEPENSE, COMPTE_PAR_RECETTE } from '@/shared/constants/planComptable';
 
 /** Taux de TVA proposé pour une recette (celui de la vente de production, 0 pour une aide ou autre). */
@@ -117,6 +122,37 @@ const VOLET_AUCUN = 'aucun';
 
 const tauxTvaParDefaut = (categorie: CategorieRecette): number =>
   estCategorieVente(categorie) ? tauxTvaDeLaVente(categorie) : 0;
+
+/** Le taux de TVA d'un produit de commande : celui de sa catégorie de vente (viande, savon, fromage, charcuterie). */
+const tauxTvaDeLigne = (ligne: LigneCommande): number => {
+  const categorie =
+    roleDeLaViande(ligne.article) !== undefined
+      ? CATEGORIE_RECETTE.VIANDE
+      : ligne.article.startsWith(`${GENRE_ARTICLE.SAVON}:`)
+        ? CATEGORIE_RECETTE.SAVONS
+        : ligne.article.startsWith(`${GENRE_ARTICLE.FROMAGE}:`)
+          ? CATEGORIE_RECETTE.FROMAGE
+          : CATEGORIE_RECETTE.BOUCHERIE_CHARCUTERIE;
+  return tauxTvaParDefaut(categorie);
+};
+
+/** Une vente de la facture saisie mais pas encore enregistrée (un produit de la liste). */
+type VenteSaisie = Parameters<typeof enregistrerLaVente>[0];
+/** Une facture de prestations (ou d'autre recette) avant son enregistrement. */
+type FactureSaisie = Parameters<typeof enregistrerLaDepense>[0];
+interface ProduitEnAttente {
+  /** Une vente (un produit identifié), ou une ligne de prestation (une facture à plusieurs lignes). */
+  vente?: VenteSaisie;
+  facture?: FactureSaisie;
+  libelle: string;
+  /** L'élément du bon de commande que ce produit règle (un bon de commande seulement). */
+  element?: ElementACommande;
+}
+/** Une clé stable pour un élément de bon de commande (une ligne, ou un groupe d'animaux). */
+const cleElement = (el: ElementACommande): string =>
+  el.type === 'ligne' ? `ligne:${el.ligne.id}` : `animaux:${el.ids.join(';')}`;
+/** Le nom d'un produit de la facture, tel qu'il s'affiche dans la liste. */
+const libelleDuProduit = (v: VenteSaisie): string => [libelleCategorieVente(v), v.precision].filter(Boolean).join(' · ');
 
 /** État, valeurs calculées et actions du formulaire « Nouvelle écriture » (débit/crédit). */
 export function useNouvelleEcriture(
@@ -137,6 +173,10 @@ export function useNouvelleEcriture(
   lotInitial?: string,
   /** Une vente d'animaux vivants d'un départ (depuis la liste des ventes ou l'assistant du lot) : animaux, nombre et catégorie sont verrouillés. */
   departVivant?: boolean,
+  /** Le numéro de facture d'une vente ajoutée à une facture existante (depuis la fiche de la facture) : les produits d'une même facture le partagent. */
+  numeroInitial?: string,
+  /** Le document de la facture à laquelle on ajoute ce produit (une facture sans numéro, regroupée par son document). */
+  groupeInitial?: string,
 ) {
   /** Les animaux et la catégorie viennent du départ : on ne les change pas dans l'écriture. */
   const departVerrouille = !!departVivant && !!animauxInitiaux?.length;
@@ -147,7 +187,9 @@ export function useNouvelleEcriture(
   /** Le client souhaite que la vente soit déclarée (avec facture) : coché d'office. */
   const [avecFacture, setAvecFacture] = useState(!sansFactureInitial);
   /** Le numéro de la facture de la vente (obligatoire quand elle est déclarée). */
-  const [numeroFacture, setNumeroFacture] = useState('');
+  const [numeroFacture, setNumeroFacture] = useState(numeroInitial ?? '');
+  /** Le document qui regroupe les produits de la facture (sans numéro de facture). */
+  const [groupeFacture] = useState<string | undefined>(groupeInitial);
   /** Le récolteur coche « Réajustement » : décoché d'office. */
   const [reajustementCoche, setReajustement] = useState(false);
   /** Une vente offerte au client : prix à 0 €. */
@@ -206,6 +248,19 @@ export function useNouvelleEcriture(
   const [enregistrement, setEnregistrement] = useState(false);
   /** Le nombre d'écritures enregistrées avec « en ajouter une autre » depuis l'ouverture de l'écran. */
   const [enchainees, setEnchainees] = useState(0);
+  /** Les produits de la facture déjà saisis (« + ») : ils s'enregistrent tous ensemble au « Enregistrer », sur la même facture. */
+  const [produitsEnAttente, setProduitsEnAttente] = useState<ProduitEnAttente[]>([]);
+  /** Le produit de la liste rouvert pour être modifié : il reprend sa place à « Valider », ou à « Annuler ». */
+  const [produitEnEdition, setProduitEnEdition] = useState<{ index: number; produit: ProduitEnAttente } | null>(null);
+  /** L'ordre des éléments du bon à l'ouverture, et l'élément affiché dans la saisie (sinon, le premier de ceux qui restent). */
+  const [ordreDuBon, setOrdreDuBon] = useState<string[]>([]);
+  const [enCoursCle, setEnCoursCle] = useState<string | null>(null);
+  /** Un bon de commande : ses produits s'ajoutent à la facture d'eux-mêmes, un à un (comme « + »). */
+  const [autoEnCours, setAutoEnCours] = useState(false);
+  const [etapeAuto, setEtapeAuto] = useState(0);
+  const dernierTraiteAuto = useRef(-1);
+  /** Vrai quand le dernier « + » (ou « Valider ») a bien rangé le produit dans la liste. */
+  const derniereAjoutReussie = useRef(false);
   const [erreur, setErreur] = useState<ErreurSaisie | null>(null);
 
   // Débit (facture reçue)
@@ -292,9 +347,11 @@ export function useNouvelleEcriture(
   /** Des animaux vivants vendus au poids vif (réforme) : le prix au kilo se saisit ; sinon, à la tête. */
   const [venduAuPoids, setVenduAuPoids] = useState(false);
   const [prixPerso, setPrixPerso] = useState<{ cle: string; valeur: string }>({ cle: '', valeur: '' });
+  /** Le prix de la ligne de commande reprise (au kilo pour un animal) : il s'impose d'office, en prix personnalisé. */
+  const [prixDeCommande, setPrixDeCommande] = useState('');
   /** Le produit auquel le prix saisi appartient : un autre produit repart du prix de l'inventaire. */
   const clePrix = [categorieRecette, precision, typeFromage].join('|');
-  const prixUnitaireSaisi = prixPerso.cle === clePrix ? prixPerso.valeur : '';
+  const prixUnitaireSaisi = prixPerso.cle === clePrix ? prixPerso.valeur : prixDeCommande;
   const setPrixUnitaireSaisi = (valeur: string) => setPrixPerso({ cle: clePrix, valeur });
   const [typeAide, setTypeAide] = useState<TypeAide>(TYPE_AIDE.PAIEMENT_BASE);
   const [typeAideLibre, setTypeAideLibre] = useState('');
@@ -532,11 +589,12 @@ export function useNouvelleEcriture(
   /** Les animaux d'un bon dont le détail de la vente est deviné d'après leur âge : il suit la date de la facture tant qu'on ne le change pas. */
   const animauxAuto = useRef<{ animaux: Chevre[]; etat?: 'vivants' | 'morts'; archive: ArchiveStock } | null>(null);
 
-  const repartir = () => {
+  const repartir = (garderNumero = false) => {
     animauxAuto.current = null;
     setDescription('');
     setMontant('');
-    setNumeroFacture('');
+    // Une commande qui continue, ou un produit ajouté à la liste : ses produits restent sur la même facture (même numéro).
+    if (!suiteDeLaCommande.current && !garderNumero) setNumeroFacture('');
     setEnAttente(false);
     setEcheance('');
     setQuantite('');
@@ -554,6 +612,11 @@ export function useNouvelleEcriture(
 
   /** Reprend une ligne de commande : sa catégorie (fromage, ou viande / charcuterie), son produit et sa quantité. */
   const appliquerLigne = (ligne: LigneCommande) => {
+    // La vente d'une commande : son prix (celui de la ligne) s'impose d'office, en prix personnalisé.
+    setPrixPersonnalise(true);
+    setPrixDeCommande(String(ligne.prixUnitaire).replace('.', ','));
+    // Le total TTC de la ligne (quantité × prix de la commande) : la vente le reprend tout de suite, sans attendre l'affichage du formulaire.
+    setMontant(String(Math.round(totalLigne({ quantite: ligne.quantite, prixUnitaire: ligne.prixUnitaire }) * 100) / 100).replace('.', ','));
     // Un animal vendu au kilo (cabri, animal sur pied, vivant) : la catégorie Viande, et sa quantité est un poids total en kilos — pas un
     // nombre d'animaux. Le nombre d'animaux se choisit ensuite, à la vente.
     if (estLigneDeViande(ligne.article) && roleDeLaViande(ligne.article) !== undefined) {
@@ -561,8 +624,11 @@ export function useNouvelleEcriture(
       setPrecision(ligne.libelle);
       setPoidsKg(String(ligne.quantite).replace('.', ','));
       setQuantite('');
-      // Un animal vivant se vend au poids vif : le poids (et son prix au kilo) sont ceux de la ligne.
-      if (roleDeLaViande(ligne.article) === ROLE_VIANDE.VIVANT) setVenduAuPoids(true);
+      // Le prix de la ligne d'un animal au kilo est un prix au kilo : la vente se fait au poids.
+      setVenduAuPoids(true);
+      // Les animaux de la ligne (désignés par leur boucle au bon) sont ceux vendus : ils s'affichent dans « Animaux vendus ».
+      setAnimaux(ligne.animalIds ?? []);
+      if (ligne.animalIds?.length) setQuantite(String(ligne.animalIds.length));
       return;
     }
     if (estLigneDeViande(ligne.article)) {
@@ -593,7 +659,6 @@ export function useNouvelleEcriture(
   const appliquerElement = async (element: ElementACommande) => {
     if (element.type === 'ligne') return appliquerLigne(element.ligne);
     changerCategorieRecette(CATEGORIE_RECETTE.VIANDE);
-    setAvecFacture(false);
     setAnimaux(element.ids);
     // Vivants ou morts, comme dit à la réservation.
     setEtatAnimaux(element.etat ?? '');
@@ -628,15 +693,32 @@ export function useNouvelleEcriture(
 
   /** Une vente basée sur une commande : le contact, le circuit, le paiement, puis les éléments choisis, un à un. */
   const demarrerCommande = (c: Commande, elements: ElementACommande[], idsAnimaux: string[]) => {
+    // Une commande se facture en vente : c'est un crédit (recette), pas un débit.
+    setType(TYPE_FACTURE.EMISE);
     setCommande(c);
     setFileDeLaCommande(elements);
+    setOrdreDuBon(elements.map(cleElement));
+    setEnCoursCle(null);
     setAnimauxDuBon(idsAnimaux);
     if (c.clientId) choisirClient(c.clientId);
     // Le circuit est celui du contact ; celui de la commande ne sert que sans circuit privilégié.
     if (!clients.find((x) => x.id === c.clientId)?.circuit) setCircuit(c.circuit ?? '');
     setEnAttente(!!c.enAttente);
     setEcheance(c.echeance ?? '');
-    if (elements[0]) appliquerElement(elements[0]);
+    // Une commande déjà livrée en partie : les lignes qui restent vont sur la même facture que les premières.
+    const premiereVente = c.venteIds?.[0];
+    if (premiereVente) {
+      getVente(premiereVente)
+        .then((v) => {
+          if (v?.numeroFacture) setNumeroFacture(v.numeroFacture);
+        })
+        .catch(() => undefined);
+    }
+    // Le premier produit s'affiche ; une fois repris, chaque produit du bon s'ajoute à la facture à son tour.
+    if (elements[0]) {
+      setAutoEnCours(true);
+      void appliquerElement(elements[0]).then(() => setEtapeAuto((n) => n + 1));
+    }
   };
 
   /** Vrai dès qu'une donnée est saisie (les choix par défaut ne comptent pas) : quitter alors demande confirmation. */
@@ -645,6 +727,7 @@ export function useNouvelleEcriture(
     montant.trim() !== '' ||
     tiers.trim() !== '' ||
     numeroFacture.trim() !== '' ||
+    produitsEnAttente.length > 0 ||
     quantite.trim() !== '' ||
     poidsKg.trim() !== '' ||
     fraisAbattoir.trim() !== '' ||
@@ -657,10 +740,184 @@ export function useNouvelleEcriture(
     fournisseurId !== '';
   const sortie = useConfirmerSortie(saisieCommencee);
 
+  /** Une vente de facture se saisit en liste de produits (sauf un départ verrouillé, qui reste une vente seule). */
+  const listeProduits = type === TYPE_FACTURE.EMISE && !departVerrouille;
+
+  /**
+   * Enregistre les produits d'une facture : chaque vente (avec sa sortie du cheptel), puis le bon de commande une seule fois, avec
+   * toutes ses ventes et les lignes ou animaux qu'elles règlent.
+   */
+  const enregistrerLesProduits = async (liste: ProduitEnAttente[]) => {
+    const ventes: Awaited<ReturnType<typeof enregistrerLaVente>>[] = [];
+    // Encaissé ou à encaisser : le choix de la facture vaut pour chacun de ses produits.
+    const paiement = { payee: enAttente ? false : undefined, echeance: enAttente && echeance ? echeance : undefined };
+    // Une facture sans numéro : ses produits se regroupent par leur document (un identifiant automatique et invisible). Avec un numéro,
+    // c'est le numéro qui les regroupe.
+    const groupe = numeroFacture.trim() ? undefined : (groupeFacture ?? (liste.length > 1 ? generateId() : undefined));
+    for (const p of liste) {
+      if (!p.vente) continue;
+      const enregistree = await enregistrerLaVente({ ...p.vente, ...paiement, groupe }, commande?.id);
+      await sortirLesAnimauxDeLaVente(enregistree);
+      ventes.push(enregistree);
+    }
+    if (commande && ventes.length > 0) {
+      const pris = liste.flatMap((p) => (p.element ? [p.element] : []));
+      const lignesPrises = pris.flatMap((el) => (el.type === 'ligne' ? [el.ligne.id] : []));
+      // Les animaux d'un élément « animaux », ou ceux d'une ligne au kilo, sont pris par cette vente.
+      const animauxPris = pris.flatMap((el) => (el.type === 'animaux' ? el.ids : (el.ligne.animalIds ?? [])));
+      const restantsAnimaux = animauxDuBon.filter((id) => !animauxPris.includes(id));
+      const mise: Commande = {
+        ...commande,
+        venteIds: [...(commande.venteIds ?? []), ...ventes.map((v) => v.id)],
+        lignesFacturees: [...(commande.lignesFacturees ?? []), ...lignesPrises],
+      };
+      const complete = elementsAFacturer(mise, restantsAnimaux).length === 0;
+      await enregistrerCommande(
+        complete ? { ...mise, statut: STATUT_COMMANDE.LIVREE, dateLivraison: ventes[ventes.length - 1].date } : mise,
+      );
+    }
+  };
+
+  /** L'élément du bon affiché dans la saisie : celui touché dans la liste, sinon le premier qui reste. */
+  const elementCourant = (): ElementACommande | undefined =>
+    fileDeLaCommande.find((e) => cleElement(e) === enCoursCle) ?? fileDeLaCommande[0];
+
+  /** Un élément du bon pas encore saisi, touché dans la liste : il s'affiche dans la fenêtre, sans changer l'ordre des lignes. */
+  const choisirAFaire = (index: number) => {
+    const element = fileDeLaCommande[index];
+    if (!element) return;
+    setEnCoursCle(cleElement(element));
+    repartir(true);
+    appliquerElement(element);
+  };
+
+  /** Remet un élément du bon à sa place d'origine (parmi ceux qui restent à saisir). */
+  const remettreDansLOrdre = (element: ElementACommande): ElementACommande[] => {
+    const rang = (e: ElementACommande) => ordreDuBon.indexOf(cleElement(e));
+    const position = fileDeLaCommande.findIndex((e) => rang(e) > rang(element));
+    return position < 0
+      ? [...fileDeLaCommande, element]
+      : [...fileDeLaCommande.slice(0, position), element, ...fileDeLaCommande.slice(position)];
+  };
+
+  /**
+   * Une facture de prestations (ou d'autres recettes) : une ligne par prestation (son libellé et son montant TTC), enregistrée d'un
+   * coup dans une seule facture.
+   */
+  const enregistrerLesPrestations = async (liste: ProduitEnAttente[]) => {
+    const dernier = liste[liste.length - 1].facture;
+    const lignes: NonNullable<FactureSaisie['lignesRecette']> = liste.flatMap((p) =>
+      p.facture ? [{ id: generateId(), libelle: p.libelle, montant: p.facture.montant }] : [],
+    );
+    if (!dernier || lignes.length === 0) return;
+    const facture: FactureSaisie = {
+      ...dernier,
+      description: lignes.map((l) => l.libelle).filter(Boolean).join(' · '),
+      montant: lignes.reduce((t, l) => t + l.montant, 0),
+      lignesRecette: lignes,
+    };
+    await enregistrerLaDepense(facture, {
+      date,
+      tiers,
+      achatAnimaux: false,
+      animauxAchetes: [],
+      envoiAnimaux: false,
+      animauxEnvoyes: [],
+      lotId: undefined,
+    });
+  };
+
+  /** Enregistre la liste : une facture de prestations, ou les ventes d'une facture. */
+  const enregistrerLaListe = async (liste: ProduitEnAttente[]) => {
+    if (liste.some((p) => p.facture)) await enregistrerLesPrestations(liste);
+    else await enregistrerLesProduits(liste);
+  };
+
+  /** Rouvre un produit de la liste : ses valeurs reviennent dans la saisie, et il quitte la liste jusqu'à « Valider » (ou « Annuler »). */
+  const modifierProduit = (index: number) => {
+    const produit = produitsEnAttente[index];
+    if (!produit) return;
+    const v = produit.vente;
+    setProduitEnEdition({ index, produit });
+    setProduitsEnAttente(produitsEnAttente.filter((_, i) => i !== index));
+    // Un bon de commande : le produit rouvert repasse en tête du bon ; la saisie le montre.
+    if (commande && produit.element) {
+      setFileDeLaCommande(remettreDansLOrdre(produit.element));
+      setEnCoursCle(cleElement(produit.element));
+    }
+    // Une prestation de facture : son libellé et son montant reviennent dans la saisie.
+    if (produit.facture) {
+      setDescription(produit.libelle);
+      setMontant(String(produit.facture.montant).replace('.', ','));
+      return;
+    }
+    if (!v) return;
+    setCategorieRecette(v.categorie as CategorieRecette);
+    if (v.typeFromage) setTypeFromage(v.typeFromage);
+    setTypeFromageLibre(v.typeFromageLibre ?? '');
+    setQuantite(String(v.quantite));
+    setUnite(v.unite);
+    setMontant(v.prix !== undefined ? String(v.prix).replace('.', ',') : '');
+    setTauxTvaVente(v.tauxTva !== undefined ? String(v.tauxTva) : '');
+    setPrecision(v.precision ?? '');
+    setFromages((v.fromages ?? '').split(';').filter(Boolean));
+    setAnimaux((v.animaux ?? '').split(';').filter(Boolean));
+    setPoidsKg(v.poidsKg !== undefined ? String(v.poidsKg).replace('.', ',') : '');
+    setJeune(v.jeune);
+    setEtatAnimaux(v.etatAnimaux ?? '');
+    setDateAbattoir(v.dateAbattoir ?? '');
+    setVenduAuPoids(v.unite === UNITE_VENTE.KG);
+    setPrixPersonnalise(false);
+  };
+
+  /** « Annuler » dans la fenêtre d'un produit : une modification remet le produit à sa place ; une nouvelle saisie est abandonnée. */
+  const annulerSaisie = () => {
+    if (produitEnEdition) {
+      const liste = [...produitsEnAttente];
+      liste.splice(produitEnEdition.index, 0, produitEnEdition.produit);
+      setProduitsEnAttente(liste);
+      setProduitEnEdition(null);
+      repartir(true);
+      if (commande && produitEnEdition.produit.element) {
+        // L'élément rouvert retourne à sa place parmi ceux qui restent ; la saisie affiche le suivant.
+        const element = produitEnEdition.produit.element;
+        const reste = fileDeLaCommande.filter((e) => cleElement(e) !== cleElement(element));
+        setFileDeLaCommande(reste);
+        setEnCoursCle(null);
+        if (reste[0]) appliquerElement(reste[0]);
+      }
+    }
+  };
+
   /** Enregistre l'écriture, puis ferme l'écran ; avec `enchainer`, reste dessus pour saisir la suivante. */
-  const enregistrer = async (enchainer = false) => {
+  const enregistrer = async (enchainer = false, ajouter = false) => {
     setEnregistrement(true);
     try {
+      // Une commande dont des produits restent à saisir : « Enregistrer » ne les laisse pas de côté, ils s'ajoutent d'abord avec « + ».
+      const courant = elementCourant();
+      const aSaisir = fileDeLaCommande.filter((e) => !courant || cleElement(e) !== cleElement(courant));
+      if (!ajouter && commande && aSaisir.length > 0) {
+        setErreur({
+          titre: TEXTES.comptabilite.nouvelleEcriture.produitsRestants(aSaisir.length),
+          message: TEXTES.comptabilite.nouvelleEcriture.produitsRestantsAide,
+        });
+        return;
+      }
+      // Des produits dans la liste et aucune saisie en cours : on enregistre la liste telle quelle, sur la même facture.
+      const saisieEnCours =
+        montant.trim() !== '' ||
+        quantite.trim() !== '' ||
+        poidsKg.trim() !== '' ||
+        precision.trim() !== '' ||
+        fromages.length > 0 ||
+        animaux.length > 0;
+      if (!ajouter && produitsEnAttente.length > 0 && !saisieEnCours) {
+        await enregistrerLaListe(produitsEnAttente);
+        setProduitsEnAttente([]);
+        sortie.laisserPartir();
+        retour();
+        return;
+      }
       // Les contrôles de ce que la saisie désigne : animaux et poids d'une vente, lots, animaux achetés ou envoyés d'une dépense.
       const achatAnimaux = type === TYPE_FACTURE.RECUE && categorieDepense === CATEGORIE_DEPENSE.ANIMAUX_VIVANTS;
       const envoiAnimaux = type === TYPE_FACTURE.RECUE && categorieDepense === CATEGORIE_DEPENSE.ANIMAUX_VIVANTS_VENTE;
@@ -772,7 +1029,48 @@ export function useNouvelleEcriture(
         }
       }
       if ('vente' in resultat) {
-        const vente = await enregistrerLaVente(lotId ? { ...resultat.vente, lotId } : resultat.vente, commande?.id);
+        const venteSaisie: VenteSaisie = lotId ? { ...resultat.vente, lotId } : resultat.vente;
+        if (listeProduits) {
+          // Une vente de facture : le produit rejoint la liste (« + »), ou la facture s'enregistre avec tous ses produits.
+          // Un bon de commande : le produit règle l'élément affiché, et le suivant s'affiche.
+          const element = commande ? elementCourant() : undefined;
+          const produit: ProduitEnAttente = { vente: venteSaisie, libelle: libelleDuProduit(venteSaisie), element };
+          if (ajouter && produitsEnAttente.some((p) => p.facture)) {
+            setErreur({ titre: TEXTES.comptabilite.nouvelleEcriture.melangeVentesPrestations });
+            return;
+          }
+          if (ajouter) {
+            const liste = [...produitsEnAttente];
+            // Un produit rouvert reprend sa place dans la liste.
+            if (produitEnEdition) liste.splice(produitEnEdition.index, 0, produit);
+            else liste.push(produit);
+            setProduitsEnAttente(liste);
+            setProduitEnEdition(null);
+            derniereAjoutReussie.current = true;
+            if (commande) {
+              // L'élément saisi quitte le bon ; le premier de ceux qui restent s'affiche.
+              const reste = element
+                ? fileDeLaCommande.filter((e) => cleElement(e) !== cleElement(element))
+                : fileDeLaCommande;
+              setFileDeLaCommande(reste);
+              setEnCoursCle(null);
+              repartir(true);
+              if (reste[0]) await appliquerElement(reste[0]);
+              else setAutoEnCours(false);
+              setEtapeAuto((n) => n + 1);
+            } else {
+              repartir(true);
+            }
+            return;
+          }
+          await enregistrerLesProduits([...produitsEnAttente, produit]);
+          setProduitsEnAttente([]);
+          sortie.laisserPartir();
+          retour();
+          return;
+        }
+        // Une vente seule, hors liste : elle s'enregistre tout de suite.
+        const vente = await enregistrerLaVente(venteSaisie, commande?.id);
         // Une vente de commande : elle s'ajoute au bon, livré quand tout est passé en vente (les lignes, et les animaux réservés).
         let suite: ElementACommande | undefined;
         if (commande && fileDeLaCommande[0]) {
@@ -799,6 +1097,35 @@ export function useNouvelleEcriture(
         }
         // Les animaux vendus quittent le cheptel (abattoir, morte ou vendue, selon la vente).
         await sortirLesAnimauxDeLaVente(vente);
+      } else if (listeProduits) {
+        // Une prestation (ou une autre recette) : sa ligne rejoint la liste ; la facture s'enregistre avec toutes ses lignes.
+        if (!resultat.facture.description.trim()) {
+          setErreur({ titre: TEXTES.comptabilite.nouvelleEcriture.libelleRequis });
+          return;
+        }
+        const produit: ProduitEnAttente = {
+          facture: resultat.facture,
+          libelle: resultat.facture.description,
+        };
+        if (ajouter) {
+          if (produitsEnAttente.some((p) => p.vente)) {
+            setErreur({ titre: TEXTES.comptabilite.nouvelleEcriture.melangeVentesPrestations });
+            return;
+          }
+          const liste = [...produitsEnAttente];
+          if (produitEnEdition) liste.splice(produitEnEdition.index, 0, produit);
+          else liste.push(produit);
+          setProduitsEnAttente(liste);
+          setProduitEnEdition(null);
+          derniereAjoutReussie.current = true;
+          repartir(true);
+          return;
+        }
+        await enregistrerLaListe([...produitsEnAttente, produit]);
+        setProduitsEnAttente([]);
+        sortie.laisserPartir();
+        retour();
+        return;
       } else {
         // Les fiches des animaux achetés ou envoyés, le stock acheté et la visite du vétérinaire suivent la dépense.
         const facture = await enregistrerLaDepense(resultat.facture, {
@@ -839,6 +1166,23 @@ export function useNouvelleEcriture(
     }
   };
 
+  // Un bon de commande : chaque produit restant s'ajoute à la facture à son tour, avec ses lots, ses boucles et son prix. Un échec arrête la suite
+  // (le produit reste à corriger dans la saisie).
+  useEffect(() => {
+    if (!autoEnCours || etapeAuto === dernierTraiteAuto.current) return;
+    dernierTraiteAuto.current = etapeAuto;
+    // Plus rien à ajouter : la suite est arrêtée dans l'ajout du dernier produit.
+    if (fileDeLaCommande.length === 0) return;
+    derniereAjoutReussie.current = false;
+    // Différé d'un tour : l'ajout se fait après le rendu, avec la saisie à jour.
+    void Promise.resolve()
+      .then(() => enregistrer(false, true))
+      .then(() => {
+        if (!derniereAjoutReussie.current) setAutoEnCours(false);
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoEnCours, etapeAuto]);
+
   return {
     // champs communs
     activite,
@@ -863,6 +1207,24 @@ export function useNouvelleEcriture(
     erreur,
     setErreur,
     enregistrer,
+    /** Une vente de facture : « + » ajoute le produit saisi à la liste, qui s'enregistre au « Enregistrer ». */
+    listeProduits,
+    produitsEnAttente: produitsEnAttente.map((p) => ({
+      libelle: p.libelle,
+      quantite: p.vente?.quantite ?? 1,
+      prix: p.vente ? p.vente.prix : p.facture?.montant,
+      tauxTva: p.vente ? p.vente.tauxTva : p.facture?.tauxTva,
+    })),
+    tauxTvaDeLigne,
+    ajouterProduit: async (): Promise<boolean> => {
+      derniereAjoutReussie.current = false;
+      await enregistrer(false, true);
+      return derniereAjoutReussie.current;
+    },
+    modifierProduit,
+    choisirAFaire,
+    annulerSaisie,
+    enEdition: produitEnEdition !== null,
     enchainees,
     annuler: retour,
     // débit
@@ -938,6 +1300,8 @@ export function useNouvelleEcriture(
     setEtatAnimaux,
     animaux,
     departVerrouille,
+    /** Une vente de commande : le client, le circuit, le produit, le poids et les animaux réservés viennent du bon, verrouillés. */
+    commandeVerrouillee: !!commande,
     fromages,
     setFromages,
     dateAbattoir,

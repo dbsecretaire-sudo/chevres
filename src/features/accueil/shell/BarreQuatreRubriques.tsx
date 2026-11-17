@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { usePathname, useRouter } from 'expo-router';
 import type { BottomTabBarProps } from 'expo-router/build/react-navigation/bottom-tabs';
 import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -27,8 +27,12 @@ export function BarreQuatreRubriques({ state, navigation }: BottomTabBarProps) {
   // Une page de rubrique garde en couleur l'onglet d'où elle vient : « Plus » pour le menu, « Chèvres » pour le mouvement des chèvres.
   // La liste des contacts, ouverte dans la Comptabilité, est en couleur sous « Contacts ».
   const sousPage = ouvert?.state?.routes?.[ouvert.state.index ?? 0]?.name ?? '';
-  const courant =
-    ouvert?.name === 'rubrique/[nom]'
+  // La rubrique Contacts est en couleur sur sa liste (/contacts) comme sur les pages de contacts de la Comptabilité : d'après l'adresse affichée.
+  const adresse = usePathname();
+  const surLesContacts = adresse === '/contacts' || adresse.startsWith('/contacts/') || adresse.startsWith('/comptabilite/contacts');
+  const courant = surLesContacts
+    ? 'contacts'
+    : ouvert?.name === 'rubrique/[nom]'
       ? (ouvert.params as { nom?: string } | undefined)?.nom === 'mouvement'
         ? 'cheptel'
         : 'plus'
@@ -47,7 +51,8 @@ export function BarreQuatreRubriques({ state, navigation }: BottomTabBarProps) {
       }}
     >
       {RUBRIQUES.map((r) => {
-        const actif = courant === r.route;
+        // La Ferme : son adresse est désormais /ferme, qui ouvre l'onglet « cheptel » en surbrillance.
+        const actif = courant === r.route || (r.route === 'cheptel' && courant === 'ferme');
         const couleur = actif ? colors.primary : colors.textMuted;
         return (
           <Pressable
@@ -58,8 +63,9 @@ export function BarreQuatreRubriques({ state, navigation }: BottomTabBarProps) {
             // Un appui sur une rubrique ramène à sa page racine : un parcours entamé dans l'onglet est abandonné, la page d'accueil de l'onglet s'affiche.
             // Les Contacts ouvrent la liste des contacts, comme les tuiles qui y mènent : par son adresse.
             onPress={() => {
-              if (r.route === 'cheptel' || r.route === 'comptabilite') navigation.navigate(r.route, { screen: 'index' });
-              else if (r.route === 'contacts') router.navigate(ROUTES.CONTACTS as never);
+              if (r.route === 'cheptel') router.navigate(ROUTES.FERME as never);
+              else if (r.route === 'comptabilite') navigation.navigate(r.route, { screen: 'index' });
+              else if (r.route === 'contacts') router.navigate(ROUTES.CONTACTS_ACCUEIL as never);
               else navigation.navigate(r.route);
             }}
             style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 }}

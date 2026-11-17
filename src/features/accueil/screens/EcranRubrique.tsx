@@ -17,8 +17,10 @@ import { colors } from '@/shared/theme/colors';
 /** Les rubriques présentées en tuiles (les autres gardent leurs lignes). */
 const TUILES_RUBRIQUE = ['commerce', 'documents', 'argent'];
 
-export default function EcranRubrique() {
-  const { nom } = useLocalSearchParams<{ nom?: string }>();
+/** `nomImpose` : la rubrique d'une page qui l'affiche sous sa propre adresse (ferme/commerce, ferme/documents). */
+export default function EcranRubrique({ nomImpose }: { nomImpose?: string } = {}) {
+  const { nom: nomDeLAdresse } = useLocalSearchParams<{ nom?: string }>();
+  const nom = nomImpose ?? nomDeLAdresse;
   const router = useRouter();
   const rubrique: Rubrique | undefined = nom ? RUBRIQUES[nom] : undefined;
   if (!rubrique) return null;
@@ -35,11 +37,11 @@ export default function EcranRubrique() {
           <CarteCodeAcces />
         </>
       ) : null}
-      {/* Commerce, Documents et Argent : des tuiles par groupe, comme la page Visites. Les autres rubriques gardent leurs lignes. */}
+      {/* Commerce, Documents et Argent : des tuiles par groupe, comme la page Visites. Une section d'une seule page est une tuile directe, qui ouvre la page ; les autres rubriques gardent leurs lignes. */}
       {nom && TUILES_RUBRIQUE.includes(nom) ? (
         <TuilesDeGroupes
           groupes={rubrique.sections
-            .filter((s) => s.lignes.length > 0)
+            .filter((s) => s.lignes.length > 1)
             .map((section) => ({
               titre: section.titre,
               icone: section.lignes[0].icone,
@@ -50,6 +52,15 @@ export default function EcranRubrique() {
                 icone: l.icone,
                 onPress: () => router.push(adresseDe(l.route) as never),
               })),
+            }))}
+          directes={rubrique.sections
+            .filter((s) => s.lignes.length === 1)
+            .map((section) => ({
+              cle: section.lignes[0].libelle,
+              titre: section.lignes[0].libelle,
+              aide: section.lignes[0].aide,
+              icone: section.lignes[0].icone,
+              onPress: () => router.push(adresseDe(section.lignes[0].route) as never),
             }))}
         />
       ) : nom === 'sante' ? (

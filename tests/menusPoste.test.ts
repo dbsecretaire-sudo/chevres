@@ -12,7 +12,7 @@ describe('menus du poste de comptabilité : huit thèmes', () => {
   });
 
   /** Les pages que le poste de comptabilité ne montre volontairement plus : le stock de la grange, et la page des réglages des contacts (le menu Contacts a la liste et ses catégories). */
-  const RETIREES_VOLONTAIREMENT = ['/production/lieu?lieu=grange', '/organisation-tiers', '/comptabilite/nouvelle?type=recue', '/cheptel/menu'];
+  const RETIREES_VOLONTAIREMENT = ['/ferme/atelier/lieu/grange', '/plus/organisation-tiers', '/comptabilite/nouvelle?type=recue', '/ferme'];
 
   it('aucune page des menus de la ferme n’est perdue, hors celles qu’on a retirées exprès', () => {
     const rangees = new Set(routesDe(poste));
@@ -34,8 +34,8 @@ describe('menus du poste de comptabilité : huit thèmes', () => {
   it('l’agritourisme n’est plus un thème : ses pages sont dans le Commercial', () => {
     const commercial = poste.find((m) => m.label === 'Commercial');
     const routes = routesDe([commercial as (typeof poste)[number]]);
-    expect(routes).toContain('/commercial/formules');
-    expect(routes).toContain('/commercial/visite');
+    expect(routes).toContain('/plus/formules');
+    expect(routes).toContain('/plus/visite');
   });
 
   it('tous les intervenants sont dans Contacts, sous un seul titre', () => {
@@ -43,9 +43,9 @@ describe('menus du poste de comptabilité : huit thèmes', () => {
     const titres = (contacts?.items ?? []).flatMap((e) => ('separateur' in e && e.titre ? [e.titre] : []));
     expect(titres).toEqual(['Intervenants']);
     const routes = routesDe([contacts as (typeof poste)[number]]);
-    expect(routes).toContain('/production/lieu?lieu=abattoir');
-    expect(routes).toContain('/production/lieu?lieu=banque');
-    expect(routes).toContain('/production/lieu?lieu=assurance');
+    expect(routes).toContain('/ferme/atelier/lieu/abattoir');
+    expect(routes).toContain('/ferme/atelier/lieu/banque');
+    expect(routes).toContain('/ferme/atelier/lieu/assurance');
   });
 
   it('les intervenants sont classés par ordre alphabétique', () => {

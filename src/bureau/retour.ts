@@ -81,7 +81,8 @@ const PARENTS: [RegExp, (m: RegExpExecArray, p: ParametresDePage) => string][] =
   [/^\/comptabilite\/(clients|fournisseurs|contacts|comptes-pcg)\/(?!index$)[^/]+$/, (m) => `/comptabilite/${m[1]}`],
   // Les écrans du menu Argent (banque, plan comptable, fiscalité, ventes, commandes, circuits, garage) reviennent à Argent.
   [/^\/comptabilite\/(plan-comptable|tresorerie|fiscalite)$/, () => ROUTES.rubrique('argent')],
-  [/^\/commercial\/(ventes|commandes|circuits)$/, () => ROUTES.rubrique('argent')],
+  [/^\/(commercial\/(commandes|circuits)|ferme\/commerce\/commandes)$/, () => ROUTES.rubrique('argent')],
+  [/^\/plus\/ventes$/, () => ROUTES.rubrique('argent')],
   // Un contrat d'assurance revient à la page de l'assurance (les contrats de tous les assureurs).
   [/^\/comptabilite\/contacts\/contrat$/, () => ROUTES.lieu('assurance')],
   [/^\/comptabilite\/(stocks|conditionnement)$/, () => ROUTES.COMPTABILITE_INVENTAIRE],
@@ -90,30 +91,35 @@ const PARENTS: [RegExp, (m: RegExpExecArray, p: ParametresDePage) => string][] =
   [/^\/comptabilite\/(fiscalite-impots|fiscalite-rsa|fiscalite-rsa-trimestrielle|fiscalite-rsa-annuelle)$/, () => ROUTES.FISCALITE],
   [/^\/comptabilite\/taux$/, () => ROUTES.COMPTABILITE_REGLAGES],
   [/^\/comptabilite\/detail$/, () => ROUTES.COMPTABILITE_LISTE],
+  // La facture de vente (ses produits regroupés) revient à la liste des écritures.
+  [/^\/comptabilite\/facture-vente$/, () => ROUTES.COMPTABILITE_LISTE],
   // Un lot revient aux lots d'animaux, un traitement aux traitements, une nouvelle naissance aux naissances.
   [/^\/cheptel\/(lot|lots-categories?)$/, () => ROUTES.CHEPTEL_LOTS],
   // Les documents de circulation se trouvent dans le dossier PAC : on y revient (que l'écran s'ouvre d'ici ou d'un rappel de l'accueil).
   [/^\/cheptel\/documents-circulation$/, () => ROUTES.CHEPTEL_DOSSIER_PAC],
   // Un lot ouvert depuis la Production revient à la viande ; depuis la Comptabilité, aux écritures.
-  [/^\/production\/lot$/, () => ROUTES.PRODUCTION_VIANDE],
+  [/^\/ferme\/atelier\/lot$/, () => ROUTES.PRODUCTION_VIANDE],
   // Les documents et les rapports d'essais se trouvent sur la page du groupement sanitaire : on y revient, pas à l'accueil de la Production.
-  [/^\/production\/(documents-gds|rapports-essais)$/, () => ROUTES.lieu('groupementSanitaire')],
+  [/^\/ferme\/atelier\/(documents-gds|rapports-essais)$/, () => ROUTES.lieu('groupementSanitaire')],
   // L'assistant d'une vente d'animaux vivants revient à la liste des ventes.
-  [/^\/production\/ventes-vivants$/, () => ROUTES.lieu('animaux')],
-  [/^\/production\/depart$/, () => ROUTES.VENTES_VIVANTS],
+  [/^\/ferme\/atelier\/ventes-vivants$/, () => ROUTES.lieu('animaux')],
+  [/^\/ferme\/atelier\/depart$/, () => ROUTES.VENTES_VIVANTS],
   // La fiche d'un enlèvement revient à la liste des enlèvements, qui revient à la page de l'équarrissage.
-  [/^\/production\/enlevement$/, () => ROUTES.ENLEVEMENTS],
-  [/^\/production\/enlevements$/, () => ROUTES.lieu('equarrissage')],
+  [/^\/ferme\/atelier\/enlevement$/, () => ROUTES.ENLEVEMENTS],
+  [/^\/ferme\/atelier\/enlevements$/, () => ROUTES.lieu('equarrissage')],
   // Le rapport d'essais d'une visite revient à la liste des rapports d'essais.
-  [/^\/production\/rapport-essais$/, () => ROUTES.RAPPORTS_ESSAIS_GDS],
+  [/^\/ferme\/atelier\/rapport-essais$/, () => ROUTES.RAPPORTS_ESSAIS_GDS],
   // La flotte (le garage du menu Argent) revient à Argent ; un véhicule revient à la flotte.
-  [/^\/production\/flotte$/, () => ROUTES.rubrique('argent')],
+  [/^\/ferme\/atelier\/flotte$/, () => ROUTES.rubrique('argent')],
   // La page d'un lieu de la ferme (un intervenant, la grange, tous les animaux) revient à l'accueil de la ferme.
-  [/^\/production\/lieu$/, () => '/'],
+  [/^\/ferme\/atelier\/lieu(\/[^/]+)?$/, () => '/'],
+  // Une fiche ouverte depuis un lieu (un contact, une facture, un contrat…) revient à la page de ce lieu ; une chèvre, à la liste des animaux.
+  [/^(\/(?:ferme\/atelier|accueil)\/lieu)\/([^/]+)\/(?:contact|facture|vente|contrat|dossier|enlevement|livraison|association)\/.+$/, (m) => `${m[1]}/${m[2]}`],
+  [/^\/ferme\/atelier\/lieu\/animaux\/[^/]+$/, () => ROUTES.lieu('animaux')],
   // L'écran terrain d'une zone de l'accueil revient à l'accueil de la ferme.
-  [/^\/production\/terrain$/, () => '/'],
-  [/^\/production\/lait-du-jour$/, () => ROUTES.terrain('atelier')],
-  [/^\/production\/vehicule$/, () => ROUTES.FLOTTE],
+  [/^\/ferme\/atelier\/terrain$/, () => '/'],
+  [/^\/ferme\/atelier\/lait-du-jour$/, () => ROUTES.terrain('atelier')],
+  [/^\/ferme\/atelier\/vehicule$/, () => ROUTES.FLOTTE],
   [/^\/comptabilite\/lot$/, () => ROUTES.COMPTABILITE_LISTE],
   [/^\/cheptel\/traitement$/, () => ROUTES.CHEPTEL_TRAITEMENTS],
   [/^\/cheptel\/naissance-nouvelle$/, () => ROUTES.CHEPTEL_NAISSANCES],
@@ -131,22 +137,22 @@ const PARENTS: [RegExp, (m: RegExpExecArray, p: ParametresDePage) => string][] =
       p.groupementId ? ROUTES.santeGroupement(p.groupementId) : ROUTES.santeControles(FAMILLE_CONTROLE.GROUPEMENT),
   ],
   [
-    /^\/(?:production\/controles|commercial\/partenaires)\/nouvelle$/,
+    /^\/(?:ferme\/atelier\/controles|commercial\/partenaires)\/nouvelle$/,
     (_, p) =>
       ROUTES.santeControles(
         p.famille === FAMILLE_CONTROLE.GROUPEMENT ? FAMILLE_CONTROLE.GROUPEMENT : FAMILLE_CONTROLE.LAITIER,
       ),
   ],
   // Les listes de lots (fromages, viande, charcuterie, plats préparés, savons) reviennent à la page des lots de l'atelier, le dossier d'un savon à la liste des savons.
-  [/^\/production\/(fromages|viande|charcuterie|plats|savons)$/, () => ROUTES.PRODUCTION_LOTS],
-  [/^\/production\/savon-dossier$/, () => ROUTES.PRODUCTION_SAVONS],
-  [/^\/production\/(lots|registre-analyses|recettes)$/, () => '/'],
-  [/^\/production\/(analyses-produit|analyse-produit)$/, () => ROUTES.PRODUCTION_REGISTRE_ANALYSES],
-  [/^\/production\/(fabrication|statistiques)$/, () => ROUTES.PRODUCTION_FROMAGES],
-  [/^\/production\/rappel$/, () => ROUTES.PRODUCTION_RAPPELS_LOTS],
-  [/^\/commercial\/commande$/, () => ROUTES.COMMERCIAL_COMMANDES],
-  [/^\/commercial\/(visite|accueil-public)$/, () => ROUTES.COMMERCIAL_AGRITOURISME],
-  [/^\/commercial\/formule$/, () => ROUTES.COMMERCIAL_FORMULES],
+  [/^\/ferme\/atelier\/(fromages|viande|charcuterie|plats|savons)$/, () => ROUTES.PRODUCTION_LOTS],
+  [/^\/ferme\/atelier\/savon-dossier$/, () => ROUTES.PRODUCTION_SAVONS],
+  [/^\/ferme\/atelier\/(lots|registre-analyses|recettes)$/, () => '/'],
+  [/^\/ferme\/atelier\/(analyses-produit|analyse-produit)$/, () => ROUTES.PRODUCTION_REGISTRE_ANALYSES],
+  [/^\/ferme\/atelier\/(fabrication|statistiques)$/, () => ROUTES.PRODUCTION_FROMAGES],
+  [/^\/ferme\/atelier\/rappel$/, () => ROUTES.PRODUCTION_RAPPELS_LOTS],
+  [/^\/ferme\/commerce\/commandes\/(nouvelle|[^/]+)$/, () => ROUTES.COMMERCIAL_COMMANDES],
+  [/^\/plus\/(visite|accueil-public)$/, () => ROUTES.COMMERCIAL_AGRITOURISME],
+  [/^\/plus\/formule$/, () => ROUTES.COMMERCIAL_FORMULES],
   // Un contrôle revient à sa liste (celle des contrôles des animaux ou de surface, ou celle des terrains), une visite à la liste des visites.
   [
     /^\/sante\/controles\/nouvelle$/,
@@ -158,7 +164,7 @@ const PARENTS: [RegExp, (m: RegExpExecArray, p: ParametresDePage) => string][] =
           : ROUTES.santeControlesOnglet(FAMILLE_CONTROLE.ANIMAUX, FAMILLE_CONTROLE.ANIMAUX),
   ],
   [/^\/sante\/veterinaire\/visite$/, () => ROUTES.santeControlesOnglet(FAMILLE_CONTROLE.ANIMAUX, ONGLET_SANTE)],
-  [/^\/organisation-categories-(client|tiers)$/, () => ROUTES.ORGANISATION_TIERS],
+  [/^\/contacts\/categories-(recettes|depenses)$/, () => ROUTES.CONTACTS_ACCUEIL],
   [/^\/documents-identification$/, () => ROUTES.ORGANISATION_ETABLISSEMENT],
   [/^\/document-identification$/, () => ROUTES.DOCUMENTS_IDENTIFICATION],
   [/^\/(export-donnees|pdf-donnees|sauvegarde-locale|copies-automatiques|google-drive)$/, () => ROUTES.ORGANISATION_DONNEES],
@@ -198,7 +204,7 @@ export const estLaRacineDUneRubrique = (adresse: string): boolean => sansRequete
 export function pageParente(adresse: string, parametres: ParametresDePage = {}): string | null {
   const chemin = sansRequete(adresse);
   // L'assurance (un lieu) du menu Argent revient à Argent.
-  if (chemin === '/production/lieu' && /[?&]lieu=assurance(&|$)/.test(adresse)) return ROUTES.rubrique('argent');
+  if (chemin === ROUTES.lieu('assurance')) return ROUTES.rubrique('argent');
   for (const [motif, parent] of PARENTS) {
     const trouve = motif.exec(chemin);
     if (trouve) return parent(trouve, parametres);

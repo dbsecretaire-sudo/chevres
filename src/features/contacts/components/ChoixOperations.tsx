@@ -1,11 +1,6 @@
 import { Pressable, Text, View } from 'react-native';
 import { Checkbox } from '@/shared/components/Checkbox';
-import {
-  idOperation,
-  operationsDeLaRubrique,
-  type RubriqueOperations,
-  type SensOperation,
-} from '@/features/contacts/services/operationsInventaire';
+import { idOperation, type RubriqueOperations, type SensOperation } from '@/features/contacts/services/operationsInventaire';
 import { commonStyles } from '@/shared/styles/commonStyles';
 import { styles } from '@/shared/styles/contacts/ChoixOperations.styles';
 import { TEXTES } from '@/shared/textes';
@@ -45,7 +40,11 @@ export function ChoixOperations({ rubriques, valeur, sens, sensPermis, onChange 
   return (
     <View style={commonStyles.gap10}>
       {rubriques.map((rubrique) => {
-        const ids = operationsDeLaRubrique(rubrique, sens);
+        // Une rubrique sans aucune liste permise pour ce sens (ex. les produits finis dans les dépenses) n'est pas proposée.
+        if (!rubrique.listes.some((l) => permis(rubrique.categorie, l.cle).length > 0)) return null;
+        const ids = rubrique.listes.flatMap((l) =>
+          permis(rubrique.categorie, l.cle).includes(sens) ? [idOperation(rubrique.categorie, l.cle, sens)] : [],
+        );
         const idsPermis = rubrique.listes.flatMap((l) =>
           permis(rubrique.categorie, l.cle).map((s) => idOperation(rubrique.categorie, l.cle, s)),
         );

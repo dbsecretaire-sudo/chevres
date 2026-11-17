@@ -12,9 +12,9 @@ describe('historique des pages pour la flèche de retour', () => {
 
   it('plusieurs pages : on revient une à une, dans l’ordre inverse', () => {
     repartirDeLAccueil('/');
-    noterPage('/production/lieu?lieu=animaux');
+    noterPage('/ferme/atelier/lieu/animaux');
     noterPage('/cheptel/fiche?id=1');
-    expect(reculer()).toBe('/production/lieu?lieu=animaux');
+    expect(reculer()).toBe('/ferme/atelier/lieu/animaux');
     expect(reculer()).toBe('/');
     expect(reculer()).toBeUndefined();
   });
@@ -37,27 +37,27 @@ describe('historique des pages pour la flèche de retour', () => {
 
   it('revenir à une page déjà vue (flèche, fil d’Ariane, fin d’un formulaire) y ramène l’historique, sans l’allonger', () => {
     repartirDeLAccueil('/');
-    noterPage('/production/lieu?lieu=assurance');
+    noterPage('/ferme/atelier/lieu/assurance');
     noterPage('/comptabilite/nouvelle');
-    noterPage('/production/lieu?lieu=assurance');
+    noterPage('/ferme/atelier/lieu/assurance');
     expect(pageDAvant()).toBe('/');
     expect(reculer()).toBe('/');
   });
 
   it('une création en plusieurs écrans : terminer l’écriture revient à la page d’où tout a commencé', () => {
     repartirDeLAccueil('/');
-    noterPage('/production/lieu?lieu=assurance');
+    noterPage('/ferme/atelier/lieu/assurance');
     noterPage('/comptabilite/nouvelle?type=recue');
     noterPage('/comptabilite/contacts/nouveau');
     noterPage('/comptabilite/nouvelle?type=recue&contact=42');
-    expect(pageAvantLaCreation()).toBe('/production/lieu?lieu=assurance');
-    revenirA('/production/lieu?lieu=assurance');
+    expect(pageAvantLaCreation()).toBe('/ferme/atelier/lieu/assurance');
+    revenirA('/ferme/atelier/lieu/assurance');
     expect(pageDAvant()).toBe('/');
   });
 
   it('terminer le contact (créé depuis l’écriture) revient à l’écriture : la page d’avant', () => {
     repartirDeLAccueil('/');
-    noterPage('/production/lieu?lieu=assurance');
+    noterPage('/ferme/atelier/lieu/assurance');
     noterPage('/comptabilite/nouvelle?type=recue');
     noterPage('/comptabilite/contacts/nouveau');
     expect(pageDAvant()).toBe('/comptabilite/nouvelle?type=recue');
@@ -68,7 +68,7 @@ describe('historique des pages pour la flèche de retour', () => {
     expect(estUneCreation('/comptabilite/contacts/nouveau')).toBe(true);
     expect(estUneCreation('/comptabilite/contacts/contrat?fournisseur=1')).toBe(true);
     expect(estUneCreation('/comptabilite/liste')).toBe(false);
-    expect(estUneCreation('/production/lieu?lieu=assurance')).toBe(false);
+    expect(estUneCreation('/ferme/atelier/lieu/assurance')).toBe(false);
   });
 
   it('un retour à l’accueil oublie ce qui a été vu avant', () => {

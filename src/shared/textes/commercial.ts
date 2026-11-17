@@ -175,6 +175,16 @@ export const TEXTES_COMMERCIAL = {
     categories: { fromage: 'Fromages', viande: 'Viande et charcuterie', plat: 'Plats préparés', savon: 'Savons' } as Record<string, string>,
     enStock: (n: number) => `${n} en stock`,
     lotsReserves: (liste: string) => `Lots réservés : ${liste}`,
+    choisirLots: 'Choisir les lots',
+    lotsChoisis: (n: number) => `${n} lot${n > 1 ? 's' : ''} choisi${n > 1 ? 's' : ''}`,
+    choisirBoucles: 'Choisir les boucles',
+    bouclesChoisies: (n: number) => `${n} ${n > 1 ? 'animaux' : 'animal'} choisi${n > 1 ? 's' : ''}`,
+    lotsTitre: 'Lots à réserver pour cette ligne',
+    bouclesTitre: 'Animaux à réserver pour cette ligne',
+    ligneTitre: 'Produit de la commande',
+    ok: 'OK',
+    nombreAnimaux: "Nombre d'animaux",
+    validerChoix: (n: number) => `Valider (${n})`,
     resteEnStock: (stock: number, apres: number) =>
       apres < 0
         ? `En stock : ${stock} — il en manque ${-apres} pour cette commande.`

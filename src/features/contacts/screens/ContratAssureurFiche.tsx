@@ -11,6 +11,7 @@ import type { Controle } from '@/features/exploitation/types';
 import { enregistrerFournisseur, listFournisseurs } from '@/features/fournisseurs/repository';
 import { avecContrat, estUnAssureur, sansContrat } from '@/features/fournisseurs/services/contratsAssureur';
 import type { Fournisseur } from '@/features/fournisseurs/types';
+import { useAppSettings } from '@/features/settings/context/AppSettingsContext';
 import { Button } from '@/shared/components/Button';
 import { Checkbox } from '@/shared/components/Checkbox';
 import { ConfirmModal } from '@/shared/components/ConfirmModal';
@@ -23,6 +24,8 @@ import { FAMILLE_CONTROLE } from '@/shared/constants/controles';
 import { commonStyles } from '@/shared/styles/commonStyles';
 import { TEXTES } from '@/shared/textes';
 import { retournerALaPageDAvant } from '@/shared/navigation/retourAvant';
+import { generateId } from '@/shared/utils/id';
+import { todayISO } from '@/shared/utils/dates';
 
 const T = TEXTES.contacts.contrat;
 
@@ -44,6 +47,7 @@ export default function ContratAssureurFiche() {
   const [vehiculeId, setVehiculeId] = useState(params.vehicule ?? '');
   const [dossierId, setDossierId] = useState('');
   const [creerDossier, setCreerDossier] = useState(!params.id);
+  const { settings, patchSettings } = useAppSettings();
   const [suppression, setSuppression] = useState(false);
   const [enregistrement, setEnregistrement] = useState(false);
   /** Le contrat modifié est lu une seule fois : ses champs ne se refont pas à chaque retour sur l'écran. */
@@ -95,25 +99,57 @@ export default function ContratAssureurFiche() {
         const apres = await getControle(idEntree);
         dossier = [...(apres?.dossiers ?? [])].reverse().find((d) => d.nom === denomination.trim())?.id ?? '';
       }
+      const id = params.id ?? generateId();
+      const objetFinal = vehiculeId ? OBJET_ASSURANCE.VEHICULE : objet || undefined;
       await enregistrerFournisseur(
         avecContrat(assureur, {
-          id: params.id,
+          id,
           denomination: denomination.trim(),
           numero: numero.trim(),
-          objet: vehiculeId ? OBJET_ASSURANCE.VEHICULE : objet || undefined,
+          objet: objetFinal,
           vehiculeId: vehiculeId || undefined,
           dossierId: dossier || undefined,
         }),
       );
+      // Un contrat « Responsabilité civile (visiteurs) » est celui de l'accueil du public : il se lit dans la trésorerie.
+      await rangerDansLaTresorerie(id, objetFinal === OBJET_ASSURANCE.VISITEURS, denomination.trim(), numero.trim());
       retournerALaPageDAvant(router);
     } finally {
       setEnregistrement(false);
     }
   };
 
+  /**
+   * La responsabilité civile se lit dans les assurances de la trésorerie (l'accueil du public y regarde) : ce contrat y est ajouté, mis à jour, ou retiré
+   * quand la case n'est plus cochée. Sa prime et sa périodicité, saisies là-bas, sont gardées.
+   */
+  const rangerDansLaTresorerie = (id: string, actif: boolean, nom: string, numero: string) => {
+    const contrats = settings.exploitation?.contratsAssurance ?? [];
+    const existant = contrats.find((c) => c.id === id);
+    const suivants = actif
+      ? [
+          ...contrats.filter((c) => c.id !== id),
+          {
+            prime: 0,
+            periodicite: 'annuelle' as const,
+            prochaineEcheance: todayISO(),
+            ...existant,
+            id,
+            nom,
+            numero: numero || undefined,
+            responsabiliteCivile: true,
+          },
+        ]
+      : contrats.filter((c) => c.id !== id);
+    return patchSettings({ exploitation: { ...settings.exploitation, contratsAssurance: suivants } });
+  };
+
   const supprimer = async () => {
     setSuppression(false);
-    if (assureur && params.id) await enregistrerFournisseur(sansContrat(assureur, params.id));
+    if (assureur && params.id) {
+      await enregistrerFournisseur(sansContrat(assureur, params.id));
+      await rangerDansLaTresorerie(params.id, false, '', '');
+    }
     retournerALaPageDAvant(router);
   };
 

@@ -276,9 +276,9 @@ export default function ReglagesTresorerie() {
         value={saisie.echeancierAssurance}
         onChange={(echeancierAssurance) => setSaisie((s) => ({ ...s, echeancierAssurance }))}
       />
-      {saisie.echeancierAssurance ? (
-        <>
-          {saisie.contrats.length === 0 ? <Text style={commonStyles.mutedItalic}>{T.aucunContrat}</Text> : null}
+      {/* Les contrats se saisissent toujours (la responsabilité civile en fait partie, pour l'accueil du public) ; l'échéancier ne sert qu'à la prévision. */}
+      <>
+        {saisie.contrats.length === 0 ? <Text style={commonStyles.mutedItalic}>{T.aucunContrat}</Text> : null}
           {saisie.contrats.map((c) => (
             <Card key={c.id}>
               <Text style={commonStyles.cardTitle}>{c.nom}</Text>
@@ -327,8 +327,7 @@ export default function ReglagesTresorerie() {
             label={T.ajouterContrat}
             onPress={() => setChoixContratOuvert(true)}
           />
-        </>
-      ) : null}
+      </>
 
       <OptionsModal
         visible={choixContratOuvert}

@@ -13,7 +13,7 @@ import { parentDeLaPage } from '@/features/accueil/navigation/parentDeLaPage';
 import { useRetour } from '@/shared/navigation/origineRetour';
 import { useRole } from '@/features/roles/context/RoleContext';
 import { TitreAOnglets } from '@/shared/components/TitreAOnglets';
-import { ONGLETS_FERME } from '@/shared/navigation/ongletsFerme';
+import { ONGLETS_FERME, ongletDeLAdresse } from '@/shared/navigation/ongletsFerme';
 import { ROLE } from '@/shared/constants/roles';
 import { colors } from '@/shared/theme/colors';
 import { colonneCentree } from '@/shared/theme/miseEnPage';
@@ -61,7 +61,7 @@ export function EnTeteApplication({ options, back, navigation, route }: PropsEnT
   const droite = options.headerRight ? options.headerRight(parametres) : null;
   const titre = typeof options.title === 'string' ? options.title : '';
   // Sur la Ferme, l'Atelier, le Commerce et les Documents, le titre est la rangée à onglets : la page courante y est en gras.
-  const ongletFerme = ONGLETS_FERME.find((o) => o.adresse === adresse);
+  const ongletFerme = ongletDeLAdresse(adresse);
   // La page peut donner son propre nom à la dernière étape (la fiche d'un contact : le nom du contact, à la place de « Contact »).
   const nomDeLaPage = useLibelleDuFil(adresse);
   // Le fil d'Ariane remplace le titre, sur le téléphone comme sur le poste de comptabilité.

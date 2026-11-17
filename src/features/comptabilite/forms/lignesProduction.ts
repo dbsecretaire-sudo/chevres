@@ -14,6 +14,8 @@ export interface LigneProductionForm {
   bouclesDebut: string;
   /** Dépense offerte : le bouton « Cadeau » de la fourniture (faux : elle est facturée ; absent : offerte). */
   offert?: boolean;
+  /** Le taux de TVA de la fourniture, en texte (« 5.5 ») ; absent : celui de la facture. */
+  tauxTva?: string;
 }
 
 /** Nouvelle fourniture : sans article, sans quantité ni montant. */
@@ -37,6 +39,7 @@ export const versLignesProductionForm = (facture: Facture): LigneProductionForm[
     montant: String(l.montant).replace('.', ','),
     bouclesDebut: l.bouclesDebut ?? '',
     offert: facture.offert && !l.offert ? false : undefined,
+    tauxTva: l.tauxTva !== undefined ? String(l.tauxTva) : undefined,
   }));
 };
 
@@ -55,6 +58,7 @@ export const lignesProductionFinales = (lignes: LigneProductionForm[], offerte =
         montant: offertee ? 0 : parseDecimal(l.montant),
         bouclesDebut: l.article && l.bouclesDebut.trim() ? l.bouclesDebut.trim() : undefined,
         offert: offertee ? true : undefined,
+        tauxTva: l.tauxTva ? Number(l.tauxTva) : undefined,
         // Une fourniture offerte se retient par son article et sa quantité.
         aDuContenu: !!l.article && !!quantite,
       };

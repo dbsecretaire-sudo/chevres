@@ -24,7 +24,7 @@ const tuilesDuTourisme = (): TuileTerrain[] => {
     ...dansLeTerrain('nouvelleVisite'),
     ...dansLeTerrain('visites').map((t) => ({ ...t, titre: 'Aujourd’hui' })),
     { cle: 'encaisser', titre: 'Encaisser', icone: 'cash', route: ROUTES.commercialVentes('encaisser') },
-    { cle: 'repas', titre: 'Repas', icone: 'restaurant', route: ROUTES.COMMERCIAL_FORMULES_SIMPLE },
+    { cle: 'repas', titre: 'Gestion des formules', icone: 'restaurant', route: ROUTES.COMMERCIAL_FORMULES_SIMPLE },
     { cle: 'groupes', titre: 'Groupes', icone: 'people', route: '' },
     { cle: 'tarifs', titre: 'Tarifs', icone: 'pricetag', route: ROUTES.COMMERCIAL_TARIFS },
   ];
@@ -53,7 +53,7 @@ export function TourismeSimple({ onQuitter }: { onQuitter: () => void }) {
     );
   if (tuile === 'repas')
     return (
-      <PageBerger titre="Repas" onRetour={retour}>
+      <PageBerger titre="Gestion des formules" onRetour={retour}>
         <FormulesSimple onTerminer={retour} />
       </PageBerger>
     );

@@ -4,6 +4,16 @@ import { TAUX_TVA_DISPONIBLES } from '@/shared/constants/comptabilite';
 export const tvaDuTtc = (ttc: number, taux?: number): number => (taux ? ttc - ttc / (1 + taux / 100) : 0);
 
 /**
+ * Les totaux d'une facture : le TTC, la TVA (ligne par ligne, à son taux, sinon à celui de la facture) et le HTVA qui en découle. Une ligne sans taux
+ * n'a pas de TVA.
+ */
+export function totauxFacture(lignes: { montant: number; taux?: number }[], tauxParDefaut?: number): { ttc: number; tva: number; htva: number } {
+  const ttc = lignes.reduce((total, l) => total + l.montant, 0);
+  const tva = lignes.reduce((total, l) => total + tvaDuTtc(l.montant, l.taux ?? tauxParDefaut), 0);
+  return { ttc, tva, htva: ttc - tva };
+}
+
+/**
  * Le taux commun à des lignes d'achat : celui de toutes, ou rien quand elles en ont plusieurs (la TVA se lit alors ligne par ligne).
  */
 export function tauxCommun(lignes: { tauxTva?: number }[]): number | undefined {

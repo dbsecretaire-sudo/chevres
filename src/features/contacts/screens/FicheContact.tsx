@@ -16,6 +16,7 @@ import { listTousControles } from '@/features/exploitation/repository/controles'
 import type { Controle } from '@/features/exploitation/types';
 import { BoutonsContact } from '@/features/clients/components/BoutonsContact';
 import { estVente } from '@/features/clients/components/ClientResume';
+import { adresseDeLaVente } from '@/features/comptabilite/utils/facturesDeVente';
 import type { EcritureClient } from '@/features/clients/services/resumeClient';
 import { listToutesFactures } from '@/features/comptabilite/repository/factures';
 import { estEquarrisseur } from '@/features/exploitation/services/partenaires';
@@ -452,7 +453,7 @@ export default function FicheContact() {
                       }
                       onPress={() =>
                         router.push(
-                          (estVente(e) ? ROUTES.ficheVente(e.id) : ROUTES.ficheFacture(e.id)) as never,
+                          (estVente(e) ? adresseDeLaVente(e.id) : ROUTES.ficheFacture(e.id)) as never,
                         )
                       }
                     />

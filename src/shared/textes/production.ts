@@ -772,7 +772,19 @@ export const TEXTES_PRODUCTION = {
   },
   /** Les ventes au plus simple : on choisit ce qu'on vend. */
   ventesSimple: {
-    quoi: 'Que vendez-vous ?',
+    /** L'historique des ventes d'un produit, avant d'en faire une nouvelle : facturées (avec leur écriture), ou vendues sans facture. */
+    historique: {
+      nouvelle: 'Nouvelle vente',
+      facturees: 'Facturées',
+      sansFacture: 'Vendues sans facture',
+      aucune: 'Aucune vente de ce produit.',
+      sousTitre: 'Chaque ligne ouvre son écriture comptable.',
+    },
+    quoi: 'Choisissez une catégorie',
+    /** Les titres des étapes : le choix des catégories, puis la gestion des ventes de la catégorie choisie. */
+    titreChoix: 'Choix des catégories',
+    titreCategorie: 'Ventes de la catégorie',
+    titreVentes: 'Ventes',
     fromage: 'Fromage',
     charcuterie: 'Charcuterie',
     plat: 'Plat',

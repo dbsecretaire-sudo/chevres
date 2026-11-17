@@ -4,6 +4,7 @@ import { ListRow } from '@/shared/components/ListRow';
 import type { Transaction } from '@/features/comptabilite/services/transactions';
 import { CATEGORIE_DEPENSE, SENS_TRANSACTION, SOURCE_TRANSACTION } from '@/shared/constants/comptabilite';
 import { ROUTES } from '@/shared/constants/routes';
+import { adresseDeLaVente } from '@/features/comptabilite/utils/facturesDeVente';
 import { colors } from '@/shared/theme/colors';
 import { formatDateFR, formatMontant } from '@/shared/utils/dates';
 import { styles } from '@/shared/styles/comptabilite/ListeTransactions.styles';
@@ -43,7 +44,7 @@ export function LigneTransaction({ item }: { item: Transaction }) {
             : '—'}
         </Text>
       }
-      onPress={() => router.push(estFacture ? ROUTES.ficheFacture(item.id) : ROUTES.ficheVente(item.id))}
+      onPress={() => router.push(estFacture ? ROUTES.ficheFacture(item.id) : adresseDeLaVente(item.id))}
     />
   );
 }

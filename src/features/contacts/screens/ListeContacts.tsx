@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, usePathname, useRouter } from 'expo-router';
 import { Screen } from '@/shared/components/ScreenList';
 import { GroupeListe } from '@/shared/components/GroupeListe';
 import { BlocListe } from '@/shared/components/BlocListe';
@@ -46,6 +46,8 @@ interface Groupe {
  */
 export default function ListeContacts() {
   const router = useRouter();
+  // La fiche d'un contact garde l'adresse de cette liste (les Contacts, ou la Comptabilité).
+  const adresseCourante = usePathname();
   // Affichage sobre sur un grand écran : les contacts en tableau.
   const comptable = useDispositionComptable();
   /** Ouverte depuis un écran en cours : la flèche y ramène. */
@@ -186,7 +188,7 @@ export default function ListeContacts() {
                   title={item.nom}
                   subtitle={sousTitreDe(item) || undefined}
                   emoji={portraitDeTiers(categorieDuContact(item, idsConnus).id).emoji}
-                  onPress={() => router.push(ROUTES.ficheContact(item.cle) as never)}
+                  onPress={() => router.push(ROUTES.ficheContactDe(adresseCourante, item.cle) as never)}
                 />
               ))}
             </GroupeListe>

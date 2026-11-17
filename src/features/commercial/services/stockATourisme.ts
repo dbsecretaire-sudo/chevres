@@ -2,7 +2,7 @@ import { besoinsDeLaVisite } from '@/features/commercial/services/stockVisite';
 import { commandeOuverte } from '@/features/commercial/services/commandes';
 import type { ArchiveCommercial } from '@/features/commercial/types';
 import type { Rappel } from '@/features/rappels/services/rappels';
-import { libelleArticle, niveauxDeStock } from '@/features/stock/services/stock';
+import { libelleArticle, niveauxDeStock, roleDeLaViande } from '@/features/stock/services/stock';
 import type { ArchiveStock } from '@/features/stock/types';
 import { STATUT_VISITE } from '@/shared/constants/agritourisme';
 import { GENRE_RAPPEL, JOURS_STOCK_A_PREVOIR } from '@/shared/constants/rappels';
@@ -46,9 +46,12 @@ export function rappelsStockATourisme(
   valides: readonly string[],
   aujourdhui: string,
   jours: number = JOURS_STOCK_A_PREVOIR,
+  niveauxFournis?: ReadonlyMap<string, number>,
+  reservesDuBon?: (commandeId: string) => ReadonlyMap<string, number>,
 ): Rappel[] {
   const limite = ajouterJours(aujourdhui, jours);
-  const niveaux = niveauxDeStock(stock.mouvements);
+  // Les niveaux du stock tels que la fiche de commande les montre (animaux vivants compris) ; à défaut, ceux des mouvements seuls.
+  const niveaux = niveauxFournis?.size ? niveauxFournis : niveauxDeStock(stock.mouvements);
   const rappels: Rappel[] = [];
   for (const visite of commercial.visites) {
     if (visite.statut !== STATUT_VISITE.PREVUE || visite.date < aujourdhui || visite.date > limite) continue;
@@ -72,13 +75,22 @@ export function rappelsStockATourisme(
   for (const commande of commercial.commandes) {
     if (!commandeOuverte(commande)) continue;
     const echeance = commande.livraisonPrevue ?? commande.date;
+    // En pièces : un animal vendu au kilo se compte par son nombre (son poids ne se compare pas au stock) ; une ligne sans nombre n'a pas de besoin chiffré.
     const parArticle = new Map<string, number>();
-    for (const l of commande.lignes) parArticle.set(l.article, (parArticle.get(l.article) ?? 0) + l.quantite);
+    for (const l of commande.lignes) {
+      const pieces = roleDeLaViande(l.article) !== undefined ? l.nombre : l.quantite;
+      if (pieces === undefined) continue;
+      parArticle.set(l.article, (parArticle.get(l.article) ?? 0) + pieces);
+    }
     const besoins = [...parArticle].map(([article, quantite]) => ({ article, quantite })).filter((b) => b.quantite > 0);
     if (besoins.length === 0) continue;
     const id = `${GENRE_RAPPEL.STOCK_A_PREVOIR}:commande:${commande.id}@${echeance}`;
     if (valides.includes(id)) continue;
-    const { detail, manque } = detailDesBesoins(besoins, niveaux, stock);
+    // Un animal de ce bon se compte d'après les animaux réservés pour lui (le manque, c'est ce qui n'est pas encore réservé) ; le reste garde le stock.
+    const reservesDeCeBon = reservesDuBon?.(commande.id);
+    const niveauxDuBon = new Map(niveaux);
+    for (const b of besoins) if (roleDeLaViande(b.article) !== undefined) niveauxDuBon.set(b.article, reservesDeCeBon?.get(b.article) ?? 0);
+    const { detail, manque } = detailDesBesoins(besoins, niveauxDuBon, stock);
     rappels.push({
       id,
       genre: GENRE_RAPPEL.STOCK_A_PREVOIR,

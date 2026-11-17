@@ -76,7 +76,9 @@ export const etapesPourLEcran = (etapes: readonly EtapeVisite[], bureau: boolean
 function rubriqueDeLAdresse(adresse: string): string {
   const chemin = adresse.split('?')[0];
   if (/^\/(cheptel|sante)(\/|$)/.test(chemin)) return 'cheptel';
-  if (/^\/production(\/|$)/.test(chemin)) return 'production';
+  if (/^\/ferme\/atelier(\/|$)/.test(chemin)) return 'production';
+  // La Ferme (son accueil et ses pages : commerce, gestion, documents) est la rubrique du cheptel, comme son ancienne adresse /cheptel.
+  if (/^\/ferme(\/|$)/.test(chemin)) return 'cheptel';
   if (/^\/commercial(\/|$)/.test(chemin)) return 'commercial';
   if (/^\/comptabilite(\/|$)/.test(chemin)) return 'comptabilite';
   return 'organisation';
@@ -438,14 +440,14 @@ export function etapesDeLaVisite(): EtapeVisite[] {
     ),
     {
       id: 'production.lait.page',
-      route: '/production/controles/liste',
+      route: '/ferme/atelier/controles/liste',
       titre: 'Les contrôles du lait',
       texte: 'Les contrôles de la production et de la qualité du lait, et les analyses, avec leurs résultats.',
     },
     // --- Le commercial : tarifs, commandes, ventes, contacts ---------------------------------------------------------------------
     {
       id: 'commercial.onglet',
-      route: '/production/controles/liste',
+      route: '/ferme/atelier/controles/liste',
       onglet: 'commercial',
       clic: true,
       titre: 'Le commercial',
@@ -505,19 +507,19 @@ export function etapesDeLaVisite(): EtapeVisite[] {
     toucher(
       'commercial.contacts',
       ROUTES.COMMERCIAL,
-      ROUTES.CONTACTS,
+      ROUTES.CONTACTS_ACCUEIL,
       'Les contacts',
       'Touchez « Contacts » : vos clients, fournisseurs et organismes.',
     ),
     {
       id: 'commercial.contacts.page',
-      route: ROUTES.CONTACTS,
+      route: ROUTES.CONTACTS_ACCUEIL,
       titre: 'Une fiche par contact',
       texte: 'Vos clients, fournisseurs et organismes (abattoir, vétérinaire, éleveur…), chacun avec sa fiche, rangé par catégorie. On les choisit dans les écritures. Leur catégorie décide de ce qu’ils peuvent acheter ou vendre : elle se règle dans Organisation, plus loin.',
     },
     {
       id: 'compta.onglet',
-      route: ROUTES.CONTACTS,
+      route: ROUTES.CONTACTS_ACCUEIL,
       onglet: 'comptabilite',
       clic: true,
       titre: 'La comptabilité',
@@ -573,18 +575,18 @@ export function etapesDeLaVisite(): EtapeVisite[] {
     {
       id: 'organisation.categories',
       route: ROUTES.ORGANISATION_TIERS,
-      ancre: 'rubrique:' + ROUTES.ORGANISATION_CATEGORIES_TIERS,
+      ancre: 'rubrique:' + ROUTES.CONTACTS_CATEGORIES_DEPENSES,
       clic: true,
       titre: 'Les catégories de contact',
       texte: 'Touchez « Catégories de contact (dépenses) » : ce que chaque type de fournisseur peut vous vendre. Les catégories de clients (les recettes) sont à côté.',
     },
     {
       id: 'organisation.categories.page',
-      route: ROUTES.ORGANISATION_CATEGORIES_TIERS,
+      route: ROUTES.CONTACTS_CATEGORIES_DEPENSES,
       titre: 'Personnaliser les types de contact',
       texte: 'Chaque catégorie (abattoir, vétérinaire, éleveur, fournisseur d’aliments…) se renomme, se retire ou s’ajoute. Elle dit ce que ses contacts peuvent faire, liste de l’inventaire par liste : un achat (et, pour l’abattoir, la facture d’un lot) dans les dépenses ; les ventes sont dans les catégories de clients. La nouvelle écriture ne propose alors que ce qui convient au contact choisi.',
     },
-    revenir('organisation.categories', ROUTES.ORGANISATION_CATEGORIES_TIERS, 'organisation', 'Organisation'),
+    revenir('organisation.categories', ROUTES.CONTACTS_CATEGORIES_DEPENSES, 'organisation', 'Organisation'),
     {
       id: 'organisation.menu',
       route: ROUTES.REGLAGES,

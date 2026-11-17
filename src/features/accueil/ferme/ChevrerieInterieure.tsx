@@ -99,8 +99,8 @@ export function ChevrerieInterieure({ vedettes }: Props) {
             image={tetes ? TETE_DE_CHEVRE : undefined}
             fond={fondDeLAnimal(categorieAccueil(chevre))}
             onPress={() => {
-              noterOrigine(ROUTES.lieu('animaux'), ROUTES.ficheChevre(chevre.id));
-              router.push(ROUTES.ficheChevre(chevre.id) as never);
+              noterOrigine(ROUTES.lieu('animaux'), ROUTES.ficheChevreDuLieu(chevre.id));
+              router.push(ROUTES.ficheChevreDuLieu(chevre.id) as never);
             }}
           />
         );

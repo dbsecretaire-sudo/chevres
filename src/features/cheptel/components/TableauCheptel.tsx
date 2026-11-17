@@ -47,8 +47,8 @@ export function TableauCheptel({ animaux }: { animaux: readonly Chevre[] }) {
         tri={{ cle: 'boucle' }}
         vide={TEXTES.cheptel.listeCheptel.aucunAnimalNeCorrespondAux}
         onLigne={(a) => {
-          noterOrigine(ROUTES.lieu('animaux'), ROUTES.ficheChevre(a.id));
-          router.push(ROUTES.ficheChevre(a.id) as never);
+          noterOrigine(ROUTES.lieu('animaux'), ROUTES.ficheChevreDuLieu(a.id));
+          router.push(ROUTES.ficheChevreDuLieu(a.id) as never);
         }}
         pied={<Text style={styles.total}>{animaux.length} animal{animaux.length > 1 ? 'aux' : ''}</Text>}
       />

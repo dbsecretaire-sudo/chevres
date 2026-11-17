@@ -8,7 +8,7 @@ import { COLONNES_ECRITURES } from '@/features/comptabilite/components/TableauEc
 import type { Transaction } from '@/features/comptabilite/services/transactions';
 import { TableauDeDonnees, type ColonneDuTableau } from '@/shared/components/TableauDeDonnees';
 import { SOURCE_TRANSACTION } from '@/shared/constants/comptabilite';
-import { ROUTES } from '@/shared/constants/routes';
+import { useFichesDuLieu } from '@/features/production/context/FichesDuLieu';
 import { colors } from '@/shared/theme/colors';
 
 /** Les tableaux d'une page de lieu (poste de comptabilité) : ses intervenants et ses écritures, sans recherche ni totaux (la page a les siens). Les boutons d'ajout sont dessous. */
@@ -40,6 +40,7 @@ export function TableauTiersDuLieu({
   ouvrir: (route: string) => void;
   vide: string;
 }) {
+  const fiches = useFichesDuLieu();
   const lignes = useMemo<LigneTiers[]>(
     () =>
       tiers.flatMap((c) => {
@@ -58,7 +59,7 @@ export function TableauTiersDuLieu({
       poids: 2.2,
       valeur: (l) => l.tiers.nom,
       rendu: (l) => (
-        <Pressable onPress={() => ouvrir(ROUTES.ficheContact(l.tiers.cle))} accessibilityRole="link">
+        <Pressable onPress={() => ouvrir(fiches.contact(l.tiers.cle))} accessibilityRole="link">
           <Text style={{ fontSize: 13, fontWeight: '700', color: colors.primaryDark, textDecorationLine: 'underline' }} numberOfLines={2}>
             {l.tiers.nom}
           </Text>
@@ -79,13 +80,14 @@ export function TableauTiersDuLieu({
       cleDeLaLigne={(l) => l.id}
       tri={{ cle: 'nom' }}
       vide={vide}
-      onLigne={(l) => ouvrir(l.dossier ? ROUTES.contactDossier(l.tiers.cle, l.dossier.id) : ROUTES.ficheContact(l.tiers.cle))}
+      onLigne={(l) => ouvrir(l.dossier ? fiches.dossier(l.tiers.cle, l.dossier.id) : fiches.contact(l.tiers.cle))}
     />
   );
 }
 
 /** Les écritures d'un lieu : la date, le libellé, le détail, le débit et le crédit ; un clic ouvre la fiche. */
 export function TableauEcrituresDuLieu({ ecritures, ouvrir, vide }: { ecritures: readonly Transaction[]; ouvrir: (route: string) => void; vide: string }) {
+  const fiches = useFichesDuLieu();
   const colonnes = COLONNES_ECRITURES.filter((c) => ['date', 'libelle', 'detail', 'debit', 'credit'].includes(c.cle));
   return (
     <TableauDeDonnees
@@ -95,7 +97,7 @@ export function TableauEcrituresDuLieu({ ecritures, ouvrir, vide }: { ecritures:
       cleDeLaLigne={(t) => `${t.id}:${t.activite}`}
       tri={{ cle: 'date', decroissant: true }}
       vide={vide}
-      onLigne={(t) => ouvrir(t.source === SOURCE_TRANSACTION.FACTURE ? ROUTES.ficheFacture(t.id) : ROUTES.ficheVente(t.id))}
+      onLigne={(t) => ouvrir(t.source === SOURCE_TRANSACTION.FACTURE ? fiches.facture(t.id) : fiches.vente(t.id))}
     />
   );
 }

@@ -3,7 +3,7 @@ import { Stack } from 'expo-router';
 import { ecranParEspeceSauf } from '@/features/etablissements/components/EcranParEspece';
 import { useEtablissement } from '@/features/etablissements/context/EtablissementContext';
 import { useAccordDesLots } from '@/features/lots-animaux/hooks/useAccordDesLots';
-import { estLieuTiers } from '@/features/accueil/services/lieuxTiers';
+import { optionsDuLieu } from '@/features/accueil/services/titreDuLieu';
 import { enteteBureau } from '@/bureau/FlecheRetourBureau';
 import { enteteDuBatiment } from '@/shared/components/EnteteBatiment';
 import { HeaderBackTo } from '@/shared/components/HeaderBackTo';
@@ -84,24 +84,18 @@ export default function ProductionLayout() {
         name="laiterie"
         options={{ title: TEXTES.production.laiterie.titre, headerLeft: enteteDuBatiment() }}
       />
-      <Stack.Screen
-        name="lieu"
-        options={({ route }) => {
-          const lieu = (route.params as { lieu?: string } | undefined)?.lieu;
-          return {
-            title: estLieuTiers(lieu)
-              ? TEXTES.production.lieux[lieu].titre
-              : lieu === 'fromagerie'
-                  ? TEXTES.production.lieux.fromagerie.titre
-                  : lieu === 'animaux'
-                    ? TEXTES.production.lieux.cheptel.titre
-                    : lieu === 'boucles'
-                      ? TEXTES.production.lieux.documents.liens.boucles.titre
-                      : TEXTES.production.titre,
-            headerLeft: enteteDuBatiment(),
-          };
-        }}
-      />
+      {/* La page d'un lieu (son adresse porte le lieu : /lieu/<cle>), et les fiches ouvertes depuis lui : chacune garde son adresse. */}
+      <Stack.Screen name="lieu" options={optionsDuLieu} />
+      <Stack.Screen name="lieu/[lieu]" options={optionsDuLieu} />
+      <Stack.Screen name="lieu/animaux/[id]" options={{ title: TEXTES.navigation.layout.ficheChevre, headerLeft: enteteDuBatiment() }} />
+      <Stack.Screen name="lieu/[lieu]/contact/[id]" options={{ title: TEXTES.contacts.titreFiche, headerLeft: enteteDuBatiment() }} />
+      <Stack.Screen name="lieu/[lieu]/facture/[id]" options={{ title: TEXTES.commun.general.facture, headerLeft: enteteDuBatiment() }} />
+      <Stack.Screen name="lieu/[lieu]/vente/[id]" options={{ title: TEXTES.commun.general.vente, headerLeft: enteteDuBatiment() }} />
+      <Stack.Screen name="lieu/[lieu]/contrat/[id]" options={{ title: TEXTES.contacts.contrat.titre, headerLeft: enteteDuBatiment() }} />
+      <Stack.Screen name="lieu/[lieu]/dossier/[contact]/[dossier]" options={{ title: TEXTES.contacts.titreFiche, headerLeft: enteteDuBatiment() }} />
+      <Stack.Screen name="lieu/[lieu]/enlevement/[id]" options={{ title: TEXTES.exploitation.enlevements.titreFiche, headerLeft: enteteDuBatiment() }} />
+      <Stack.Screen name="lieu/[lieu]/livraison/[id]" options={{ title: TEXTES.cheptel.lots.lot, headerLeft: enteteDuBatiment() }} />
+      <Stack.Screen name="lieu/[lieu]/association/[association]" options={optionsDuLieu} />
       <Stack.Screen
         name="charcuterie"
         options={{ title: TEXTES.production.charcuterie.titre, headerLeft: enteteDuBatiment() }}
@@ -169,8 +163,6 @@ export default function ProductionLayout() {
       <Stack.Screen name="rapports-essais" options={{ title: TEXTES.gds.documents.titreRapports }} />
       <Stack.Screen name="rapport-essais" options={{ title: TEXTES.gds.documents.titreRapports }} />
       <Stack.Screen name="terrain" options={{ title: TEXTES.accueil.ferme.terrain.titres.troupeau }} />
-      <Stack.Screen name="ventes-simple" options={{ title: TEXTES.accueil.ferme.terrain.tuiles.ventes }} />
-      <Stack.Screen name="etiquettes-simple" options={{ title: TEXTES.accueil.ferme.terrain.tuiles.etiquettes }} />
       <Stack.Screen name="lots-simple" options={{ title: TEXTES.production.lots.fromages }} />
       <Stack.Screen name="lots-viande-simple" options={{ title: TEXTES.accueil.ferme.terrain.tuiles.viandeAVendre }} />
       <Stack.Screen name="scan-lot-simple" options={{ title: TEXTES.accueil.ferme.terrain.tuiles.scanLot }} />

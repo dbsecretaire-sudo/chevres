@@ -4,7 +4,7 @@ import { contratsDe } from '@/features/fournisseurs/services/contratsAssureur';
 import type { Contact } from '@/features/contacts/services/contacts';
 import type { ContratAssureur } from '@/features/fournisseurs/types';
 import { TableauDeDonnees, type ColonneDuTableau } from '@/shared/components/TableauDeDonnees';
-import { ROUTES } from '@/shared/constants/routes';
+import { useFichesDuLieu } from '@/features/production/context/FichesDuLieu';
 import { colors } from '@/shared/theme/colors';
 import { TEXTES } from '@/shared/textes';
 
@@ -24,6 +24,7 @@ const coordonnee = (c: Contact, champ: 'telephone' | 'email') => (c.client ?? c.
  * quand même. Un clic sur la ligne ouvre le contrat ; le nom de l'assureur ouvre sa fiche.
  */
 export function TableauAssurance({ assureurs, ouvrir }: { assureurs: Contact[]; ouvrir: (route: string) => void }) {
+  const fiches = useFichesDuLieu();
   const lignes = useMemo<LigneAssurance[]>(
     () =>
       assureurs.flatMap((assureur) => {
@@ -42,7 +43,7 @@ export function TableauAssurance({ assureurs, ouvrir }: { assureurs: Contact[]; 
       valeur: (l) => l.assureur.nom,
       // Le nom est un lien vers la fiche de l'assureur (le reste de la ligne ouvre le contrat).
       rendu: (l) => (
-        <Pressable onPress={() => ouvrir(ROUTES.ficheContact(l.assureur.cle))} accessibilityRole="link">
+        <Pressable onPress={() => ouvrir(fiches.contact(l.assureur.cle))} accessibilityRole="link">
           <Text style={{ fontSize: 13, fontWeight: '700', color: colors.primaryDark, textDecorationLine: 'underline' }} numberOfLines={2}>
             {l.assureur.nom}
           </Text>
@@ -62,7 +63,7 @@ export function TableauAssurance({ assureurs, ouvrir }: { assureurs: Contact[]; 
       cleDeLaLigne={(l) => l.id}
       vide={T.aucun}
       tri={{ cle: 'assureur' }}
-      onLigne={(l) => ouvrir(l.contrat ? ROUTES.contratAssureur({ id: l.contrat.id }) : ROUTES.ficheContact(l.assureur.cle))}
+      onLigne={(l) => ouvrir(l.contrat ? fiches.contrat(l.contrat.id) : fiches.contact(l.assureur.cle))}
     />
   );
 }

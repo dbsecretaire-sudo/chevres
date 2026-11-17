@@ -1,5 +1,7 @@
 import { useEffect } from 'react';
 import { StyleSheet } from 'react-native';
+import { useRouter } from 'expo-router';
+import { ROUTES } from '@/shared/constants/routes';
 import type { BottomTabBarProps } from 'expo-router/build/react-navigation/bottom-tabs';
 import { publierMenus, type EntreeMenu } from '@/shared/navigation/menusSections';
 import { memoriserNavigationDesOnglets } from '@/shared/navigation/pileDesOnglets';
@@ -25,6 +27,7 @@ const RUBRIQUES_BUREAU: { cle: string; libelle: string }[] = [
 
 export function BarreDuBas(props: BottomTabBarProps) {
   const { state, descriptors, navigation } = props;
+  const router = useRouter();
   // La disposition « comptable » a sa barre d'outils en haut : pas de bandeau en bas.
   const comptable = useDispositionComptable();
   const { role } = useRole();
@@ -34,7 +37,13 @@ export function BarreDuBas(props: BottomTabBarProps) {
   // La maison du bandeau vide la pile des pages avec cette navigation.
   memoriserNavigationDesOnglets(navigation);
   const entrees: EntreeMenu[] = bureauQuatre
-    ? RUBRIQUES_BUREAU.map((r) => ({ cle: r.cle, libelle: r.libelle, actif: courant === r.cle, onPress: () => navigation.navigate(r.cle) }))
+    ? RUBRIQUES_BUREAU.map((r) => ({
+        cle: r.cle,
+        libelle: r.libelle,
+        actif: courant === r.cle,
+        // L'Atelier n'est plus un onglet : il s'ouvre par son adresse, dans la Ferme.
+        onPress: () => (r.cle === 'production' ? router.navigate(ROUTES.PRODUCTION as never) : navigation.navigate(r.cle)),
+      }))
     : state.routes
     // Les écrans cachés des onglets (`href: null` : expo-router les masque par `display: none`) n'ont pas d'entrée : l'accueil, les pages de l'organisation…
     .filter((route) => StyleSheet.flatten(descriptors[route.key]?.options.tabBarItemStyle)?.display !== 'none')

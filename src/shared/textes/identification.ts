@@ -32,6 +32,7 @@ export const TEXTES_IDENTIFICATION = {
     contenus: (n: number) => `${n} contenu${n > 1 ? 's' : ''}`,
     champ: 'Dossier',
     aucunDossier: 'Sans dossier (autres documents)',
+    categories: { atelier: 'Atelier et fabrication', tourisme: 'Tourisme (accueil du public)' },
     aide: 'Un dossier par démarche du cadre réglementaire : le document y est rangé, et la démarche peut le lier.',
   },
 } as const;

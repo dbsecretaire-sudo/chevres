@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { ScrollView, Text } from 'react-native';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import LieuAssociations from '@/features/production/screens/LieuAssociations';
+import { FichesDuLieuProvider, useFichesDuLieu } from '@/features/production/context/FichesDuLieu';
 import { BonsDeLivraison } from '@/features/production/components/BonsDeLivraison';
 import { BonsDEnlevement } from '@/features/production/components/BonsDEnlevement';
 import { LigneTransaction } from '@/features/comptabilite/components/LigneTransaction';
@@ -75,12 +76,17 @@ const ECRITURES_MONTREES = 5;
 /**
  * La page d'un lieu de la carte de la ferme (pompe à essence, vétérinaire, foin et maïs, organismes, équarrissage, abattoir, boucherie) :
  * les contacts du lieu, les écritures de l'année qui le concernent avec « Nouvelle facture », et les rubriques de l'application qui s'y
- * rattachent. Le lieu se donne en paramètre (`?lieu=carburant`).
+ * rattachent. Le lieu se donne dans l'adresse (`/ferme/atelier/lieu/carburant`).
  */
 export default function LieuTiers() {
   const { lieu } = useLocalSearchParams<{ lieu?: string }>();
-  // Une association ou une coopérative agricole a sa propre page : ses cartes, puis la fiche de chacune avec ses volets.
-  return lieu === 'groupement' ? <LieuAssociations /> : <LieuTiersStandard />;
+  // Les fiches ouvertes d'ici (un contact, une facture…) gardent l'adresse de ce lieu.
+  return (
+    <FichesDuLieuProvider cle={lieu ?? ''}>
+      {/* Une association ou une coopérative agricole a sa propre page : ses cartes, puis la fiche de chacune avec ses volets. */}
+      {lieu === 'groupement' ? <LieuAssociations /> : <LieuTiersStandard />}
+    </FichesDuLieuProvider>
+  );
 }
 
 function LieuTiersStandard() {
@@ -89,6 +95,7 @@ function LieuTiersStandard() {
   const config = LIEUX_TIERS[cle];
   /** Ouvre une page depuis cette page : sa flèche de retour (et « Annuler », et l'enregistrement d'une écriture) ramène ici, pas à l'onglet d'avant. */
   const ouvrir = useOuvrir();
+  const fiches = useFichesDuLieu();
   // Le poste de comptabilité (Windows, affichage sobre) montre les assureurs et leurs contrats en tableau.
   const comptable = useDispositionComptable();
   const textes: TextesLieu = T[cle];
@@ -250,7 +257,7 @@ function LieuTiersStandard() {
             onPress: () => ajouterContact(config.categoriesContact[0]),
           },
           ...(cle === 'particuliers'
-            ? [{ label: TEXTES.clients.categories.nouvelle, icon: 'folder-open' as const, onPress: () => ouvrir(ROUTES.ORGANISATION_CATEGORIES_CLIENT) }]
+            ? [{ label: TEXTES.clients.categories.nouvelle, icon: 'folder-open' as const, onPress: () => ouvrir(ROUTES.CONTACTS_CATEGORIES_RECETTES) }]
             : []),
         ];
 
@@ -397,7 +404,7 @@ function LieuTiersStandard() {
                                   .join(' · ') || undefined
                               }
                               emoji={portraitDeTiers(cat.id).emoji}
-                              onPress={() => ouvrir(ROUTES.ficheContact(c.cle))}
+                              onPress={() => ouvrir(fiches.contact(c.cle))}
                             />
                           ))}
                         </BlocLignes>
@@ -419,7 +426,7 @@ function LieuTiersStandard() {
                   }
                   // Un assureur est une ligne qui s'ouvre (icône et flèche), pas un titre : ses contrats sont rangés dessous.
                   {...(cle === 'assurance' ? { icone: 'business' as const } : { emoji: portraitDeTiers(categorieDuContact(c, idsConnus).id).emoji })}
-                  onPress={() => ouvrir(ROUTES.ficheContact(c.cle))}
+                  onPress={() => ouvrir(fiches.contact(c.cle))}
                 />,
                 ...(cle === 'assurance'
                   ? [
@@ -430,7 +437,7 @@ function LieuTiersStandard() {
                           title={contrat.denomination}
                           subtitle={TEXTES.contacts.contrat.ligneSousAssureur(contrat.numero)}
                           icone="shield-checkmark"
-                          onPress={() => ouvrir(ROUTES.contratAssureur({ id: contrat.id }))}
+                          onPress={() => ouvrir(fiches.contrat(contrat.id))}
                         />
                       )),
                     ]
@@ -444,7 +451,7 @@ function LieuTiersStandard() {
                         title={dossier.nom}
                         subtitle={TEXTES.production.lieux.groupement.dossiers.contenus(nombreDeContenus(entree, dossier.id))}
                         icone="folder"
-                        onPress={() => ouvrir(ROUTES.contactDossier(c.cle, dossier.id))}
+                        onPress={() => ouvrir(fiches.dossier(c.cle, dossier.id))}
                       />
                     ))
                   : []),
@@ -459,7 +466,7 @@ function LieuTiersStandard() {
                         [(c.client ?? c.fournisseur)?.telephone, (c.client ?? c.fournisseur)?.email].filter(Boolean).join(' · ') || undefined
                       }
                       emoji={portraitDeTiers(categorieDuContact(c, idsConnus).id).emoji}
-                      onPress={() => ouvrir(ROUTES.ficheContact(c.cle))}
+                      onPress={() => ouvrir(fiches.contact(c.cle))}
                     />
                   ))
                 : null}

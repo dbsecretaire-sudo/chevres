@@ -104,7 +104,7 @@ export default function CommercialAccueil() {
           cle: 'contacts',
           ...T.contacts,
           icone: 'people',
-          route: ROUTES.CONTACTS,
+          route: ROUTES.CONTACTS_ACCUEIL,
         },
       ],
     },

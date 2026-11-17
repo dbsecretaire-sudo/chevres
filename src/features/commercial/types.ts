@@ -16,6 +16,8 @@ export interface LigneCommande {
   prixUnitaire: number;
   /** Les lots réservés pour cette commande (fromages, charcuterie) : ils sont vendus avec la ligne. */
   lotIds?: string[];
+  /** Pour un animal au kilo (cabri, animal sur pied…) : les animaux de la ligne, désignés par leur boucle (réservés au bon). */
+  animalIds?: string[];
 }
 
 /** Une commande d'un client : ce qu'il veut, pour quand, et où elle en est (préparée, livrée). */

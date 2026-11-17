@@ -49,11 +49,14 @@ export function elementsAFacturer(
   etat?: 'vivants' | 'morts',
 ): ElementACommande[] {
   const faites = new Set(commande.lignesFacturees ?? []);
+  // Les animaux d'une ligne (désignés par leur boucle) font partie de cette ligne : ils ne forment pas un élément à part.
+  const dansLesLignes = new Set(commande.lignes.flatMap((l) => l.animalIds ?? []));
+  const reservesHorsLignes = idsAnimauxReserves.filter((id) => !dansLesLignes.has(id));
   return [
     ...commande.lignes
       .filter((l) => l.quantite > 0 && !faites.has(l.id))
       .map((ligne): ElementACommande => ({ type: 'ligne', ligne })),
-    ...(idsAnimauxReserves.length > 0 ? [{ type: 'animaux', ids: idsAnimauxReserves, etat } as ElementACommande] : []),
+    ...(reservesHorsLignes.length > 0 ? [{ type: 'animaux', ids: reservesHorsLignes, etat } as ElementACommande] : []),
   ];
 }
 

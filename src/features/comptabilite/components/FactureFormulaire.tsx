@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { AnimauxEnvoyesListe } from '@/features/comptabilite/components/AnimauxEnvoyesListe';
 import { LignesChambreEditor } from '@/features/comptabilite/components/LignesChambreEditor';
@@ -12,6 +12,7 @@ import { Button } from '@/shared/components/Button';
 import { DateField } from '@/shared/components/DateField';
 import { FormField } from '@/shared/components/FormField';
 import { SectionForm } from '@/shared/components/SectionForm';
+import { LignesRecetteEditor } from '@/features/comptabilite/components/LignesRecetteEditor';
 import { SelectField } from '@/shared/components/SelectField';
 import { SelectFieldEditable } from '@/shared/components/SelectFieldEditable';
 import { LignesAlimentationEditor } from '@/features/comptabilite/components/LignesAlimentationEditor';
@@ -20,7 +21,7 @@ import { ChampTauxImposition } from '@/features/comptabilite/components/ChampTau
 import { ChampMontantTtc, NoteComptePcg } from '@/features/comptabilite/components/ecriture/ChampsEcriture';
 import { ChampTauxTva } from '@/features/comptabilite/components/ecriture/ChampTauxTva';
 import type { EtatFicheFacture } from '@/features/comptabilite/hooks/useFicheFacture';
-import { clientsPourLaRecette } from '@/features/comptabilite/utils/recettes';
+import { categoriesRecetteActivite, clientsPourLaRecette } from '@/features/comptabilite/utils/recettes';
 import {
   depenseImposee,
   estChambreAgriculture,
@@ -43,7 +44,6 @@ import {
   categorieFournisseurDe,
   pasPayeeAffichee,
   offertAffiche,
-  sansFactureAffichee,
 } from '@/shared/dictionnaire/categoriesFournisseur';
 import { categorieClientDe, pasEncaisseeAffichee } from '@/shared/dictionnaire/categoriesClient';
 import { estBoucleNumerotee } from '@/features/stock/services/boucles';
@@ -84,10 +84,18 @@ const ONGLETS_FACTURE: { value: OngletFacture; label: string }[] = [
 ];
 
 /** Les onglets, en pastilles de liste : l'onglet ouvert est sur fond clair. */
-function OngletsFacture({ value, onChange }: { value: OngletFacture; onChange: (onglet: OngletFacture) => void }) {
+function OngletsFacture({
+  value,
+  onChange,
+  onglets,
+}: {
+  value: OngletFacture;
+  onChange: (onglet: OngletFacture) => void;
+  onglets: typeof ONGLETS_FACTURE;
+}) {
   return (
     <View style={{ flexDirection: 'row', backgroundColor: colors.badgeBg, borderRadius: 10, padding: 3, marginBottom: 10 }}>
-      {ONGLETS_FACTURE.map((onglet) => {
+      {onglets.map((onglet) => {
         const actif = onglet.value === value;
         return (
           <Pressable
@@ -119,7 +127,13 @@ function OngletsFacture({ value, onChange }: { value: OngletFacture; onChange: (
 export function FactureFormulaire({ f }: { f: EtatFicheFacture }) {
   const router = useRouter();
   const retour = useAdresseCourante();
-  const [onglet, setOnglet] = useState<OngletFacture>('general');
+  // Après « + nouvelle ligne », la fiche s'ouvre sur les détails et sur la ligne ajoutée : une seule fois, la suivante repart du Général.
+  const [onglet, setOnglet] = useState<OngletFacture>(f.ongletOuverture ?? 'general');
+  const { setOngletOuverture, setLigneOuverte } = f;
+  useEffect(() => {
+    setOngletOuverture(undefined);
+    setLigneOuverte(undefined);
+  }, [setOngletOuverture, setLigneOuverte]);
   const { form, fournisseurs, clients } = f;
   if (!form) return null;
 
@@ -151,7 +165,7 @@ export function FactureFormulaire({ f }: { f: EtatFicheFacture }) {
       : '';
 
   /** Ce qui est acheté ou vendu en détail (alimentation, production, carburant, chambre) : ses lignes, à l'onglet Détails. */
-  const estDetaille = f.estAlimentation || f.estChambre || f.estProduction || f.estCarburant;
+  const estDetaille = f.estAlimentation || f.estChambre || f.estProduction || f.estCarburant || f.estPrestations;
   /** Le total de ces lignes, à l'onglet Coût. */
   const totalDetaille = f.estAlimentation
     ? f.totalAlimentation
@@ -159,7 +173,9 @@ export function FactureFormulaire({ f }: { f: EtatFicheFacture }) {
       ? f.totalChambre
       : f.estProduction
         ? f.totalProduction
-        : f.totalCarburant;
+        : f.estPrestations
+          ? f.totalRecette
+          : f.totalCarburant;
   /** Le montant TTC de la facture : celui du détail, sinon le montant saisi. */
   const montantTtc = estDetaille ? totalDetaille : parseDecimal(f.montantTexte);
 
@@ -171,6 +187,7 @@ export function FactureFormulaire({ f }: { f: EtatFicheFacture }) {
       offerte={offerte}
       tauxDefaut={form.tauxTva}
       sousTitre={`${form.tiers} · facture ${form.description ?? ''}`}
+      ligneOuverte={f.ligneOuverte}
     />
   ) : f.estChambre ? (
     <>
@@ -189,6 +206,8 @@ export function FactureFormulaire({ f }: { f: EtatFicheFacture }) {
       seulementBoucles={fournituresSeulementBoucles(fournisseur)}
       offerte={offerte}
     />
+  ) : f.estPrestations ? (
+    <LignesRecetteEditor lignes={form.lignesRecette ?? []} onChange={f.setLignesRecette} tauxTva={form.tauxTva} />
   ) : f.estCarburant ? (
     <LignesCarburantEditor lignes={f.lignesCarburant} onChange={f.setLignesCarburant} />
   ) : null;
@@ -215,7 +234,12 @@ export function FactureFormulaire({ f }: { f: EtatFicheFacture }) {
 
   return (
     <>
-      <OngletsFacture value={onglet} onChange={setOnglet} />
+      {/* Une facture émise n'a pas d'onglet Coût : son montant, son taux de TVA et son règlement se font dans Détails. */}
+      <OngletsFacture
+        value={onglet}
+        onChange={setOnglet}
+        onglets={estEmise ? ONGLETS_FACTURE.filter((o) => o.value !== 'cout') : ONGLETS_FACTURE}
+      />
 
       {/* Général : la date, le tiers, les cases de la facture (non facturée, offerte) et l'atelier. */}
       {onglet === 'general' ? (
@@ -238,6 +262,15 @@ export function FactureFormulaire({ f }: { f: EtatFicheFacture }) {
               parCategories
               onEdit={() => router.push(ROUTES.clientsDepuis(retour))}
             />
+          ) : f.tiersVerrouille ? (
+            // Une facture qui a des lignes garde son fournisseur : ses lignes en dépendent.
+            <FormField
+              label={TEXTES.commun.general.fournisseur}
+              value={form.tiers}
+              editable={false}
+              style={commonStyles.verrouille}
+              aide={TEXTES.comptabilite.factureDeVente.tiersVerrouille}
+            />
           ) : (
             <SelectFieldEditable
               label={TEXTES.commun.general.fournisseur}
@@ -257,23 +290,8 @@ export function FactureFormulaire({ f }: { f: EtatFicheFacture }) {
               value={!!form.sansFacture}
               onChange={(sansFacture) => f.setForm({ ...form, sansFacture: sansFacture || undefined })}
             />
-          ) : !sansFactureAffichee(categorieFournisseurDuTiers) ? null : (
-            <Interrupteur
-              label={TEXTES.comptabilite.nouvelleEcriture.depenseNonFacturee}
-              value={!!form.sansFacture}
-              onChange={(sansFacture) => f.setForm({ ...form, sansFacture: sansFacture || undefined })}
-              note={TEXTES.comptabilite.nouvelleEcriture.depenseNonFactureeAide}
-            />
-          )}
-          {/* Offerte par le fournisseur (un cadeau) : le bouton « Cadeau » de chaque ligne l'offre ou la facture. */}
-          {estEmise || !offertAffiche(categorieFournisseurDuTiers) ? null : (
-            <Interrupteur
-              label={TEXTES.comptabilite.nouvelleEcriture.offertFournisseur}
-              value={!!form.offert}
-              onChange={(offert) => f.setForm({ ...form, offert: offert || undefined })}
-              note={offerte ? TEXTES.comptabilite.nouvelleEcriture.offertFournisseurAide : undefined}
-            />
-          )}
+          ) : null}
+          {/* Une dépense non facturée et une dépense offerte se règlent dans la modale du tiers (« Modifier la facture »). */}
           {/* L'atelier de la charge (facultatif) : un fournisseur dont la catégorie impose la dépense (vétérinaire…) n'en demande pas. */}
           {!estEmise && !depenseImposee(fournisseur) ? (
             <ChampAtelier
@@ -300,13 +318,26 @@ export function FactureFormulaire({ f }: { f: EtatFicheFacture }) {
       {/* Détails : la catégorie (fixe), le numéro de la facture, ce qui est acheté ou vendu et ce qui est propre à la catégorie. */}
       {onglet === 'details' ? (
         <SectionForm>
-          <FormField
-            label={estEmise ? T.categorieDeRecette : T.categorieDeDepense}
-            value={categorie}
-            editable={false}
-            style={commonStyles.verrouille}
-            aide={TEXTES.comptabilite.ficheFacture.nonModifiableLaCategorieLe}
-          />
+          {estEmise ? (
+            // La catégorie de recette se choisit parmi celles de l'activité de la facture (celle de la facture reste proposée).
+            <SelectField
+              label={T.categorieDeRecette}
+              required
+              value={form.categorieRecette ?? ''}
+              onChange={(v) => f.setForm({ ...form, categorieRecette: v as NonNullable<typeof form.categorieRecette> })}
+              options={[
+                ...new Set([...categoriesRecetteActivite(f.activiteForm), ...(form.categorieRecette ? [form.categorieRecette] : [])]),
+              ].map((c) => ({ value: c, label: LABEL_CATEGORIE_RECETTE[c] }))}
+            />
+          ) : (
+            <FormField
+              label={T.categorieDeDepense}
+              value={categorie}
+              editable={false}
+              style={commonStyles.verrouille}
+              aide={TEXTES.comptabilite.ficheFacture.nonModifiableLaCategorieLe}
+            />
+          )}
           {f.compteAffiche ? <NoteComptePcg compte={f.compteAffiche} /> : null}
           {/* Une aide n'a pas de numéro de facture : le tiers et le type d'aide la décrivent. */}
           {estAide ? null : (
@@ -438,7 +469,7 @@ export function FactureFormulaire({ f }: { f: EtatFicheFacture }) {
       ) : null}
 
       {/* Coût : le montant, puis le taux de TVA ; une aide a, à côté du montant, son taux d'imposition. Puis le règlement. */}
-      {onglet === 'cout' ? (
+      {onglet === 'cout' || (estEmise && onglet === 'details') ? (
         <SectionForm>
           {estAide ? (
             <>

@@ -90,7 +90,6 @@ export const RUBRIQUES: Record<string, Rubrique> = {
         lignes: [
           { libelle: 'Commandes', aide: 'Commandes et bons', icone: 'cart-outline', route: ROUTES.COMMERCIAL_COMMANDES },
           { libelle: 'Circuit de vente', aide: 'Ce que rapporte chaque circuit', icone: 'storefront-outline', route: ROUTES.COMMERCIAL_CIRCUITS },
-          { libelle: 'Tarifs', aide: 'Prix des produits', icone: 'pricetag-outline', route: ROUTES.COMMERCIAL_TARIFS },
         ],
       },
       {
@@ -103,9 +102,14 @@ export const RUBRIQUES: Record<string, Rubrique> = {
       {
         titre: 'Ventes',
         lignes: [
-          { libelle: 'Vendre', aide: 'Produits fabriqués : fromages, charcuterie, plats, savons', icone: 'cash-outline', route: ROUTES.PRODUCTION_VENTES_SIMPLE },
+          { libelle: 'Gestion des ventes', aide: 'Produits fabriqués : fromages, charcuterie, plats, savons', icone: 'cash-outline', route: ROUTES.PRODUCTION_VENTES_SIMPLE },
           { libelle: 'Ventes', aide: 'Toutes les ventes et les encaissements', icone: 'stats-chart-outline', route: ROUTES.COMMERCIAL_VENTES },
         ],
+      },
+      // Les tarifs ont leur propre tuile : une page seule, qui s'ouvre directement.
+      {
+        titre: 'Tarifs',
+        lignes: [{ libelle: 'Tarifs', aide: 'Prix des produits', icone: 'pricetag-outline', route: ROUTES.COMMERCIAL_TARIFS }],
       },
     ],
   },
@@ -129,7 +133,7 @@ export const RUBRIQUES: Record<string, Rubrique> = {
       {
         titre: 'Administratif',
         lignes: [
-          { libelle: 'Dossier PAC', aide: 'Suivi, bordereaux, recensement', icone: 'document-text-outline', route: ROUTES.CHEPTEL_DOSSIER_PAC },
+          { libelle: 'Dossier PAC', aide: 'Suivi, bordereaux, recensement', icone: 'document-text-outline', route: ROUTES.FERME_DOCUMENTS_DOSSIER_PAC },
           { libelle: 'Documents de circulation', aide: 'Ovins et caprins : à déposer', icone: 'swap-horizontal-outline', route: ROUTES.CHEPTEL_DOCUMENTS_CIRCULATION },
           { libelle: 'Documents d’identification', aide: 'Document d’identification et d’installation', icone: 'card-outline', route: ROUTES.DOCUMENTS_IDENTIFICATION },
           { libelle: 'Bibliothèque de documents', aide: 'Pièces jointes et justificatifs', icone: 'document-outline', route: ROUTES.CHEPTEL_BIBLIOTHEQUE },
@@ -221,7 +225,7 @@ export const RUBRIQUES: Record<string, Rubrique> = {
           { libelle: 'Abattoir', aide: 'Départs et retours de carcasses', icone: 'business-outline', route: ROUTES.lieu('abattoir') },
           { libelle: 'Équarrissage', aide: 'Enlèvements', icone: 'trash-outline', route: ROUTES.ENLEVEMENTS },
           { libelle: 'Organismes', aide: 'Organismes et associations', icone: 'business-outline', route: ROUTES.lieu('organismes') },
-          { libelle: 'Groupement sanitaire', aide: 'Vétérinaire et protocoles', icone: 'shield-outline', route: '/commercial/partenaires' },
+          { libelle: 'Groupement sanitaire', aide: 'Vétérinaire et protocoles', icone: 'shield-outline', route: ROUTES.santeControles('groupement') },
         ],
       },
       {
@@ -229,7 +233,7 @@ export const RUBRIQUES: Record<string, Rubrique> = {
         lignes: [
           { libelle: 'Clients', aide: 'Particuliers et professionnels', icone: 'people-outline', route: ROUTES.CLIENTS },
           { libelle: 'Fournisseurs', aide: 'Emballages, ferments, aliments', icone: 'cube-outline', route: ROUTES.FOURNISSEURS },
-          { libelle: 'Contacts', aide: 'Tous les contacts', icone: 'person-circle-outline', route: ROUTES.CONTACTS },
+          { libelle: 'Contacts', aide: 'Tous les contacts', icone: 'person-circle-outline', route: ROUTES.CONTACTS_ACCUEIL },
         ],
       },
     ],
@@ -291,9 +295,9 @@ export const RUBRIQUES: Record<string, Rubrique> = {
           { libelle: 'Nouvelle visite', aide: 'Date, personnes, formule', icone: 'add', route: ROUTES.COMMERCIAL_VISITE },
           { libelle: 'Aujourd’hui', aide: 'Visites du jour', icone: 'calendar-outline', route: ROUTES.COMMERCIAL_AGRITOURISME },
           { libelle: 'Encaisser', aide: 'Montant et paiement', icone: 'cash-outline', route: ROUTES.commercialVentes('encaisser') },
-          { libelle: 'Repas', aide: 'Formules et réservations', icone: 'restaurant-outline', route: ROUTES.COMMERCIAL_FORMULES },
+          { libelle: 'Gestion des formules', aide: 'Formules et réservations', icone: 'restaurant-outline', route: ROUTES.COMMERCIAL_FORMULES },
           { libelle: 'Groupes', aide: 'Cars et associations', icone: 'people-outline', route: ROUTES.COMMERCIAL_GROUPES },
-          { libelle: 'Accueil du public', aide: 'Obligations et informations', icone: 'information-circle-outline', route: ROUTES.COMMERCIAL_ACCUEIL_PUBLIC },
+          { libelle: 'Accueil du public', aide: 'Obligations et informations', icone: 'information-circle-outline', route: ROUTES.PLUS_ACCUEIL_PUBLIC },
         ],
       },
       {
@@ -332,10 +336,10 @@ export const TUILES_VISITES: TuileVisites[] = [
   { libelle: 'Nouvelle visite', aide: 'Date, personnes, formule', icone: 'add', route: ROUTES.COMMERCIAL_VISITE, principale: true },
   { libelle: 'Aujourd’hui', aide: 'Visites du jour', icone: 'calendar-outline', route: ROUTES.COMMERCIAL_AGRITOURISME },
   { libelle: 'Encaisser', aide: 'Montant et paiement', icone: 'cash-outline', route: ROUTES.commercialVentes('encaisser') },
-  { libelle: 'Repas', aide: 'Formules et réservations', icone: 'restaurant-outline', route: ROUTES.COMMERCIAL_FORMULES },
+  { libelle: 'Gestion des formules', aide: 'Formules et réservations', icone: 'restaurant-outline', route: ROUTES.COMMERCIAL_FORMULES },
   { libelle: 'Groupes', aide: 'Cars et associations', icone: 'people-outline', route: ROUTES.COMMERCIAL_GROUPES },
   { libelle: 'Tarifs', aide: 'Prix des formules', icone: 'pricetag-outline', route: ROUTES.COMMERCIAL_FORMULES },
-  { libelle: 'Accueil du public', aide: 'Obligations et informations', icone: 'information-circle-outline', route: ROUTES.COMMERCIAL_ACCUEIL_PUBLIC, menu: true },
+  { libelle: 'Accueil du public', aide: 'Obligations et informations', icone: 'information-circle-outline', route: ROUTES.PLUS_ACCUEIL_PUBLIC, menu: true },
 ];
 
 /** Le titre d'une page de rubrique (celui de la barre du haut), ou une chaîne vide quand la rubrique n'existe pas. */

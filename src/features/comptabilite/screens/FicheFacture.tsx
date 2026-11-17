@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { BoutonEnteteCirculation } from '@/features/comptabilite/components/BoutonEnteteCirculation';
 import { Ionicons } from '@expo/vector-icons';
@@ -112,12 +112,25 @@ export default function FicheFacture() {
           ]}
         />
 
-        {f.editing ? (
-          <FactureFormulaire f={f} />
-        ) : (
-          <FactureLecture facture={facture} compte={f.compteAffiche} onModifier={() => f.setEditing(true)} />
-        )}
+        {/* La fiche en lecture est la seule présentation de la facture : la modification s'ouvre par-dessus, dans une fenêtre. */}
+        <FactureLecture
+          facture={facture}
+          compte={f.compteAffiche}
+          onModifier={() => f.setEditing(true)}
+          onLignesRecette={f.enregistrerLignesRecette}
+          onMettreAJour={f.mettreAJourFacture}
+          onAjouterLigne={f.ajouterLigne}
+        />
       </ScrollView>
+
+      <Modal visible={f.editing} animationType="slide" onRequestClose={() => f.setEditing(false)}>
+        <Screen scroll={false}>
+          <ScrollView style={commonStyles.flex1} contentContainerStyle={[commonStyles.scrollContent, { paddingBottom: 12 }]}>
+            <Text style={commonStyles.title}>{TEXTES.commun.general.modifierLaFacture}</Text>
+            <FactureFormulaire f={f} />
+          </ScrollView>
+        </Screen>
+      </Modal>
 
       <ConfirmModal
         visible={f.suppressionOuverte}

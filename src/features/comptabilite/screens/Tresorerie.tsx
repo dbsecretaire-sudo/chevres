@@ -1,5 +1,6 @@
 import { Pressable, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { adresseDeLaVente } from '@/features/comptabilite/utils/facturesDeVente';
 import { Screen } from '@/shared/components/Screen';
 import { Card } from '@/shared/components/Card';
 import { Button } from '@/shared/components/Button';
@@ -43,7 +44,7 @@ export default function Tresorerie() {
     { type: TYPE_ECHEANCE.EMPRUNT, titre: T.echeancier.emprunts, total: resultat.totaux.emprunts },
   ];
   const ouvrir = (e: EvenementTresorerie) => {
-    if (e.source === 'vente') router.push(ROUTES.ficheVente(e.id) as never);
+    if (e.source === 'vente') router.push(adresseDeLaVente(e.id) as never);
     else if (e.source === 'facture') router.push(ROUTES.ficheFacture(e.id) as never);
     else router.push(ROUTES.COMPTABILITE_TRESORERIE_REGLAGES as never);
   };

@@ -17,7 +17,7 @@ describe('plan des boutons de l’accueil, repris par les menus du haut', () => 
   it('les trois côtés : exploitation, atelier (transformation) et agritourisme, avec le cadre réglementaire parmi les intervenants', () => {
     expect(Object.keys(BOUTONS_DE_LA_FERME)).toEqual(['exploitation', 'transformation', 'agritourisme']);
     expect(BOUTONS_DE_LA_FERME.agritourisme.intervenants.map(([cle]) => cle)).toContain('cadreReglementaire');
-    expect(ROUTE_DIRECTE.cadreReglementaire).toBe('/commercial/accueil-public');
+    expect(ROUTE_DIRECTE.cadreReglementaire).toBe('/ferme/documents/imprimer/accueil-public');
   });
 
   it('un bouton n’est pas listé deux fois dans un même côté', () => {

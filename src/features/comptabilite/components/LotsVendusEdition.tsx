@@ -4,6 +4,7 @@ import { useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Card } from '@/shared/components/Card';
 import { SelectModalMultiple } from '@/shared/components/SelectModalMultiple';
+import { ConfirmModal } from '@/shared/components/ConfirmModal';
 import { lireArchiveStock } from '@/features/stock/repository';
 import { articleDeLaVente, lotsAChoisir } from '@/features/stock/services/lots';
 import type { ArchiveStock } from '@/features/stock/types';
@@ -39,6 +40,9 @@ interface Props {
 export function LotsVendusEdition({ vente, venteId, ids, onChange }: Props) {
   const [archive, setArchive] = useState<ArchiveStock | null>(null);
   const [ouvert, setOuvert] = useState(false);
+  /** Un ajout ou un retrait de lot attend la confirmation de l'utilisateur. */
+  const [aConfirmer, setAConfirmer] = useState<{ message: string; action: () => void } | null>(null);
+  const demander = (message: string, action: () => void) => setAConfirmer({ message, action });
 
   useFocusEffect(
     useCallback(() => {
@@ -76,7 +80,9 @@ export function LotsVendusEdition({ vente, venteId, ids, onChange }: Props) {
                 {lot.numero} · {formatDateShortFR(lot.dateFabrication)}
               </Text>
               <Pressable
-                onPress={() => onChange(ids.filter((id) => id !== lot.id))}
+                onPress={() =>
+                  demander(`Retirer le lot ${lot.numero} de la vente ?`, () => onChange(ids.filter((id) => id !== lot.id)))
+                }
                 hitSlop={8}
                 accessibilityLabel={T.retirerLot}
               >
@@ -95,9 +101,24 @@ export function LotsVendusEdition({ vente, venteId, ids, onChange }: Props) {
           label: `${l.numero} · ${formatDateShortFR(l.dateFabrication)}`,
         }))}
         libelleValider={T.ajouterLesLots}
-        onValider={(nouveaux) => onChange([...ids, ...nouveaux])}
+        onValider={(nouveaux) => {
+          if (nouveaux.length === 0) return;
+          demander(`Ajouter ${nouveaux.length} lot(s) à la vente ?`, () => onChange([...ids, ...nouveaux]));
+        }}
         onClose={() => setOuvert(false)}
         numeroDe={(id) => numeroDuLot(proposes.find((l) => l.id === id)?.numero)}
+      />
+      <ConfirmModal
+        visible={!!aConfirmer}
+        title="Confirmer la modification"
+        message={aConfirmer?.message ?? ''}
+        confirmLabel={TEXTES.commun.general.confirmer}
+        onCancel={() => setAConfirmer(null)}
+        onConfirm={() => {
+          const action = aConfirmer?.action;
+          setAConfirmer(null);
+          action?.();
+        }}
       />
     </View>
   );

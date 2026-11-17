@@ -522,6 +522,7 @@ export const TEXTES_EXPORT = {
     oui: 'Oui',
     non: 'Non',
     nFacture: 'N° de facture',
+    groupe: 'Document de regroupement',
     reajustement: 'Réajustement',
     circuit: 'Circuit de vente',
     rapportEssais: 'Rapport d’essais',

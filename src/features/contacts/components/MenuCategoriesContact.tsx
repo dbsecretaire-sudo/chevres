@@ -34,7 +34,7 @@ export function MenuCategoriesContact() {
             icon: 'pricetag-outline',
             onPress: () => {
               setOuvert(false);
-              router.push(ROUTES.ORGANISATION_CATEGORIES_CLIENT as never);
+              router.push(ROUTES.CONTACTS_CATEGORIES_RECETTES as never);
             },
           },
           {
@@ -42,7 +42,7 @@ export function MenuCategoriesContact() {
             icon: 'pricetag-outline',
             onPress: () => {
               setOuvert(false);
-              router.push(ROUTES.ORGANISATION_CATEGORIES_TIERS as never);
+              router.push(ROUTES.CONTACTS_CATEGORIES_DEPENSES as never);
             },
           },
         ]}

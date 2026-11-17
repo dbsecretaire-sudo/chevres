@@ -258,8 +258,8 @@ export default function VentesClients() {
                   onPress={() =>
                     router.push(
                       (agritourisme
-                        ? ROUTES.visiteAgritourisme(vente.id)
-                        : ROUTES.ficheVente(vente.id)) as never,
+                        ? ROUTES.visiteDesVentes(vente.id)
+                        : ROUTES.venteDesVentes(vente.id)) as never,
                     )
                   }
                 />

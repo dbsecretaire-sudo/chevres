@@ -485,6 +485,8 @@ export function ChampsVenteViande({ e }: Props) {
                     {TEXTES.comptabilite.nouvelleEcriture.animauxVendus}
                     <Text style={commonStyles.required}> *</Text>
                   </Text>
+                  {/* Les animaux d'un bon de commande sont verrouillés : on n'en ajoute pas d'autres ici. */}
+                  {e.commandeVerrouillee ? null : (
                   <Pressable
                     style={commonStyles.boutonPastille}
                     onPress={() => setQuestion(choisie ?? null)}
@@ -492,6 +494,7 @@ export function ChampsVenteViande({ e }: Props) {
                   >
                     <Ionicons name="add-circle" size={28} color={colors.ajout} />
                   </Pressable>
+                  )}
                 </View>
               ) : null}
               {!vivantLigne && animauxChoisis.some((a) => a.poidsKg === undefined) && animauxChoisis.length > 0 ? (
@@ -506,6 +509,7 @@ export function ChampsVenteViande({ e }: Props) {
                   {animauxChoisis.map((animal) => (
                     <View key={animal.id} style={commonStyles.rowSpaceBetween}>
                       <Text style={commonStyles.valueText}>{libelleAnimal(animal)}</Text>
+                      {e.commandeVerrouillee ? null : (
                       <Pressable
                         onPress={() => retirerAnimal(animal.id)}
                         hitSlop={8}
@@ -513,6 +517,7 @@ export function ChampsVenteViande({ e }: Props) {
                       >
                         <Ionicons name="close-circle" size={22} color={colors.danger} />
                       </Pressable>
+                      )}
                     </View>
                   ))}
                 </Card>
@@ -592,8 +597,8 @@ export function ChampsVenteViande({ e }: Props) {
                   e.setPoidsKg(v);
                   totalAuKilo(v);
                 }}
-                editable={!poidsDuLotVerrouille}
-                style={poidsDuLotVerrouille ? commonStyles.verrouille : undefined}
+                editable={!poidsDuLotVerrouille && !e.commandeVerrouillee}
+                style={poidsDuLotVerrouille || e.commandeVerrouillee ? commonStyles.verrouille : undefined}
                 aide={poidsDuLotVerrouille ? TEXTES.comptabilite.nouvelleEcriture.poidsDuLot : undefined}
                 keyboardType="decimal-pad"
                 placeholder={TEXTES.comptabilite.nouvelleEcriture.ex2}

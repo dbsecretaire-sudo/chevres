@@ -10,7 +10,7 @@ import { GroupeAccueil } from '@/features/accueil/components/GroupeAccueil';
 import { ListRow } from '@/shared/components/ListRow';
 import { TableauDeDonnees, type ColonneDuTableau } from '@/shared/components/TableauDeDonnees';
 import { useDispositionComptable } from '@/shared/hooks/useDispositionComptable';
-import { ROUTES } from '@/shared/constants/routes';
+import { useFichesDuLieu } from '@/features/production/context/FichesDuLieu';
 import { commonStyles } from '@/shared/styles/commonStyles';
 import { TEXTES } from '@/shared/textes';
 
@@ -33,6 +33,7 @@ export function DossiersTouristiques({
 }) {
   const [controles, setControles] = useState<Controle[]>([]);
   const comptable = useDispositionComptable();
+  const fiches = useFichesDuLieu();
 
   useFocusEffect(
     useCallback(() => {
@@ -77,7 +78,7 @@ export function DossiersTouristiques({
           cleDeLaLigne={(d) => `${d.entree.id}-${d.dossier.id}`}
           tri={{ cle: 'dossier' }}
           vide={T.aucun}
-          onLigne={(d) => d.contact && ouvrir(ROUTES.contactDossier(d.contact.cle, d.dossier.id))}
+          onLigne={(d) => d.contact && ouvrir(fiches.dossier(d.contact.cle, d.dossier.id))}
         />
       </GroupeAccueil>
     );
@@ -100,7 +101,7 @@ export function DossiersTouristiques({
               .filter(Boolean)
               .join(' · ')}
             icone="folder"
-            onPress={() => contact && ouvrir(ROUTES.contactDossier(contact.cle, dossier.id))}
+            onPress={() => contact && ouvrir(fiches.dossier(contact.cle, dossier.id))}
           />
         ))}
       </BlocLignes>

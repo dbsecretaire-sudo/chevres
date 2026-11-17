@@ -535,7 +535,10 @@ function ViandeVendueComplete() {
                 <ListRow
                   title={item.precision || LABEL_CATEGORIE_VENTE[item.categorie]}
                   subtitle={[
-                    [formatDateFR(item.date), item.client].filter(Boolean).join(' · '),
+                    // Le numéro de facture : les produits d'une même facture se retrouvent sous ce numéro (écritures, facture, contact).
+                    [formatDateFR(item.date), item.client, item.numeroFacture ? `facture ${item.numeroFacture}` : undefined]
+                      .filter(Boolean)
+                      .join(' · '),
                     tracabilite(item),
                   ]
                     .filter(Boolean)
@@ -547,8 +550,8 @@ function ViandeVendueComplete() {
                     simple
                       ? undefined
                       : () => {
-                          noterOrigine(adresseDeLaPage, ROUTES.ficheVente(item.id));
-                          router.push(ROUTES.ficheVente(item.id) as never);
+                          noterOrigine(adresseDeLaPage, ROUTES.viandeVente(item.id));
+                          router.push(ROUTES.viandeVente(item.id) as never);
                         }
                   }
                 />
@@ -615,8 +618,8 @@ function ViandeVendueComplete() {
                     label: TEXTES.cheptel.reservation.ouvrirLaFiche,
                     icon: 'paw' as const,
                     onPress: () => {
-                      noterOrigine(adresseDeLaPage, ROUTES.ficheChevre(menu.id));
-                      router.push(ROUTES.ficheChevre(menu.id) as never);
+                      noterOrigine(adresseDeLaPage, ROUTES.viandeChevre(menu.id));
+                      router.push(ROUTES.viandeChevre(menu.id) as never);
                     },
                   },
                 ]

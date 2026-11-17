@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useFichesDuLieu } from '@/features/production/context/FichesDuLieu';
 import { LigneTransaction } from '@/features/comptabilite/components/LigneTransaction';
 import { listTransactions, type Transaction } from '@/features/comptabilite/services/transactions';
 import { useCategoriesContact } from '@/features/contacts/hooks/useCategoriesContact';
@@ -77,11 +78,12 @@ function PastillesDesVolets({ volets }: { volets: readonly string[] }) {
 
 /**
  * La page « Association et coopérative agricole » : la liste des associations et coopératives (une carte chacune : son nom, ses volets et son solde de l'année),
- * puis, en ouvrant l'une d'elles (`?association=`), sa fiche : seulement ses volets, avec leurs écritures de l'année et leur nouvelle écriture.
+ * puis, en ouvrant l'une d'elles (`…/groupement/association/<id>`), sa fiche : seulement ses volets, avec leurs écritures de l'année et leur nouvelle écriture.
  */
 export default function LieuAssociations() {
   const { association } = useLocalSearchParams<{ association?: string }>();
   const ouvrir = useOuvrir();
+  const fiches = useFichesDuLieu();
   const { settings } = useAppSettings();
   const { idsConnus } = useCategoriesContact();
   const [contacts, setContacts] = useState<Contact[]>([]);
@@ -211,7 +213,7 @@ export default function LieuAssociations() {
           <ListRow
             title={G.modifierFiche}
             icone="create"
-            onPress={() => ouvrir(ROUTES.ficheContact(choisie.cle))}
+            onPress={() => ouvrir(fiches.contact(choisie.cle))}
           />
         </BlocLignes>
         <PucesDefilantes<'dossiers' | 'comptabilite'>
@@ -268,7 +270,7 @@ export default function LieuAssociations() {
         <BlocLignes>
           {associations.length === 0 ? <Text style={commonStyles.mutedItalic}>{G.aucunTiers}</Text> : null}
           {associations.flatMap((c) => {
-            const ouvrirLAssociation = () => ouvrir(`${ROUTES.lieu('groupement')}&association=${c.cle}`);
+            const ouvrirLAssociation = () => ouvrir(fiches.association(c.cle));
             const volets = voletsDe(c);
             return [
               <ListRow

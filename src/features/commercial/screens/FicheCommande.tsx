@@ -1,8 +1,11 @@
 import { useCallback, useState } from 'react';
 import { useAdresseCourante } from '@/shared/hooks/useAdresseCourante';
-import { Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { colors } from '@/shared/theme/colors';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Button } from '@/shared/components/Button';
+import { Card } from '@/shared/components/Card';
 import { Checkbox } from '@/shared/components/Checkbox';
 import { ConfirmModal } from '@/shared/components/ConfirmModal';
 import { DateField } from '@/shared/components/DateField';
@@ -13,12 +16,12 @@ import { SelectField } from '@/shared/components/SelectField';
 import { ChampCircuit } from '@/features/commercial/components/ChampCircuit';
 import {
   annulerLivraison,
-  livrerCommande,
   prixDuTarif,
   totalCommande,
   totalLigne,
 } from '@/features/commercial/services/commandes';
 import { libererLotsReserves } from '@/features/commercial/services/reservations';
+import { reserverLots } from '@/features/stock/services/lots';
 import { exporterBonLivraisonPdf } from '@/features/commercial/services/bonLivraison';
 import {
   enregistrerCommande,
@@ -82,6 +85,10 @@ interface LigneSaisie {
   /** Le nombre de pièces réservées : informatif. */
   nombre: string;
   prix: string;
+  /** Les lots réservés pour cette ligne (fromage, savon, plat…). */
+  lotIds: string[];
+  /** Les animaux de cette ligne, par leur boucle (un animal au kilo). */
+  animalIds: string[];
 }
 
 const texte = (valeur: number): string => String(valeur).replace('.', ',');
@@ -105,7 +112,10 @@ export default function FicheCommande() {
   const [idsVendus, setIdsVendus] = useState<Set<string>>(new Set());
   /** Les ventes : celles du bon gardent les animaux qu'il a vendus (leur réservation est levée à la vente). */
   const [ventesLues, setVentesLues] = useState<Vente[]>([]);
-  const [choixAnimaux, setChoixAnimaux] = useState(false);
+  /** La ligne dont la fenêtre est ouverte, et celle dont on choisit les lots ou les boucles. */
+  const [ligneOuverte, setLigneOuverte] = useState<string | null>(null);
+  const [choixLotsDe, setChoixLotsDe] = useState<string | null>(null);
+  const [choixBouclesDe, setChoixBouclesDe] = useState<string | null>(null);
 
   const [clientId, setClientId] = useState('');
   const [clientLibre, setClientLibre] = useState('');
@@ -170,6 +180,8 @@ export default function FicheCommande() {
               quantite: texte(l.quantite),
               nombre: l.nombre !== undefined ? String(l.nombre) : '',
               prix: texte(l.prixUnitaire),
+              lotIds: l.lotIds ?? [],
+              animalIds: l.animalIds ?? [],
             })),
           );
           setNote(commande.note ?? '');
@@ -205,16 +217,25 @@ export default function FicheCommande() {
     const prix = prixPour(premier.cle, categorieClient);
     setLignes((courantes) => [
       ...courantes,
-      { id: generateId(), article: premier.cle, quantite: '1', nombre: '', prix: prix !== undefined ? texte(prix) : '' },
+      {
+        id: generateId(),
+        article: premier.cle,
+        quantite: '1',
+        nombre: '',
+        prix: prix !== undefined ? texte(prix) : '',
+        lotIds: [],
+        animalIds: [],
+      },
     ]);
   };
 
   const changerLigne = (idLigne: string, changement: Partial<LigneSaisie>) =>
     setLignes((courantes) => courantes.map((l) => (l.id === idLigne ? { ...l, ...changement } : l)));
 
+  /** Un autre produit : les lots et les animaux choisis pour l'ancien ne vont plus. */
   const changerFromage = (idLigne: string, article: string) => {
     const prix = prixPour(article, categorieClient);
-    changerLigne(idLigne, { article, prix: prix !== undefined ? texte(prix) : '' });
+    changerLigne(idLigne, { article, prix: prix !== undefined ? texte(prix) : '', lotIds: [], animalIds: [] });
   };
 
   const lignesFinales = (): LigneCommande[] =>
@@ -228,9 +249,11 @@ export default function FicheCommande() {
           l.article,
         quantite: quantiteDeLigne(l),
         prixUnitaire: parseDecimal(l.prix) || 0,
-        nombre: Math.round(parseDecimal(l.nombre)) || undefined,
-        // Les lots réservés restent attachés à la ligne.
-        lotIds: existante?.lignes.find((e) => e.id === l.id)?.lotIds,
+        // Le nombre d'animaux n'existe que pour un animal au kilo.
+        nombre: auKiloDeLigne(l.article) ? Math.round(parseDecimal(l.nombre)) || undefined : undefined,
+        // Les lots et les animaux choisis restent attachés à la ligne.
+        lotIds: l.lotIds.length ? l.lotIds : undefined,
+        animalIds: l.animalIds.length ? l.animalIds : undefined,
       }))
       .filter((l) => l.quantite > 0);
 
@@ -270,11 +293,39 @@ export default function FicheCommande() {
   };
 
   /** Enregistre la commande (nouvelle ou modifiée) et la renvoie, avec son identifiant et son numéro. */
+  /**
+   * Les lots et les animaux choisis sur les lignes : ceux ajoutés se réservent pour le client, ceux retirés se libèrent.
+   * Les réservations faites par « Réserver des animaux » ne sont pas touchées.
+   */
+  const synchroniserLesReservations = async (avant: LigneCommande[], apres: Commande) => {
+    const lotsAvant = avant.flatMap((l) => l.lotIds ?? []);
+    const lotsApres = apres.lignes.flatMap((l) => l.lotIds ?? []);
+    const lotsLibres = lotsAvant.filter((id) => !lotsApres.includes(id));
+    const lotsNouveaux = lotsApres.filter((id) => !lotsAvant.includes(id));
+    if (lotsLibres.length > 0) await libererLotsReserves(lotsLibres);
+    if (lotsNouveaux.length > 0) {
+      await reserverLots(lotsNouveaux, { client: apres.client, clientId: apres.clientId, date: todayISO() });
+    }
+    const animauxAvant = avant.flatMap((l) => l.animalIds ?? []);
+    const animauxApres = apres.lignes.flatMap((l) => l.animalIds ?? []);
+    const libres = animaux.filter((x) => animauxAvant.includes(x.id) && !animauxApres.includes(x.id));
+    const nouveaux = animaux.filter((x) => animauxApres.includes(x.id) && !animauxAvant.includes(x.id));
+    for (const a of libres) await saveChevre(liberer(a));
+    const reservation = { client: apres.client, clientId: apres.clientId, commandeId: apres.id, date: todayISO() };
+    for (const a of nouveaux) await saveChevre(reserver(a, reservation));
+    if (libres.length + nouveaux.length > 0) setAnimaux(await listTousLesAnimauxDeLEspece());
+  };
+
+  /** Enregistre la commande (nouvelle ou modifiée) et la renvoie, avec son identifiant et son numéro. */
   const enregistrer = async (aPartir?: Commande): Promise<Commande | undefined> => {
     const commande = aPartir ?? construire();
     if (!commande) return undefined;
     const { id: idCommande, numero, ...reste } = commande;
-    return enregistrerCommande({ ...reste, id: idCommande || undefined, numero: numero || undefined });
+    const avant = existante?.lignes ?? [];
+    const enregistree = await enregistrerCommande({ ...reste, id: idCommande || undefined, numero: numero || undefined });
+    await synchroniserLesReservations(avant, enregistree);
+    setExistante(enregistree);
+    return enregistree;
   };
 
   const enregistrerEtQuitter = async () => {
@@ -288,7 +339,7 @@ export default function FicheCommande() {
     if (nouveau === STATUT_COMMANDE.ANNULEE) await libererLesAnimaux();
     const enregistree = await enregistrer(
       nouveau === STATUT_COMMANDE.ANNULEE
-        ? { ...commande, statut: nouveau, lignes: commande.lignes.map((l) => ({ ...l, lotIds: undefined })) }
+        ? { ...commande, statut: nouveau, lignes: commande.lignes.map((l) => ({ ...l, lotIds: undefined, animalIds: undefined })) }
         : { ...commande, statut: nouveau },
     );
     if (enregistree) retournerALaPageDAvant(router);
@@ -300,8 +351,12 @@ export default function FicheCommande() {
     if (!commande) return;
     const enregistree = await enregistrer(commande);
     if (!enregistree) return;
-    await livrerCommande(enregistree, todayISO(), especeCourante(), declaree, numeroFacture);
-    retournerALaPageDAvant(router);
+    // La livraison se fait dans la facturation : la vente part de ce bon, avec son client, son circuit, son produit, son poids et ses animaux verrouillés
+    // (les frais d'abattoir, eux, s'ajoutent et se refacturent au client).
+    // Le numéro de facture saisi ici est celui de la facture de la livraison.
+    const numero = numeroFacture.trim();
+    const suite = numero ? `&numero=${encodeURIComponent(numero)}` : '';
+    router.push(`${ROUTES.COMPTABILITE_NOUVELLE}?commande=${enregistree.id}${suite}` as never);
   };
 
   const defaire = async () => {
@@ -312,16 +367,6 @@ export default function FicheCommande() {
 
   /** Les animaux réservés par ce bon de commande. */
   const reserves = existante ? reservesDeLaCommande(animaux, existante.id) : [];
-  /** Les animaux sans boucle encore à vendre (vivants ou déjà à l'abattoir, pas vendus), libres ou réservés par cette commande. */
-  const aReserver = disponiblesPourLaCommande(
-    animaux.filter(
-      (a) =>
-        !a.numeroBoucle?.trim() &&
-        (a.statut === STATUT_CHEVRE.VIVANTE || a.statut === STATUT_CHEVRE.ABATTOIR) &&
-        !idsVendus.has(a.id),
-    ),
-    existante?.id,
-  );
   /** Les animaux et les lots réservés par cette commande redeviennent disponibles. */
   /** Les animaux que les ventes de ce bon ont vendus. */
   const animauxVendusDuBon = ventesLues
@@ -332,15 +377,6 @@ export default function FicheCommande() {
   const libererLesAnimaux = async () => {
     for (const a of reserves) await saveChevre(liberer(a));
     await libererLotsReserves((existante?.lignes ?? []).flatMap((l) => l.lotIds ?? []));
-  };
-  /** Réserve les animaux choisis pour le client de la commande ; ceux qui ne le sont plus sont libérés. */
-  const reserverLesAnimaux = async (choisis: string[]) => {
-    setChoixAnimaux(false);
-    if (!existante) return;
-    const reservation = { client: nomClient, clientId: client?.id, commandeId: existante.id, date: todayISO() };
-    for (const a of reserves.filter((r) => !choisis.includes(r.id))) await saveChevre(liberer(a));
-    for (const a of aReserver.filter((x) => choisis.includes(x.id))) await saveChevre(reserver(a, reservation));
-    setAnimaux(await listTousLesAnimauxDeLEspece());
   };
 
   const supprimer = async () => {
@@ -357,11 +393,25 @@ export default function FicheCommande() {
     if (enregistree) await exporterBonLivraisonPdf(enregistree);
   };
 
-  /** Les numéros des lots réservés pour une ligne de la commande. */
+  /** Les numéros des lots choisis pour une ligne de la commande. */
   const numerosDesLots = (idLigne: string): string[] => {
-    const ids = existante?.lignes.find((e) => e.id === idLigne)?.lotIds ?? [];
+    const ids = lignes.find((l) => l.id === idLigne)?.lotIds ?? [];
     return ids.map((id) => lotsDuStock.find((lot) => lot.id === id)?.numero).filter((n): n is string => !!n);
   };
+  /** Les lots qu'une ligne peut prendre : ceux de son produit, en stock, non vendus ni rappelés, et libres (ou déjà à elle). */
+  const lotsPourLigne = (l: LigneSaisie): LotFromage[] =>
+    lotsDuStock.filter(
+      (lot) =>
+        lot.article === l.article &&
+        !lot.venteId &&
+        !lot.dateRappel &&
+        (!lot.reservation || l.lotIds.includes(lot.id)),
+    );
+  /** Les animaux qu'une ligne au kilo peut prendre : vivants ou à l'abattoir, non vendus, et libres (ou déjà réservés pour ce bon). */
+  const animauxPourLigne: Chevre[] = disponiblesPourLaCommande(
+    animaux.filter((a) => (a.statut === STATUT_CHEVRE.VIVANTE || a.statut === STATUT_CHEVRE.ABATTOIR) && !idsVendus.has(a.id)),
+    existante?.id,
+  );
 
   const optionsClients = [
     { value: '', label: T.clientPlaceholder },
@@ -375,6 +425,14 @@ export default function FicheCommande() {
     label: `${f.libelle} (${T.enStock(enStock(f.cle))})`,
     groupe: T.categories[f.cle.split(':')[0]],
   }));
+
+  /** Les boucles des animaux choisis pour une ligne (« sans boucle » pour un animal qui n'en a pas). */
+  const bouclesDeLigne = (l: LigneSaisie): string[] =>
+    animaux.filter((a) => l.animalIds.includes(a.id)).map((a) => a.numeroBoucle?.trim() || 'sans boucle');
+  /** La ligne dont la fenêtre est ouverte, s'il y en a une. */
+  const ligneEditee = lignes.find((l) => l.id === ligneOuverte);
+  const ligneDesLots = lignes.find((l) => l.id === choixLotsDe);
+  const ligneDesBoucles = lignes.find((l) => l.id === choixBouclesDe);
 
   return (
     <Screen>
@@ -410,58 +468,20 @@ export default function FicheCommande() {
 
       <SectionForm titre={T.lignes}>
         {fromages.length === 0 ? <Text style={commonStyles.note}>{T.aucunFromage}</Text> : null}
+        {/* Une ligne se touche pour la personnaliser : produit, nombre, quantité, prix, lots ou boucles. */}
         {lignes.map((l) => (
-          <View key={l.id} style={styles.carte}>
-            <SelectField
-              label={T.fromage}
-              value={l.article}
-              options={optionsFromages}
-              parCategories
-              onChange={(article) => changerFromage(l.id, article)}
-            />
-            {/* Les lots réservés pour cette ligne : leurs numéros (suivi), repris par la vente à la facturation. */}
-            {numerosDesLots(l.id).length > 0 ? (
-              <Text style={commonStyles.note}>{T.lotsReserves(numerosDesLots(l.id).join(', '))}</Text>
-            ) : null}
-            {/* Ce qui reste en stock de ce produit (en pièces), et ce qu'il en restera une fois la commande livrée. Un animal au kilo n'a pas de compte de pièces à comparer. */}
-            {auKiloDeLigne(l.article) ? null : (
-              <Text style={commonStyles.note}>
-                {T.resteEnStock(
-                  enStock(l.article),
-                  enStock(l.article) - Math.round(parseDecimal(l.quantite)),
+          <Pressable key={l.id} style={styles.carte} onPress={() => setLigneOuverte(l.id)} accessibilityRole="button">
+            <Text style={commonStyles.lineSemiBold}>{fromages.find((f) => f.cle === l.article)?.libelle ?? l.article}</Text>
+            {/* Les lots (suivi) ou les boucles (les animaux) choisis pour cette ligne. */}
+            {auKiloDeLigne(l.article)
+              ? bouclesDeLigne(l).length > 0 && <Text style={commonStyles.note}>{bouclesDeLigne(l).join(' · ')}</Text>
+              : numerosDesLots(l.id).length > 0 && (
+                  <Text style={commonStyles.note}>{T.lotsReserves(numerosDesLots(l.id).join(', '))}</Text>
                 )}
-              </Text>
-            )}
-            <View style={styles.champsLigne}>
-              {/* Le nombre de pièces (des cabris) : pour l'information dans les commandes ; le poids s'ajuste avant la facturation. */}
-              <View style={styles.champLigne}>
-                <FormField
-                  label={T.nombre}
-                  value={l.nombre}
-                  onChangeText={(nombre) => changerLigne(l.id, { nombre })}
-                  keyboardType="number-pad"
-                />
-              </View>
-              <View style={styles.champLigne}>
-                <FormField
-                  label={auKiloDeLigne(l.article) ? T.quantiteKg : T.quantite}
-                  value={l.quantite}
-                  onChangeText={(quantite) => changerLigne(l.id, { quantite })}
-                  // Des lots réservés : leur nombre fait la quantité.
-                  editable={numerosDesLots(l.id).length === 0}
-                  keyboardType={auKiloDeLigne(l.article) ? 'decimal-pad' : 'number-pad'}
-                />
-              </View>
-              <View style={styles.champLigne}>
-                <FormField
-                  label={auKiloDeLigne(l.article) ? T.prixKg : T.prix}
-                  value={l.prix}
-                  onChangeText={(prix) => changerLigne(l.id, { prix })}
-                  keyboardType="decimal-pad"
-                />
-              </View>
-            </View>
             <View style={styles.ligneMontant}>
+              <Text style={commonStyles.note}>
+                {auKiloDeLigne(l.article) ? `${quantiteDeLigne(l)} kg` : `${quantiteDeLigne(l)} pièce${quantiteDeLigne(l) > 1 ? 's' : ''}`}
+              </Text>
               <Text style={commonStyles.lineBold}>
                 {formatMontant(
                   totalLigne({
@@ -470,16 +490,177 @@ export default function FicheCommande() {
                   }),
                 )}
               </Text>
-              <Button
-                variant="secondary"
-                label={TEXTES.commun.general.supprimer}
-                onPress={() => setLignes((courantes) => courantes.filter((c) => c.id !== l.id))}
-              />
             </View>
-          </View>
+          </Pressable>
         ))}
         <Button variant="secondary" label={T.ajouterLigne} onPress={ajouterLigne} />
         <Text style={commonStyles.lineBold}>{T.total(formatMontant(total))}</Text>
+
+        {/* La fenêtre d'une ligne : son produit, ses lots ou ses boucles, ses quantités et son prix. */}
+        <Modal visible={ligneEditee !== undefined} animationType="slide" onRequestClose={() => setLigneOuverte(null)}>
+          <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }}>
+            {ligneEditee ? (
+              <>
+                <Text style={commonStyles.title}>{T.ligneTitre}</Text>
+                <SelectField
+                  label={T.fromage}
+                  value={ligneEditee.article}
+                  options={optionsFromages}
+                  parCategories
+                  onChange={(article) => changerFromage(ligneEditee.id, article)}
+                />
+                {auKiloDeLigne(ligneEditee.article) ? (
+                  <>
+                    {/* Les animaux choisis, un par ligne ; la croix en retire un (il redevient libre). */}
+                    {animaux.filter((a) => ligneEditee.animalIds.includes(a.id)).length > 0 ? (
+                      <Card style={commonStyles.gap6}>
+                        {animaux
+                          .filter((a) => ligneEditee.animalIds.includes(a.id))
+                          .map((a) => (
+                            <View key={a.id} style={commonStyles.rowBetweenTight}>
+                              <Text style={commonStyles.line}>{libelleChevreAvecDate(a)}</Text>
+                              <Pressable
+                                hitSlop={8}
+                                accessibilityLabel={TEXTES.commun.general.supprimer}
+                                onPress={() =>
+                                  changerLigne(ligneEditee.id, {
+                                    animalIds: ligneEditee.animalIds.filter((id) => id !== a.id),
+                                    nombre: String(ligneEditee.animalIds.length - 1),
+                                  })
+                                }
+                              >
+                                <Ionicons name="close-circle" size={22} color={colors.danger} />
+                              </Pressable>
+                            </View>
+                          ))}
+                      </Card>
+                    ) : null}
+                    <Button variant="secondary" label={T.choisirBoucles} onPress={() => setChoixBouclesDe(ligneEditee.id)} />
+                  </>
+                ) : (
+                  <>
+                    {/* Les lots choisis, un par ligne ; la croix en retire un (il redevient libre). */}
+                    {lotsDuStock.filter((lot) => ligneEditee.lotIds.includes(lot.id)).length > 0 ? (
+                      <Card style={commonStyles.gap6}>
+                        {lotsDuStock
+                          .filter((lot) => ligneEditee.lotIds.includes(lot.id))
+                          .map((lot) => (
+                            <View key={lot.id} style={commonStyles.rowBetweenTight}>
+                              <Text style={commonStyles.line}>{`${lot.numero} · ${formatDateFR(lot.dateFabrication)}`}</Text>
+                              <Pressable
+                                hitSlop={8}
+                                accessibilityLabel={TEXTES.commun.general.supprimer}
+                                onPress={() =>
+                                  changerLigne(ligneEditee.id, {
+                                    lotIds: ligneEditee.lotIds.filter((id) => id !== lot.id),
+                                    quantite: String(ligneEditee.lotIds.length - 1),
+                                  })
+                                }
+                              >
+                                <Ionicons name="close-circle" size={22} color={colors.danger} />
+                              </Pressable>
+                            </View>
+                          ))}
+                      </Card>
+                    ) : null}
+                    <Button variant="secondary" label={T.choisirLots} onPress={() => setChoixLotsDe(ligneEditee.id)} />
+                    {/* Ce qui reste en stock de ce produit (en pièces), et ce qu'il en restera une fois la commande livrée. */}
+                    <Text style={commonStyles.note}>
+                      {T.resteEnStock(
+                        enStock(ligneEditee.article),
+                        enStock(ligneEditee.article) - Math.round(parseDecimal(ligneEditee.quantite)),
+                      )}
+                    </Text>
+                  </>
+                )}
+                <View style={styles.champsLigne}>
+                  {/* Le nombre d'animaux, distinct de leur poids : seulement pour un animal au kilo (pour un produit, la quantité donne déjà les pièces). */}
+                  {auKiloDeLigne(ligneEditee.article) ? (
+                    <View style={styles.champLigne}>
+                      <FormField
+                        label={T.nombreAnimaux}
+                        value={ligneEditee.nombre}
+                        onChangeText={(nombre) => changerLigne(ligneEditee.id, { nombre })}
+                        keyboardType="number-pad"
+                      />
+                    </View>
+                  ) : null}
+                  <View style={styles.champLigne}>
+                    <FormField
+                      label={auKiloDeLigne(ligneEditee.article) ? T.quantiteKg : T.quantite}
+                      value={ligneEditee.quantite}
+                      onChangeText={(quantite) => changerLigne(ligneEditee.id, { quantite })}
+                      // Des lots choisis : leur nombre fait la quantité.
+                      editable={ligneEditee.lotIds.length === 0}
+                      keyboardType={auKiloDeLigne(ligneEditee.article) ? 'decimal-pad' : 'number-pad'}
+                    />
+                  </View>
+                  <View style={styles.champLigne}>
+                    <FormField
+                      label={auKiloDeLigne(ligneEditee.article) ? T.prixKg : T.prix}
+                      value={ligneEditee.prix}
+                      onChangeText={(prix) => changerLigne(ligneEditee.id, { prix })}
+                      keyboardType="decimal-pad"
+                    />
+                  </View>
+                </View>
+                <View style={styles.ligneMontant}>
+                  <Text style={commonStyles.lineBold}>
+                    {formatMontant(
+                      totalLigne({ quantite: quantiteDeLigne(ligneEditee), prixUnitaire: parseDecimal(ligneEditee.prix) }),
+                    )}
+                  </Text>
+                  <Button
+                    variant="secondary"
+                    label={TEXTES.commun.general.supprimer}
+                    onPress={() => {
+                      setLignes((courantes) => courantes.filter((c) => c.id !== ligneEditee.id));
+                      setLigneOuverte(null);
+                    }}
+                  />
+                </View>
+              </>
+            ) : null}
+            <Button label={T.ok} onPress={() => setLigneOuverte(null)} />
+          </ScrollView>
+        </Modal>
+
+        {/* Les lots d'un produit, à réserver pour cette ligne (autant que sa quantité). */}
+        <SelectModalMultiple<string>
+          key={`lots-${choixLotsDe ?? ''}`}
+          visible={ligneDesLots !== undefined}
+          titre={T.lotsTitre}
+          options={
+            ligneDesLots
+              ? lotsPourLigne(ligneDesLots).map((lot) => ({
+                  value: lot.id,
+                  label: `${lot.numero} · ${formatDateFR(lot.dateFabrication)}`,
+                }))
+              : []
+          }
+          initiales={ligneDesLots?.lotIds ?? []}
+          libelleValider={T.validerChoix}
+          onValider={(valeurs) => {
+            if (choixLotsDe) changerLigne(choixLotsDe, { lotIds: valeurs, quantite: String(valeurs.length) });
+            setChoixLotsDe(null);
+          }}
+          onClose={() => setChoixLotsDe(null)}
+        />
+
+        {/* Les animaux d'une ligne au kilo, désignés par leur boucle (réservés pour ce bon). */}
+        <SelectModalMultiple<string>
+          key={`boucles-${choixBouclesDe ?? ''}`}
+          visible={ligneDesBoucles !== undefined}
+          titre={T.bouclesTitre}
+          options={animauxPourLigne.map((a) => ({ value: a.id, label: libelleChevreAvecDate(a) }))}
+          initiales={ligneDesBoucles?.animalIds ?? []}
+          libelleValider={T.validerChoix}
+          onValider={(valeurs) => {
+            if (choixBouclesDe) changerLigne(choixBouclesDe, { animalIds: valeurs, nombre: String(valeurs.length) });
+            setChoixBouclesDe(null);
+          }}
+          onClose={() => setChoixBouclesDe(null)}
+        />
       </SectionForm>
 
       {/* Les animaux que ce bon a déjà vendus (par ses ventes) : ils restent référencés dans la commande. */}
@@ -491,20 +672,6 @@ export default function FicheCommande() {
         </SectionForm>
       ) : null}
 
-      {/* Le bon de commande réserve des animaux sans boucle (ils restent au troupeau jusqu'à leur vente). */}
-      {existante && ouverte ? (
-        <SectionForm titre={TEXTES.cheptel.reservation.section}>
-          {reserves.length === 0 ? <Text style={commonStyles.note}>{TEXTES.cheptel.reservation.aucun}</Text> : null}
-          {reserves.map((a) => (
-            <LigneChevre key={a.id} chevre={a} onPress={() => router.push(ROUTES.ficheChevreDepuis(a.id, retour))} />
-          ))}
-          <Button
-            variant="secondary"
-            label={TEXTES.cheptel.reservation.reserverDesAnimaux}
-            onPress={() => setChoixAnimaux(true)}
-          />
-        </SectionForm>
-      ) : null}
 
       <SectionForm>
         <FormField
@@ -576,17 +743,6 @@ export default function FicheCommande() {
         ) : null}
       </View>
 
-      <SelectModalMultiple<string>
-        // Recréée à chaque ouverture : les animaux déjà réservés sont cochés d'emblée.
-        key={choixAnimaux ? 'ouverte' : 'fermee'}
-        visible={choixAnimaux}
-        titre={TEXTES.cheptel.reservation.titreChoix}
-        options={aReserver.map((a) => ({ value: a.id, label: libelleChevreAvecDate(a) }))}
-        initiales={reserves.map((a) => a.id)}
-        libelleValider={TEXTES.cheptel.reservation.valider}
-        onValider={reserverLesAnimaux}
-        onClose={() => setChoixAnimaux(false)}
-      />
       <ConfirmModal
         visible={confirmation === 'livrer'}
         title={T.livrer.titre}

@@ -1,5 +1,9 @@
 import { useCallback, useState } from 'react';
 import { tauxCommun } from '@/features/comptabilite/utils/tva';
+import { ligneAlimentVide } from '@/features/comptabilite/forms/lignesAlimentation';
+import { ligneCarburantVide } from '@/features/comptabilite/forms/lignesCarburant';
+import { ligneChambreVide } from '@/features/comptabilite/forms/lignesChambre';
+import { generateId } from '@/shared/utils/id';
 import {
   ligneProductionVide,
   lignesProductionFinales,
@@ -28,6 +32,7 @@ import {
 import {
   enregistrerFacture,
   getFacture,
+  remplacerFacture,
   supprimerFacture,
 } from '@/features/comptabilite/repository/factures';
 import { listComptesPcg, type CompteComptableEnregistre } from '@/features/comptes-pcg/repository';
@@ -80,6 +85,9 @@ export function useFicheFacture(id: string | undefined) {
   const [lignesChambre, setLignesChambre] = useState<LigneChambreForm[]>([]);
   /** Une facture de la Chambre d'agriculture saisie sans détail : on choisit de la détailler par article. */
   const [detaillerChambre, setDetaillerChambre] = useState(false);
+  /** La ligne ajoutée dont la fenêtre s'ouvre à l'édition, et l'onglet d'ouverture (Détails après « + nouvelle ligne »). */
+  const [ligneOuverte, setLigneOuverte] = useState<string | undefined>(undefined);
+  const [ongletOuverture, setOngletOuverture] = useState<'general' | 'details' | 'cout' | undefined>(undefined);
   const [comptes, setComptes] = useState<CompteComptableEnregistre[]>([]);
   const [montantTexte, setMontantTexte] = useState('');
   const [fournisseurs, setFournisseurs] = useState<Fournisseur[]>([]);
@@ -98,6 +106,21 @@ export function useFicheFacture(id: string | undefined) {
   const estChambre =
     facture?.categorieDepense === CATEGORIE_DEPENSE.AUTRE &&
     ((facture.lignesChambre?.length ?? 0) > 0 || detaillerChambre);
+  /** Une facture de prestations (ou d'autres recettes) : une ligne par prestation, éditable au détail. */
+  const estPrestations = !!form?.lignesRecette;
+  const totalRecette = (form?.lignesRecette ?? []).reduce((t, l) => t + l.montant, 0);
+  /** Modifie les lignes de prestations : le montant et le libellé de la facture suivent. */
+  const setLignesRecette = (lignesRecette: NonNullable<Facture['lignesRecette']>) =>
+    setForm((prev) =>
+      prev
+        ? {
+            ...prev,
+            lignesRecette,
+            montant: lignesRecette.reduce((t, l) => t + l.montant, 0),
+            description: lignesRecette.map((l) => l.libelle.trim()).filter(Boolean).join(' · '),
+          }
+        : prev,
+    );
   /** Activité affichée dans le formulaire (celle de la facture, ou celle déduite pour les anciennes factures). */
   const activiteForm: ActiviteComptable = form ? activiteFacture(form) : especeCourante();
   /** Une dépense offerte par le fournisseur (un cadeau) : ses lignes dont le bouton « Cadeau » est actif comptent 0 € (ni la Chambre, ni le carburant). */
@@ -254,6 +277,12 @@ export function useFicheFacture(id: string | undefined) {
         stockQuantite: undefined,
         bouclesDebut: undefined,
       };
+    } else if (estPrestations) {
+      const lignesRecette = form.lignesRecette ?? [];
+      if (lignesRecette.length === 0 || lignesRecette.some((l) => !l.libelle.trim() || !(l.montant > 0))) {
+        return refuser({ titre: TEXTES.comptabilite.nouvelleEcriture.libelleRequis });
+      }
+      aEnregistrer = { ...form, montant: totalRecette };
     } else {
       montantOfferte = offerteLignes && form.cadeauMontant !== false;
       if (montantOfferte) aEnregistrer = { ...form, montant: 0 };
@@ -365,10 +394,77 @@ export function useFicheFacture(id: string | undefined) {
           : COMPTE_PAR_RECETTE[facture.categorieRecette]
         : undefined;
 
+  /** Une prestation modifiée dans la fiche (libellé, montant, retrait) : la facture se met à jour aussitôt. */
+  const mettreAJourFacture = async (patch: Partial<Facture>) => {
+    if (!facture) return;
+    const majFacture: Facture = { ...facture, ...patch };
+    // Des lignes modifiées : le montant et l'objet de la facture suivent.
+    if (patch.lignesRecette) {
+      majFacture.montant = patch.lignesRecette.reduce((t, l) => t + l.montant, 0);
+      majFacture.description = patch.lignesRecette.map((l) => l.libelle.trim()).filter(Boolean).join(' · ');
+    }
+    // Les boucles commandées ne doivent pas être déjà prises : même contrôle qu'à l'enregistrement de la fiche.
+    const erreurBoucles = erreurAchatBoucles(await lireArchiveStock(), majFacture);
+    if (erreurBoucles) {
+      setErreur({ titre: erreurBoucles });
+      return;
+    }
+    await remplacerFacture(majFacture);
+    // Le stock d'aliments et de fournitures, et les visites suivent la facture modifiée (comme à l'enregistrement de la fiche).
+    await synchroniserStockAlimentation(majFacture);
+    await synchroniserVisiteFacture(majFacture);
+    setFacture(majFacture);
+    setForm(majFacture);
+  };
+  const enregistrerLignesRecette = (lignesRecette: NonNullable<Facture['lignesRecette']>) =>
+    mettreAJourFacture({ lignesRecette });
+
+  /**
+   * « + nouvelle ligne » d'une facture : une ligne vide de sa nature (un aliment, un carburant, un article de la Chambre, une production, une
+   * prestation), et la modification s'ouvre sur elle. Une prestation s'enregistre aussitôt, comme ses autres lignes.
+   */
+  const ajouterLigne = (): string | undefined => {
+    if (!form) return undefined;
+    if (estPrestations) {
+      const nouvelle = { id: generateId(), libelle: '', montant: 0, tauxTva: form.tauxTva };
+      void enregistrerLignesRecette([...(form.lignesRecette ?? []), nouvelle]);
+      return nouvelle.id;
+    }
+    setOngletOuverture('details');
+    if (estChambre) setLignesChambre((prev) => [...prev, ligneChambreVide()]);
+    else if (estProduction) setLignesProduction((prev) => [...prev, ligneProductionVide()]);
+    else if (estCarburant) setLignesCarburant((prev) => [...prev, ligneCarburantVide()]);
+    else if (estAlimentation) {
+      // L'aliment ajouté s'ouvre aussitôt dans sa fenêtre, pour le saisir.
+      const nouvelle = { ...ligneAlimentVide(typesAlimentEspece(activiteForm)[0]), tauxTva: form.tauxTva };
+      setLignes((prev) => [...prev, nouvelle]);
+      setLigneOuverte(nouvelle.key);
+      setEditing(true);
+      return nouvelle.key;
+    }
+    setEditing(true);
+    return undefined;
+  };
+  /** Une facture d'achat qui a des lignes : son tiers ne se change plus (les lignes en dépendent). */
+  const tiersVerrouille =
+    form?.type === TYPE_FACTURE.RECUE &&
+    (lignes.length > 0 || lignesCarburant.length > 0 || lignesProduction.length > 0 || lignesChambre.length > 0);
+
   return {
     facture,
     form,
     setForm,
+    ajouterLigne,
+    ligneOuverte,
+    setLigneOuverte,
+    ongletOuverture,
+    setOngletOuverture,
+    tiersVerrouille,
+    enregistrerLignesRecette,
+    mettreAJourFacture,
+    estPrestations,
+    totalRecette,
+    setLignesRecette,
     lignes,
     setLignes,
     lignesCarburant,

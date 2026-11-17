@@ -6,15 +6,15 @@ describe('visite guidée', () => {
   it('une étape s’affiche sur sa page (adresse exacte ou motif), et partout sans page', () => {
     expect(pageDeLEtape('/cheptel', '/cheptel')).toBe(true);
     expect(pageDeLEtape('/cheptel', '/cheptel/')).toBe(true);
-    expect(pageDeLEtape('/cheptel', '/production/lieu')).toBe(false);
+    expect(pageDeLEtape('/cheptel', '/ferme/atelier/lieu/animaux')).toBe(false);
     expect(pageDeLEtape(undefined, '/n-importe-quoi')).toBe(true);
     expect(pageDeLEtape('/', '/')).toBe(true);
   });
 
   it('la fiche d’un animal se distingue des autres pages du cheptel', () => {
     expect(FICHE_ANIMAL.test('/cheptel/a1b2c3')).toBe(true);
-    expect(FICHE_ANIMAL.test('/production/lieu')).toBe(false);
-    expect(FICHE_ANIMAL.test('/cheptel/naissances')).toBe(false);
+    expect(FICHE_ANIMAL.test('/ferme/atelier/lieu/animaux')).toBe(false);
+    expect(FICHE_ANIMAL.test('/ferme/naissances')).toBe(false);
     expect(FICHE_ANIMAL.test('/cheptel/documents-circulation')).toBe(false);
     expect(FICHE_ANIMAL.test('/cheptel')).toBe(false);
   });
@@ -38,9 +38,9 @@ describe('avancer dans la visite', () => {
     const accueilCheptel = position('accueil.cheptel');
     const suite = etapeSuivante(etapes, accueilCheptel, '/');
     expect(suite?.index).toBe(position('cheptel.menu'));
-    expect(suite?.ouvrir).toBe('/cheptel');
+    expect(suite?.ouvrir).toBe('/ferme');
     // Une fois sur la page, c'est bien l'étape choisie qui s'affiche.
-    expect(etapeDeLaPage(etapes, suite!.index, '/cheptel')).toBe(suite!.index);
+    expect(etapeDeLaPage(etapes, suite!.index, '/ferme')).toBe(suite!.index);
   });
 
   it('« Passer » ne demande pas d’ouvrir la page où l’on est déjà', () => {
@@ -48,19 +48,19 @@ describe('avancer dans la visite', () => {
   });
 
   it('les étapes de la fiche d’un animal sont passées quand on n’en a pas ouvert une', () => {
-    const suite = etapeSuivante(etapes, position('cheptel.fiche.ouvrir'), '/production/lieu');
+    const suite = etapeSuivante(etapes, position('cheptel.fiche.ouvrir'), '/ferme/atelier/lieu/animaux');
     expect(suite?.index).toBe(position('cheptel.retour.menu'));
     expect(etapeSuivante(etapes, position('cheptel.fiche.ouvrir'), '/cheptel/abc')?.index).toBe(position('cheptel.fiche'));
   });
 
   it('la dernière étape n’a pas de suivante', () => {
-    expect(etapeSuivante(etapes, etapes.length - 1, '/organisation-regles')).toBeNull();
+    expect(etapeSuivante(etapes, etapes.length - 1, '/plus/organisation-regles')).toBeNull();
   });
 
   it('en ouvrant une page, la visite reprend à l’étape de cette page, en avant avant tout', () => {
     expect(etapeDeLaPage(etapes, position('cheptel.fiche.ouvrir'), '/cheptel/abc')).toBe(position('cheptel.fiche'));
     // De retour à la liste depuis la fiche : l'étape qui invite à revenir au menu.
-    expect(etapeDeLaPage(etapes, position('cheptel.retour'), '/production/lieu')).toBe(position('cheptel.retour.menu'));
+    expect(etapeDeLaPage(etapes, position('cheptel.retour'), '/ferme/atelier/lieu/animaux')).toBe(position('cheptel.retour.menu'));
   });
 });
 
@@ -69,17 +69,17 @@ describe('choisir un menu de la barre du haut (Windows)', () => {
   const position = (id: string) => etapes.findIndex((e) => e.id === id);
 
   it('l’entrée choisie ouvre la page d’une étape suivante : la visite y passe', () => {
-    expect(etapeApresUnMenu(etapes, position('accueil.cheptel'), '/production/lieu')).toBe(position('cheptel.liste'));
-    expect(etapeApresUnMenu(etapes, position('cheptel.retour.menu'), '/cheptel/naissances')).toBe(position('cheptel.naissances.page'));
+    expect(etapeApresUnMenu(etapes, position('accueil.cheptel'), '/ferme/atelier/lieu/animaux')).toBe(position('cheptel.liste'));
+    expect(etapeApresUnMenu(etapes, position('cheptel.retour.menu'), '/ferme/naissances')).toBe(position('cheptel.naissances.page'));
   });
 
   it('une entrée que la visite ne connaît pas, ou la page où l’on est déjà, valide quand même l’étape', () => {
     expect(etapeApresUnMenu(etapes, position('accueil.cheptel'), '/cheptel/historique')).toBe(position('accueil.cheptel') + 1);
-    expect(etapeApresUnMenu(etapes, position('cheptel.retour.menu'), '/production/lieu')).toBe(position('cheptel.retour.menu') + 1);
+    expect(etapeApresUnMenu(etapes, position('cheptel.retour.menu'), '/ferme/atelier/lieu/animaux')).toBe(position('cheptel.retour.menu') + 1);
   });
 
   it('une étape qui ne demande pas de menu n’est pas touchée', () => {
-    expect(etapeApresUnMenu(etapes, position('cheptel.liste'), '/cheptel/naissances')).toBeNull();
+    expect(etapeApresUnMenu(etapes, position('cheptel.liste'), '/ferme/naissances')).toBeNull();
   });
 });
 
@@ -102,7 +102,7 @@ describe('sur Windows, avec deux colonnes', () => {
     // La liste des animaux est la page « Tous les animaux » (dans la Production) : une page du cheptel, ici, est l'historique.
     expect(etapeSurLaPage(menu, '/cheptel/historique', true)).toBe(true);
     expect(etapeSurLaPage(menu, '/cheptel/historique', false)).toBe(false);
-    expect(etapeSurLaPage(menu, '/production/fromages', true)).toBe(false);
+    expect(etapeSurLaPage(menu, '/ferme/atelier/fromages', true)).toBe(false);
   });
 
   it('« Passer » depuis une page du cheptel ne rouvre pas le menu qui est déjà à gauche', () => {

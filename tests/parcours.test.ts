@@ -55,15 +55,15 @@ describe('parcours de cas du didacticiel', () => {
     const iAnalyses = etapes.findIndex((e) => e.titre.startsWith('6.'));
     const suite = etapeSuivante(etapes, iAnalyses - 1, '/comptabilite/nouvelle');
     expect(suite?.index).toBe(iAnalyses);
-    expect(suite?.ouvrir).toContain('/production/controles/liste?famille=laitier');
+    expect(suite?.ouvrir).toContain('/ferme/atelier/controles/liste?famille=laitier');
     // Sur l’écran des analyses (sans son filtre dans l’adresse), l’étape est bien reconnue.
-    expect(etapeSurLaPage(etapes[iAnalyses], '/production/controles/liste')).toBe(true);
+    expect(etapeSurLaPage(etapes[iAnalyses], '/ferme/atelier/controles/liste')).toBe(true);
   });
 
   it('« Précédent » revient à l’étape d’avant et rouvre sa page ; rien à la première étape', () => {
     const etapes = etapesDuParcours('vente-lait');
     const iAnalyses = etapes.findIndex((e) => e.titre.startsWith('6.'));
-    const avant = etapePrecedente(etapes, iAnalyses, '/production/controles/liste');
+    const avant = etapePrecedente(etapes, iAnalyses, '/ferme/atelier/controles/liste');
     expect(avant?.index).toBe(iAnalyses - 1);
     expect(avant?.ouvrir).toContain('/comptabilite/nouvelle?type=emise&categorie=lait');
     // L’étape d’avant est sur la même page, mais précise son écran (étape de saisie, catégorie) : il s’ouvre pour la montrer.

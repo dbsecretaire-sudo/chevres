@@ -40,6 +40,8 @@ import { Checkbox } from '@/shared/components/Checkbox';
 import { commonStyles } from '@/shared/styles/commonStyles';
 import { SectionForm } from '@/shared/components/SectionForm';
 import { ChampPaiement } from '@/features/comptabilite/components/ChampPaiement';
+import { ChampTauxTva } from '@/features/comptabilite/components/ecriture/ChampTauxTva';
+import { parseDecimal } from '@/shared/utils/nombres';
 import { ChampCircuit } from '@/features/commercial/components/ChampCircuit';
 import { ajouterMois } from '@/features/comptabilite/services/tresorerie';
 import { todayISO } from '@/shared/utils/dates';
@@ -101,6 +103,7 @@ export function SectionRecetteContact({
           placeholder={TEXTES.commun.general.choixDuClient}
           value={e.clientId}
           onChange={e.choisirClient}
+          verrouille={e.commandeVerrouillee}
           options={optionsClients}
           parCategories
           onEdit={() => router.push(ROUTES.clientsDepuis(retour))}
@@ -155,7 +158,14 @@ export function SectionRecetteContact({
           </View>
         ) : null}
         {/* Le circuit par lequel la vente passe (facultatif) : le volet Commercial en fait le bilan. */}
-        {e.estProductionVente ? <ChampCircuit value={e.circuit} onChange={e.setCircuit} required /> : null}
+        {e.estProductionVente ? (
+          <View
+            pointerEvents={e.commandeVerrouillee ? 'none' : 'auto'}
+            style={e.commandeVerrouillee ? commonStyles.verrouille : undefined}
+          >
+            <ChampCircuit value={e.circuit} onChange={e.setCircuit} required />
+          </View>
+        ) : null}
       </SectionForm>
 
     </>
@@ -224,7 +234,7 @@ export function SectionRecetteVente({ e }: { e: EtatNouvelleEcriture }) {
         )}
 
         {/* Seconde liste : lait ou fromage ; boucherie, petits, animal sur pied ou vivant. */}
-        {e.categoriesDuGroupe.length > 1 && !e.departVerrouille && (
+        {e.categoriesDuGroupe.length > 1 && !e.departVerrouille && !e.commandeVerrouillee && (
           <SelectField
             label={TEXTES.comptabilite.nouvelleEcriture.detailDeLaVente}
             required
@@ -264,7 +274,19 @@ export function SectionRecetteVente({ e }: { e: EtatNouvelleEcriture }) {
         ) : null}
 
         {(e.categorieRecette === CATEGORIE_RECETTE.AUTRE || e.categorieRecette === CATEGORIE_RECETTE.PRESTATIONS) && (
-          <ChampMontantTtc value={e.montant} onChange={e.setMontant} />
+          <>
+            {/* Le libellé de la prestation : il s'affiche sur sa ligne dans la facture. */}
+            <FormField
+              label={TEXTES.comptabilite.nouvelleEcriture.libellePrestation}
+              required
+              value={e.description}
+              onChangeText={e.setDescription}
+              placeholder={TEXTES.comptabilite.nouvelleEcriture.libellePrestationAide}
+            />
+            <ChampMontantTtc value={e.montant} onChange={e.setMontant} />
+            {/* Le taux de TVA de la prestation : il s'applique à toute la facture (les montants s'affichent HT et TVA). */}
+            <ChampTauxTva value={e.tauxTvaVente} onChange={e.setTauxTvaVente} ttc={parseDecimal(e.montant)} />
+          </>
         )}
 
         {e.categorieRecette === CATEGORIE_RECETTE.AIDE && <ChampsAide e={e} />}
@@ -294,9 +316,9 @@ export function SectionRecetteVente({ e }: { e: EtatNouvelleEcriture }) {
             ) : null}
           </>
         ) : null}
-        {pasEncaisseeAffichee(
-          e.clientSelectionne ? categorieClientDe(e.clientSelectionne.categorie) : undefined,
-        ) ? (
+        {/* En liste de produits, le choix « Encaissé / À encaisser » se fait une fois, sous la liste (il vaut pour toute la facture). */}
+        {!e.listeProduits &&
+        pasEncaisseeAffichee(e.clientSelectionne ? categorieClientDe(e.clientSelectionne.categorie) : undefined) ? (
           <ChampPaiement
             libellePayee="Encaissé"
             libelleAttente="À encaisser"

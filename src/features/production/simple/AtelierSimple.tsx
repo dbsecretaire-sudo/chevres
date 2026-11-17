@@ -64,8 +64,8 @@ export function AtelierSimple({ onQuitter }: { onQuitter: () => void }) {
     );
   if (tuile === 'ventes')
     return (
-      <PageBerger titre="Vendre" onRetour={retour}>
-        <VentesSimple onRetour={retour} />
+      <PageBerger titre="Gestion des ventes" onRetour={retour}>
+        <VentesSimple />
       </PageBerger>
     );
   if (tuile === 'scanLot')

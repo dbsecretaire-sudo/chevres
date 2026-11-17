@@ -4,7 +4,6 @@ import { usePathname, useSegments } from 'expo-router';
 import AccueilCheptel from '@/features/cheptel/screens/AccueilCheptel';
 import AccueilComptabilite from '@/features/comptabilite/screens/AccueilComptabilite';
 import CommercialAccueil from '@/features/commercial/screens/CommercialAccueil';
-import ProductionAccueil from '@/features/production/screens/ProductionAccueil';
 import Reglages from '@/features/settings/screens/Reglages';
 import { DansColonneGauche, useDeuxColonnes } from '@/bureau/colonnes';
 import { useRetourContexte } from '@/shared/navigation/contexteRetour';
@@ -43,7 +42,6 @@ function menuDeLaRubrique(page: string, adresse: string, depuisOrganisation: boo
     return depuisOrganisation ? <Reglages key={adresse} /> : null;
   }
   if (page === 'cheptel' || page === 'sante') return <AccueilCheptel key={adresse} />;
-  if (page === 'production') return <ProductionAccueil key={adresse} />;
   if (page === 'commercial') return <CommercialAccueil key={adresse} />;
   // Les clients, les fournisseurs et (ouverts depuis l'Organisation) les comptes du plan comptable sont des écrans de la comptabilité
   // qui font partie de l'Organisation : c'est le menu de l'Organisation qui reste à gauche.
@@ -81,7 +79,9 @@ export function EnDeuxColonnes({ children }: PropsWithChildren) {
 
 function EnDeuxColonnesBureau({ children }: PropsWithChildren) {
   const deuxColonnes = useDeuxColonnes();
-  const page = (useSegments() as string[])[1] ?? '';
+  // Les pages de la rubrique Plus sont sous /plus : la page ouverte est alors le segment qui suit.
+  const segments = useSegments() as string[];
+  const page = segments[1] === 'plus' && segments[2] ? segments[2] : (segments[1] ?? '');
   const adresse = usePathname();
   const depuisOrganisation = useRetourContexte() !== null;
   const menu = menuDeLaRubrique(page, adresse, depuisOrganisation);

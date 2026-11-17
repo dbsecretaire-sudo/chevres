@@ -24,7 +24,7 @@ import {
 import type { DocumentIdentification } from '@/features/identification/types';
 import { TYPES_FICHIERS_ACCEPTES } from '@/shared/constants/fichiers';
 import { NATURE_DOCUMENT_IDENTIFICATION } from '@/shared/constants/identification';
-import { ETAPES_ATELIER } from '@/shared/constants/cadreAtelier';
+import { DOSSIERS_DU_CADRE, titreDuDossierDuCadre } from '@/features/identification/services/dossiers';
 import { AccentColorProvider } from '@/shared/theme/AccentColorContext';
 import { colors } from '@/shared/theme/colors';
 import { commonStyles } from '@/shared/styles/commonStyles';
@@ -160,10 +160,7 @@ export default function FicheDocumentIdentification() {
           onChange={setDossier}
           options={[
             { value: '', label: T.dossiers.aucunDossier },
-            ...ETAPES_ATELIER.map((cle) => ({
-              value: cle,
-              label: TEXTES.exploitation.cadreAtelier.etapes[cle as keyof typeof TEXTES.exploitation.cadreAtelier.etapes].titre,
-            })),
+            ...DOSSIERS_DU_CADRE.map((cle) => ({ value: cle, label: titreDuDossierDuCadre(cle) })),
           ]}
         />
         <DateField label={T.fiche.date} required value={date} onChange={setDate} />

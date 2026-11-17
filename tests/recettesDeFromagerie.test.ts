@@ -85,12 +85,12 @@ describe('recettes des fromages : présure, sel, ferments et notes', () => {
 describe('la flèche de retour de la version Windows', () => {
   it('les listes de lots reviennent aux lots, le dossier d’un savon à la liste des savons', () => {
     for (const page of ['fromages', 'viande', 'charcuterie', 'plats', 'savons']) {
-      expect(pageParente(`/production/${page}`)).toBe(ROUTES.PRODUCTION_LOTS);
+      expect(pageParente(`/ferme/atelier/${page}`)).toBe(ROUTES.PRODUCTION_LOTS);
     }
-    expect(pageParente('/production/savon-dossier?article=savon%3Aabc')).toBe(ROUTES.PRODUCTION_SAVONS);
-    expect(pageParente('/production/recettes')).toBe('/');
-    expect(pageParente('/production/registre-analyses')).toBe('/');
-    expect(pageParente('/production/analyse-produit?produit=savon')).toBe(
+    expect(pageParente('/ferme/atelier/savon-dossier?article=savon%3Aabc')).toBe(ROUTES.PRODUCTION_SAVONS);
+    expect(pageParente('/ferme/atelier/recettes')).toBe('/');
+    expect(pageParente('/ferme/atelier/registre-analyses')).toBe('/');
+    expect(pageParente('/ferme/atelier/analyse-produit?produit=savon')).toBe(
       ROUTES.PRODUCTION_REGISTRE_ANALYSES,
     );
   });

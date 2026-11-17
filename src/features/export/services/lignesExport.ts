@@ -81,6 +81,7 @@ export function venteRow(v: Vente) {
       ? TEXTES.export.colonnes.oui
       : TEXTES.export.colonnes.non,
     [TEXTES.export.colonnes.nFacture]: v.numeroFacture ?? '',
+    [TEXTES.export.colonnes.groupe]: v.groupe ?? '',
     [TEXTES.export.colonnes.reajustement]: v.reajustement ? TEXTES.export.colonnes.oui : '',
     [TEXTES.export.colonnes.circuit]: v.circuit
       ? (LABEL_CIRCUIT_VENTE[v.circuit as keyof typeof LABEL_CIRCUIT_VENTE] ?? v.circuit)

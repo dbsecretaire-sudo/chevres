@@ -33,7 +33,7 @@ describe('les pièces qui se rangent toutes seules dans les documents d’un con
     expect(pieces.map((p) => p.cle)).toEqual(['bon-b', 'bon-a']);
     expect(pieces[0].manque).toBe(true);
     expect(pieces[1].titre).toContain('4521');
-    expect(pieces[1].route).toContain('/production/enlevement');
+    expect(pieces[1].route).toContain('/ferme/atelier/enlevement');
   });
 
   it('montre à chaque équarrisseur un lot sans équarrisseur choisi, en le disant', () => {

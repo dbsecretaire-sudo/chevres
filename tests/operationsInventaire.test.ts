@@ -55,9 +55,11 @@ describe('opérations d’une catégorie de contact', () => {
 describe('les dépenses et la vente d’animaux', () => {
   it('les dépenses ne comptent que des achats, sauf la vente d’animaux (vers l’abattoir)', () => {
     expect(sensDansLesDepenses('produits_animaux', 'animaux')).toEqual(['achat', 'vente']);
-    expect(sensDansLesDepenses('produits_finis', 'fromages')).toEqual(['achat']);
+    // Les produits finis sont des recettes : aucun de leurs sens n'est une dépense.
+    expect(sensDansLesDepenses('produits_finis', 'fromages')).toEqual([]);
     expect(estPermiseEnDepense('produits_animaux:animaux:vente')).toBe(true);
     expect(estPermiseEnDepense('produits_finis:fromages:vente')).toBe(false);
+    expect(estPermiseEnDepense('produits_finis:fromages:achat')).toBe(false);
     expect(estPermiseEnDepense('matieres_premieres:aliments:achat')).toBe(true);
     expect(depensesDesOperations(['produits_animaux:animaux:vente'].filter(estPermiseEnDepense))).toEqual(['animaux_vivants_vente']);
   });

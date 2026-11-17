@@ -34,7 +34,7 @@ export function menusParNom() {
   /** Les contacts (clients, fournisseurs, organismes…) : une entrée du haut, car ils servent aux recettes, aux dépenses et aux documents. */
   const contacts: DefinitionMenu = {
     label: TEXTES.contacts.titre,
-    route: ROUTES.CONTACTS,
+    route: ROUTES.CONTACTS_ACCUEIL,
   };
   /** Le menu du Cheptel : les mêmes groupes que l'accueil du Cheptel sur téléphone (voir groupesCheptel), séparés par un trait. */
   const cheptel: DefinitionMenu = {
@@ -127,9 +127,9 @@ export function menusParNom() {
       { label: TEXTES.settings.reglages.sectionTiers, route: ROUTES.ORGANISATION_TIERS },
       {
         label: TEXTES.settings.reglages.sectionCategoriesClient,
-        route: ROUTES.ORGANISATION_CATEGORIES_CLIENT,
+        route: ROUTES.CONTACTS_CATEGORIES_RECETTES,
       },
-      { label: TEXTES.settings.reglages.sectionCategoriesTiers, route: ROUTES.ORGANISATION_CATEGORIES_TIERS },
+      { label: TEXTES.settings.reglages.sectionCategoriesTiers, route: ROUTES.CONTACTS_CATEGORIES_DEPENSES },
       { separateur: true },
       { label: TEXTES.settings.reglages.sectionDonnees, route: ROUTES.ORGANISATION_DONNEES },
       { label: TEXTES.settings.reglages.export, route: ROUTES.EXPORT_DONNEES },

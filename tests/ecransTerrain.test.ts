@@ -92,7 +92,7 @@ describe('écrans terrain des zones de l’accueil', () => {
     expect(tuiles.find((t) => t.cle === 'fabriquer')?.route).toBe(ROUTES.terrain('fabriquer'));
     const fabriquer = tuilesDuTerrain('fabriquer', comptes());
     expect(fabriquer.map((t) => t.cle)).toEqual(['fromage', 'charcuterie', 'plat', 'savon']);
-    expect(fabriquer.every((t) => t.route.startsWith('/production/fabrication'))).toBe(true);
+    expect(fabriquer.every((t) => t.route.startsWith('/ferme/atelier/fabrication'))).toBe(true);
   });
 
   it('l’accueil du public propose la nouvelle visite d’abord, et le nombre de visites à venir', () => {
@@ -102,6 +102,6 @@ describe('écrans terrain des zones de l’accueil', () => {
   });
 
   it('l’adresse d’une zone ouvre l’écran terrain de cette zone', () => {
-    expect(ROUTES.terrain('atelier')).toBe('/production/terrain?zone=atelier');
+    expect(ROUTES.terrain('atelier')).toBe('/ferme/atelier/terrain?zone=atelier');
   });
 });

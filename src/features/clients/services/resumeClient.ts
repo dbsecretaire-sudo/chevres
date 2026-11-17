@@ -1,9 +1,11 @@
 import type { Facture, TypeFromage, UniteVente, Vente } from '@/features/comptabilite/types';
+import { cleFactureDeVente } from '@/features/comptabilite/utils/facturesDeVente';
 import {
   CATEGORIE_DEPENSE,
   CATEGORIES_VENTE_VIANDE,
   CATEGORIE_RECETTE,
   CATEGORIE_VENTE,
+  ID_FACTURE_VENTE,
   SOURCE_TRANSACTION,
   TYPE_FACTURE,
   TYPE_FROMAGE,
@@ -28,7 +30,24 @@ export const libelleUnite = (unite: string) => LABEL_UNITE_VENTE_COURT[unite as 
 
 /** Les ventes et factures émises d'un client (rattachées par son nom affiché), de la plus récente à la plus ancienne. */
 export function ecrituresDuClient(ventes: Vente[], factures: Facture[]): EcritureClient[] {
-  const deVentes: EcritureClient[] = ventes.map((v) => ({
+  // Les ventes d'une même facture (même numéro) ne forment qu'une écriture : son total, ouverte comme la facture.
+  const parFacture = new Map<string, Vente[]>();
+  for (const v of ventes) {
+    const cle = cleFactureDeVente(v);
+    if (cle) parFacture.set(cle, [...(parFacture.get(cle) ?? []), v]);
+  }
+  const deFacturesDeVente: EcritureClient[] = [...parFacture].map(([, groupe]) => {
+    const numero = groupe[0].numeroFacture?.trim();
+    const libelle = numero ? `${TEXTES.comptabilite.factureDeVente.numero} ${numero}` : TEXTES.comptabilite.factureDeVente.sansNumero;
+    return {
+      id: `${ID_FACTURE_VENTE}${cleFactureDeVente(groupe[0])}`,
+      date: groupe[0].date,
+      titre: groupe.length > 1 ? `${libelle} · ${TEXTES.comptabilite.factureDeVente.produits(groupe.length)}` : `${libelle} · ${libelleCategorieVente(groupe[0])}`,
+      montant: groupe.reduce((t, v) => t + (v.prix ?? 0), 0),
+      source: SOURCE_TRANSACTION.VENTE,
+    };
+  });
+  const deVentes: EcritureClient[] = ventes.filter((v) => !cleFactureDeVente(v)).map((v) => ({
     id: v.id,
     date: v.date,
     titre: (CATEGORIES_VENTE_VIANDE as readonly string[]).includes(v.categorie)
@@ -49,7 +68,7 @@ export function ecrituresDuClient(ventes: Vente[], factures: Facture[]): Ecritur
     montant: f.type === TYPE_FACTURE.RECUE ? -f.montant : f.montant,
     source: SOURCE_TRANSACTION.FACTURE,
   }));
-  return [...deVentes, ...deFactures].sort((a, b) => b.date.localeCompare(a.date));
+  return [...deVentes, ...deFacturesDeVente, ...deFactures].sort((a, b) => b.date.localeCompare(a.date));
 }
 
 /** Sélectionne, parmi toutes les ventes et factures, celles de ce client (avec les remboursements qu'on lui a faits). */

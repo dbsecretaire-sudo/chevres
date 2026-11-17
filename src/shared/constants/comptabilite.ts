@@ -246,6 +246,9 @@ export const SOURCE_TRANSACTION = {
   FACTURE: 'facture',
 } as const;
 
+/** Le préfixe de l'identifiant d'une facture de vente regroupée (ses ventes partagent un numéro de facture). */
+export const ID_FACTURE_VENTE = 'facture-vente:';
+
 // --- Listes ordonnées (affichage, boucles) ---
 /** Tous les types d'aliment, toutes espèces confondues. */
 export const TYPES_ALIMENT = [

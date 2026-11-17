@@ -8,7 +8,6 @@ import { useBarreAjoutBleue } from '@/shared/navigation/barreAjout';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { HeaderBackTo } from '@/shared/components/HeaderBackTo';
 import { ROUTES } from '@/shared/constants/routes';
-import { productionActive } from '@/features/comptabilite/utils/recettes';
 import { ecranParEspeceSauf } from '@/features/etablissements/components/EcranParEspece';
 import { useEtablissement } from '@/features/etablissements/context/EtablissementContext';
 import { EtablissementHeaderButton } from '@/features/etablissements/components/EtablissementHeaderButton';
@@ -42,7 +41,8 @@ const PAGES_ORGANISATION = [
 
 function Onglets() {
   const segments: string[] = useSegments();
-  const page = segments[1] ?? '';
+  // Les pages de la rubrique Plus sont sous /plus : la page ouverte est alors le segment qui suit.
+  const page = segments[1] === 'plus' && segments[2] ? segments[2] : (segments[1] ?? '');
   const retourContexte = useRetourContexte();
   // Pendant un ajout, la barre est bleue : les onglets gardent alors les couleurs de la barre, pas celles de leur page.
   const barreBleue = useBarreAjoutBleue();
@@ -50,11 +50,11 @@ function Onglets() {
   const dansSante = page === 'sante' && !barreBleue;
   // Un écran de la comptabilité ouvert depuis l'Organisation : c'est l'onglet Organisation qui reste en couleur.
   const depuisOrganisation =
-    retourContexte !== null && !retourContexte.startsWith('/cheptel') && page !== 'sante' && !barreBleue;
+    retourContexte !== null && !/^\/(ferme|cheptel)/.test(retourContexte) && page !== 'sante' && !barreBleue;
   const dansOrganisation =
     !barreBleue && (depuisOrganisation || PAGES_ORGANISATION.some((p) => page.startsWith(p)));
   // Se réaffiche au changement d'espèce : les titres lisent le vocabulaire de l'espèce active.
-  const { espece } = useEtablissement();
+  useEtablissement();
   // L'accueil « ferme » (un élevage) a ses propres boutons : la barre d'icônes du bas y est masquée, elle revient sur les autres écrans.
   // L'accueil de la ferme, en images, est le seul accueil.
   const accueilFerme = true;
@@ -73,7 +73,7 @@ function Onglets() {
       screenLayout={ecranParEspeceSauf(
         'cheptel',
         'sante',
-        'production',
+        'ferme',
         'commercial',
         'comptabilite',
         'index',
@@ -133,23 +133,6 @@ function Onglets() {
           },
         })}
       />
-      {/* La production d'un élevage : fromages, viande vendue, contrôle laitier, groupements (le stock y est branché). */}
-      <Tabs.Screen
-        name="production"
-        options={{
-          title: TEXTES.production.titre,
-          headerShown: false,
-          // Les animaux de compagnie n'ont aucune production.
-          href: !productionActive(espece) ? null : undefined,
-          tabBarIcon: ({ color, size }) => <MaterialCommunityIcons name="cheese" size={size} color={color} />,
-        }}
-        listeners={({ navigation }) => ({
-          tabPress: (e) => {
-            e.preventDefault();
-            navigation.navigate('production', { screen: 'index' });
-          },
-        })}
-      />
       {/* Le volet commercial d'un élevage : ventes et clients, tarifs, commandes et livraisons, circuits de vente. */}
       <Tabs.Screen
         name="commercial"
@@ -167,6 +150,10 @@ function Onglets() {
       />
       {/* La santé (alimentation, visites, contrôles) s'ouvre depuis l'en-tête du Cheptel : l'onglet du Cheptel y reste en couleur. */}
       <Tabs.Screen name="sante" options={{ href: null, headerShown: false }} />
+      {/* La base « ferme » : ses pages (atelier, commerce, gestion, documents) sont des sous-routes, sans onglet propre. */}
+      <Tabs.Screen name="ferme" options={{ href: null, headerShown: false }} />
+      {/* Les pages ouvertes d'une tuile de l'accueil (le Dossier PAC) : leur propre pile, sans onglet. */}
+      <Tabs.Screen name="accueil" options={{ href: null, headerShown: false }} />
       {/* La rubrique « Plus » : la page qui regroupe ce qui ne tient pas dans la barre du bas. */}
       <Tabs.Screen name="plus" options={{ title: 'Plus' }} />
       {/* Une page de rubrique du mode avancé (les listes du « Plus », le mouvement des chèvres) : son titre vient de la rubrique ouverte. */}
@@ -184,6 +171,21 @@ function Onglets() {
       />
       {/* La rubrique « Contacts » : clients, fournisseurs, intervenants, abattoir et équarrissage. */}
       <Tabs.Screen name="contacts" options={{ title: TEXTES.contacts.titre, headerRight: () => <MenuCategoriesContact /> }} />
+      {/* Les catégories de contact : celles des recettes (clients) et celles des dépenses (fournisseurs). La flèche revient aux contacts. */}
+      {[
+        ['contacts/categories-recettes', TEXTES.settings.reglages.sectionCategoriesClient, ROUTES.CONTACTS_ACCUEIL],
+        ['contacts/categories-depenses', TEXTES.settings.reglages.sectionCategoriesTiers, ROUTES.CONTACTS_ACCUEIL],
+      ].map(([name, title, retour]) => (
+        <Tabs.Screen
+          key={name}
+          name={name}
+          options={{
+            href: null,
+            title,
+            headerLeft: () => <HeaderBackTo to={retour} />,
+          }}
+        />
+      ))}
       {/* La rubrique « Visites » : le tourisme, séparé des ventes et des contacts. Elle est dans Plus sur le téléphone. */}
       <Tabs.Screen name="visites" options={{ title: 'Visites' }} />
       <Tabs.Screen
@@ -240,13 +242,15 @@ function Onglets() {
           headerLeft: () => <HeaderBackTo to="/" />,
         }}
       />
+      {/* L'administration, sous la rubrique Plus : sa page, puis l'historique des saisies (la flèche revient aux saisies à valider). */}
+      <Tabs.Screen name="plus/administration" options={{ href: null, title: 'Administration' }} />
       <Tabs.Screen
-        name="administration-historique"
+        name="plus/administration-historique"
         options={{
           href: null,
           title: 'Historique des saisies',
           // Destination fixe : on revient aux saisies à valider, d'où l'écran est ouvert.
-          headerLeft: () => <HeaderBackTo to="/administration" />,
+          headerLeft: () => <HeaderBackTo to="/plus/administration" />,
         }}
       />
       {/* Les pages de l'organisation : une par rubrique, puis les écrans de chaque rubrique (la flèche remonte d'un niveau). */}
@@ -254,16 +258,6 @@ function Onglets() {
         ['organisation-etablissement', TEXTES.settings.reglages.sectionEtablissement, ROUTES.REGLAGES],
         ['organisation-tiers', TEXTES.settings.reglages.sectionTiers, ROUTES.REGLAGES],
         ['organisation-listes', TEXTES.settings.listesChoix.titre, ROUTES.REGLAGES],
-        [
-          'organisation-categories-client',
-          TEXTES.settings.reglages.sectionCategoriesClient,
-          ROUTES.ORGANISATION_TIERS,
-        ],
-        [
-          'organisation-categories-tiers',
-          TEXTES.settings.reglages.sectionCategoriesTiers,
-          ROUTES.ORGANISATION_TIERS,
-        ],
         ['organisation-donnees', TEXTES.settings.reglages.sectionDonnees, ROUTES.REGLAGES],
         ['organisation-regles', TEXTES.settings.reglages.sectionRegles, ROUTES.REGLAGES],
         ['export-donnees', TEXTES.settings.reglages.export, ROUTES.ORGANISATION_DONNEES],
@@ -282,6 +276,107 @@ function Onglets() {
           }}
         />
       ))}
+      {/* Les pages de la rubrique Plus (sous /plus) : cachées de la barre, leur flèche revient à Plus, à l'accueil ou à l'Organisation. */}
+      {[
+        ['plus/reglages', TEXTES.navigation.layout.reglages, '/plus'],
+        ['plus/didacticiel', TEXTES.didacticiel.titre, '/'],
+        ['plus/informations-exploitation', TEXTES.commun.general.informationsDeLExploitation, '/'],
+        ['plus/organisation-etablissement', TEXTES.settings.reglages.sectionEtablissement, ROUTES.REGLAGES],
+        ['plus/organisation-tiers', TEXTES.settings.reglages.sectionTiers, ROUTES.REGLAGES],
+        ['plus/organisation-listes', TEXTES.settings.listesChoix.titre, ROUTES.REGLAGES],
+        ['plus/organisation-donnees', TEXTES.settings.reglages.sectionDonnees, ROUTES.REGLAGES],
+        ['plus/organisation-regles', TEXTES.settings.reglages.sectionRegles, ROUTES.REGLAGES],
+        ['plus/pdf-donnees', TEXTES.settings.reglages.pdf, ROUTES.ORGANISATION_DONNEES],
+        ['plus/copies-automatiques', TEXTES.settings.reglages.copiesAutomatiques.titre, ROUTES.SAUVEGARDE_LOCALE],
+        ['plus/google-drive', TEXTES.settings.reglages.googleDrive, ROUTES.ORGANISATION_DONNEES],
+      ].map(([name, title, retour]) => (
+        <Tabs.Screen
+          key={name}
+          name={name}
+          options={{
+            href: null,
+            title,
+            headerLeft: () => <HeaderBackTo to={retour} />,
+          }}
+        />
+      ))}
+      {/* L'agritourisme, sous Plus : les visites, les formules et l'accueil du public. Leur flèche revient aux Visites. */}
+      <Tabs.Screen
+        name="plus/visite"
+        options={({ route }) => ({
+          href: null,
+          title: (route.params as { id?: string } | undefined)?.id
+            ? TEXTES.commercial.agritourisme.visite.titre
+            : TEXTES.commercial.agritourisme.visite.titreNouvelle,
+          headerLeft: () => <HeaderBackTo to="/plus" />,
+        })}
+      />
+      <Tabs.Screen
+        name="plus/formule"
+        options={({ route }) => ({
+          href: null,
+          title: (route.params as { id?: string } | undefined)?.id
+            ? TEXTES.commercial.agritourisme.formule.titre
+            : TEXTES.commercial.agritourisme.formule.titreNouvelle,
+          headerLeft: () => <HeaderBackTo to="/plus" />,
+        })}
+      />
+      {[
+        ['plus/visite-simple', TEXTES.accueil.ferme.terrain.tuiles.nouvelleVisite],
+        ['plus/visites-simple', TEXTES.accueil.ferme.terrain.tuiles.visites],
+        ['plus/formules-simple', TEXTES.accueil.ferme.terrain.tuiles.formules],
+        ['plus/accueil-public-simple', TEXTES.accueil.ferme.terrain.tuiles.cadreReglementaire],
+        ['plus/accueil-public', TEXTES.commercial.agritourisme.accueilPublic.titre],
+        ['plus/agritourisme', TEXTES.commercial.accueil.visitesAgri.titre],
+        ['plus/formules', TEXTES.commercial.agritourisme.listeFormules.titre],
+        ['plus/groupes', 'Groupes'],
+        ['plus/ventes', TEXTES.commercial.ventes.titre],
+      ].map(([name, title]) => (
+        <Tabs.Screen
+          key={name}
+          name={name}
+          options={{ href: null, title, headerLeft: () => <HeaderBackTo to="/plus" /> }}
+        />
+      ))}
+      {/* Les fiches ouvertes depuis une liste garde l'adresse de la liste : agritourisme, formules, ventes et contacts. */}
+      <Tabs.Screen
+        name="plus/agritourisme/[id]"
+        options={({ route }) => ({
+          href: null,
+          title: (route.params as { id?: string } | undefined)?.id
+            ? TEXTES.commercial.agritourisme.visite.titre
+            : TEXTES.commercial.agritourisme.visite.titreNouvelle,
+          headerLeft: () => <HeaderBackTo to="/plus/agritourisme" />,
+        })}
+      />
+      <Tabs.Screen
+        name="plus/formules/[id]"
+        options={({ route }) => ({
+          href: null,
+          title: (route.params as { id?: string } | undefined)?.id
+            ? TEXTES.commercial.agritourisme.formule.titre
+            : TEXTES.commercial.agritourisme.formule.titreNouvelle,
+          headerLeft: () => <HeaderBackTo to="/plus/formules" />,
+        })}
+      />
+      <Tabs.Screen
+        name="plus/ventes/vente/[id]"
+        options={{ href: null, title: TEXTES.commun.general.vente, headerLeft: () => <HeaderBackTo to="/plus/ventes" /> }}
+      />
+      <Tabs.Screen
+        name="plus/ventes/visite/[id]"
+        options={({ route }) => ({
+          href: null,
+          title: (route.params as { id?: string } | undefined)?.id
+            ? TEXTES.commercial.agritourisme.visite.titre
+            : TEXTES.commercial.agritourisme.visite.titreNouvelle,
+          headerLeft: () => <HeaderBackTo to="/plus/ventes" />,
+        })}
+      />
+      <Tabs.Screen
+        name="contacts/[id]"
+        options={{ href: null, title: TEXTES.contacts.titreFiche, headerLeft: () => <HeaderBackTo to="/contacts" /> }}
+      />
       <Tabs.Screen
         name="documents-identification"
         options={{

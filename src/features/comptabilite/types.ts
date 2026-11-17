@@ -51,6 +51,15 @@ export type TypeCarburant = ValeurDe<typeof TYPE_CARBURANT>;
 /** Unités de conditionnement du fourrage (luzerne, foin, paille) — la quantité en kg est dérivée du nombre d'unités. */
 export type UniteConditionnement = ValeurDe<typeof UNITE_CONDITIONNEMENT>;
 
+/** Une prestation (ou autre recette) d'une facture : son libellé, son montant TTC et son taux de TVA (en %). */
+export interface LigneRecette {
+  id: string;
+  libelle: string;
+  montant: number;
+  /** Le taux de TVA de cette prestation. Absent : celui de la facture (les prestations enregistrées avant ce réglage). */
+  tauxTva?: number;
+}
+
 export interface LigneAlimentation {
   type: TypeAliment;
   montant: number;
@@ -93,6 +102,8 @@ export interface LigneProduction {
   bouclesDebut?: string;
   /** Offert par le fournisseur (cadeau) : la ligne compte 0 € ; sa quantité entre quand même au stock. */
   offert?: boolean;
+  /** Le taux de TVA de cette fourniture (en %). Absent : celui de la facture. */
+  tauxTva?: number;
 }
 
 export interface LigneCarburant {
@@ -145,6 +156,8 @@ export interface Facture {
   /** Activité de la facture ; absente sur les anciennes factures (voir activiteFacture). */
   activite?: ActiviteComptable;
   description: string;
+  /** Le numéro de la facture émise (de prestations ou d'autres recettes), à part de son objet. */
+  numeroFacture?: string;
   montant: number;
   /** Uniquement pour type === 'recue'. */
   categorieDepense?: CategorieDepense;
@@ -177,6 +190,8 @@ export interface Facture {
   voletCooperative?: string;
   /** Uniquement si categorieDepense === 'alimentation' : une facture peut regrouper plusieurs aliments. */
   lignesAlimentation?: LigneAlimentation[];
+  /** Une facture de prestations ou d'autres recettes : une ligne par prestation (son libellé et son montant TTC). */
+  lignesRecette?: LigneRecette[];
   /** Uniquement si categorieDepense === 'achats_marchandises' dans un gîte : le détail des marchandises achetées. */
   lignesMarchandises?: LigneMarchandise[];
   /** Achat de production : le détail par fourniture (chacune entre au stock). Les anciennes factures n'ont que stockArticle, stockQuantite et bouclesDebut (voir lignesProductionDe). */
@@ -308,6 +323,8 @@ export interface Vente {
   choixFacture?: TypeChoixFacture;
   /** Le numéro de la facture, obligatoire quand le client souhaite que la vente soit déclarée. */
   numeroFacture?: string;
+  /** Le document qui regroupe les produits d'une même facture (un identifiant automatique et invisible, sans numéro de facture). */
+  groupe?: string;
   /** Un réajustement (vente de lait d'un récolteur) : sans litrage ni numéro de facture saisis. */
   reajustement?: boolean;
   /** Une vente offerte (un cadeau au client) : son prix est de 0 €, les animaux et les produits sortent quand même du stock. */

@@ -25,11 +25,20 @@ export interface GroupeDeTuilesDonnees {
   tuiles: TuileDeGroupe[];
 }
 
+/** Une page seule, présentée en tuile : un appui ouvre directement sa page (sans passer par une liste). */
+export interface TuileDirecte {
+  cle: string;
+  titre: string;
+  aide?: string;
+  icone: keyof typeof Ionicons.glyphMap;
+  onPress: () => void;
+}
+
 /**
  * Les titres d'une page, une tuile par titre, deux par ligne. Un appui sur un titre déroule, dessous, la liste de ses composants ; un seul
- * titre reste déroulé à la fois.
+ * titre reste déroulé à la fois. Les `directes` sont des pages seules : leur tuile ouvre la page, dans la même grille.
  */
-export function TuilesDeGroupes({ groupes }: { groupes: GroupeDeTuilesDonnees[] }) {
+export function TuilesDeGroupes({ groupes, directes = [] }: { groupes: GroupeDeTuilesDonnees[]; directes?: TuileDirecte[] }) {
   const [ouvert, setOuvert] = useState<string | null>(null);
   const deroule = groupes.find((g) => g.titre === ouvert);
   return (
@@ -45,6 +54,19 @@ export function TuilesDeGroupes({ groupes }: { groupes: GroupeDeTuilesDonnees[] 
             icone={(couleur) => <Ionicons name={groupe.icone} size={32} color={couleur} />}
             onPress={() => setOuvert(ouvert === groupe.titre ? null : groupe.titre)}
           />
+        ))}
+        {directes.map((page) => (
+          <AncreVisite key={page.cle} id={`page:${page.cle}`} style={{ width: '48%' }}>
+            <TuileMaquette
+              variante="avance"
+              // La tuile remplit son enveloppe (48 %), comme les tuiles de groupe : sans cela, elle ne ferait que la moitié.
+              large
+              libelle={page.titre}
+              detail={page.aide}
+              icone={(couleur) => <Ionicons name={page.icone} size={32} color={couleur} />}
+              onPress={page.onPress}
+            />
+          </AncreVisite>
         ))}
       </View>
       {deroule ? (

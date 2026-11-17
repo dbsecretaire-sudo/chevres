@@ -1,5 +1,5 @@
 import { StyleSheet, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { usePathname, useRouter } from 'expo-router';
 import type { Contact } from '@/features/contacts/services/contacts';
 import { TableauDeDonnees, type ColonneDuTableau } from '@/shared/components/TableauDeDonnees';
 import { ROUTES } from '@/shared/constants/routes';
@@ -20,6 +20,8 @@ interface Props {
  */
 export function TableauContacts({ contacts, categorieDe }: Props) {
   const router = useRouter();
+  // La fiche d'un contact garde l'adresse de la liste où le tableau est affiché.
+  const adresseCourante = usePathname();
   const colonnes: readonly ColonneDuTableau<Contact>[] = [
     { cle: 'nom', titre: 'Nom', poids: 2.4, valeur: (c) => c.nom },
     { cle: 'categorie', titre: 'Catégorie', poids: 1.8, valeur: categorieDe },
@@ -40,7 +42,7 @@ export function TableauContacts({ contacts, categorieDe }: Props) {
         cleDeLaLigne={(c) => c.cle}
         tri={{ cle: 'nom' }}
         vide={T.aucun}
-        onLigne={(c) => router.push(ROUTES.ficheContact(c.cle) as never)}
+        onLigne={(c) => router.push(ROUTES.ficheContactDe(adresseCourante, c.cle) as never)}
         pied={<Text style={styles.total}>{contacts.length} contact{contacts.length > 1 ? 's' : ''}</Text>}
       />
     </View>

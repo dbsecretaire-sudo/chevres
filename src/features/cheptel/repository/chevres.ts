@@ -47,6 +47,8 @@ export interface EffectifVivant {
   sevres: number;
   /** Les femelles parmi les sevrés : le stock « Chèvre sur pied » et « Chèvre vivante » ne compte qu'elles (les boucs se vendent à part). */
   femelles: number;
+  /** Les femelles de plus de 6 mois (l'âge où une chèvre est une adulte) : le stock « Chèvre vivante », comme le cheptel. */
+  femellesAgees: number;
   /** Les animaux déjà à l'abattoir qui ne sont pas des petits et dont la viande n'est pas encore facturée : ils vont dans « Chèvre sur pied ». */
   aFacturerAdultes?: number;
 }
@@ -66,7 +68,7 @@ export function effectifsDesAnimaux(
   tiptags: ReadonlySet<string> = new Set(),
 ): Partial<Record<EspeceAnimale, EffectifVivant>> {
   const effectifs: Partial<Record<EspeceAnimale, EffectifVivant>> = {};
-  const de = (c: Chevre) => (effectifs[especeDe(c)] ??= { petits: 0, sevres: 0, femelles: 0 });
+  const de = (c: Chevre) => (effectifs[especeDe(c)] ??= { petits: 0, sevres: 0, femelles: 0, femellesAgees: 0 });
   for (const c of all) {
     if (c.statut === STATUT_CHEVRE.ABATTOIR && facturees && !facturees.has(c.id)) {
       const effectif = de(c);
@@ -83,7 +85,10 @@ export function effectifsDesAnimaux(
     if (estPetitLe(c)) effectif.petits += 1;
     else {
       effectif.sevres += 1;
-      if (c.sexe === SEXE.FEMELLE) effectif.femelles += 1;
+      if (c.sexe === SEXE.FEMELLE) {
+        effectif.femelles += 1;
+        if (ageAtteint(c.dateNaissance, PARAMETRES_ESPECE[especeDe(c)].agePetitMax, todayISO())) effectif.femellesAgees += 1;
+      }
     }
   }
   return effectifs;

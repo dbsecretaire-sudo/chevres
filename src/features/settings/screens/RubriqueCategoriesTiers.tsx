@@ -129,7 +129,9 @@ export default function RubriqueCategoriesTiers() {
   /** Une opération cochée ou décochée : les dépenses de la catégorie suivent (celles des listes, plus les autres). */
   const majOperations = (c: CategorieFournisseurReglage, permises: readonly string[], ops: string[]) => {
     const autres = autresDe(c, permises);
-    maj(c.id, { operations: ops, autresDepenses: autres, depenses: [...new Set([...depensesDesOperations(ops.filter(estPermiseEnDepense)), ...autres])] });
+    // Seules les opérations que les dépenses comptent sont gardées (pas les produits finis, qui sont des recettes).
+    const gardees = ops.filter(estPermiseEnDepense);
+    maj(c.id, { operations: gardees, autresDepenses: autres, depenses: [...new Set([...depensesDesOperations(gardees), ...autres])] });
   };
   const majAutres = (c: CategorieFournisseurReglage, permises: readonly string[], autres: string[]) => {
     const ops = operationsDe(c, permises);

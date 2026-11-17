@@ -1,6 +1,7 @@
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { adresseDeLaVente } from '@/features/comptabilite/utils/facturesDeVente';
 import { Screen } from '@/shared/components/Screen';
 import { OptionsModal } from '@/shared/components/OptionsModal';
 import { ConfirmModal } from '@/shared/components/ConfirmModal';
@@ -90,7 +91,7 @@ export default function FicheClient() {
         {!fiche.editing && (
           <ClientEcritures
             ecritures={fiche.ecritures}
-            onOuvrir={(e) => router.push(estVente(e) ? ROUTES.ficheVente(e.id) : ROUTES.ficheFacture(e.id))}
+            onOuvrir={(e) => router.push(estVente(e) ? adresseDeLaVente(e.id) : ROUTES.ficheFacture(e.id))}
           />
         )}
       </ScrollView>

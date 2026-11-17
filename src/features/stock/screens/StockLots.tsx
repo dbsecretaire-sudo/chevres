@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
+import { useNiveauxStock } from '@/features/stock/hooks/useNiveauxStock';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -21,7 +22,6 @@ import {
   definirPrixArticle,
   definirUniteArticle,
   masquerArticle,
-  niveauxDeStock,
   prixDesOeufs,
   renommerArticle,
   supprimerArticle,
@@ -173,7 +173,8 @@ export default function StockLots() {
         : [],
     [archive, genre, espece],
   );
-  const niveaux = useMemo(() => (archive ? niveauxDeStock(archive.mouvements) : new Map<string, number>()), [archive]);
+  // Le même stock que la fiche de commande : les naissances et les ventes du cheptel font le stock des cabris, des chèvres vivantes et sur pied.
+  const niveaux = useNiveauxStock();
   if (!archive) return null;
 
   // Un consommable se compte dans une unité choisie à l'ajout (« pièce » d'office).

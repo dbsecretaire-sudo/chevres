@@ -19,7 +19,7 @@ describe('les rubriques du mode avancé', () => {
   it('Clients et Contacts sont dans Partenaires, comme sur la maquette', () => {
     const routesDe = (nom: string) => RUBRIQUES[nom].sections.flatMap((s) => s.lignes.map((l) => l.route));
     expect(routesDe('partenaires')).toContain(ROUTES.CLIENTS);
-    expect(routesDe('partenaires')).toContain(ROUTES.CONTACTS);
+    expect(routesDe('partenaires')).toContain(ROUTES.CONTACTS_ACCUEIL);
   });
 
   it('le mouvement des chèvres ne propose plus d’entrées ni de sorties : elles sont sur les Naissances et les Décès', () => {

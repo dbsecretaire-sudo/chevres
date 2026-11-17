@@ -8,6 +8,9 @@ import { EmptyState } from '@/shared/components/EmptyState';
 import { ListRow } from '@/shared/components/ListRow';
 import { listDocumentsIdentification } from '@/features/identification/repository';
 import type { DocumentIdentification } from '@/features/identification/types';
+import { DOSSIERS_DU_CADRE, titreDuDossierDuCadre } from '@/features/identification/services/dossiers';
+import { GroupeAccueil } from '@/features/accueil/components/GroupeAccueil';
+import { DOSSIERS_TOURISME } from '@/shared/constants/agritourisme';
 import { ETAPES_ATELIER } from '@/shared/constants/cadreAtelier';
 import { ROUTES } from '@/shared/constants/routes';
 import { commonStyles } from '@/shared/styles/commonStyles';
@@ -20,12 +23,18 @@ const T = TEXTES.identification;
 const SANS = 'sans';
 
 /** Le titre d'un dossier : celui de la démarche du cadre réglementaire qu'il range. */
-const titreDuDossier = (cle: string): string =>
-  TEXTES.exploitation.cadreAtelier.etapes[cle as keyof typeof TEXTES.exploitation.cadreAtelier.etapes].titre;
+const titreDuDossier = titreDuDossierDuCadre;
+
+/** Les dossiers par catégorie : l'atelier (fabrication, sécurité sanitaire) et le tourisme (accueil du public). */
+const ETAPES_ATELIER_DOSSIERS: readonly string[] = ETAPES_ATELIER;
+const GROUPES_DOSSIERS = [
+  { titre: T.dossiers.categories.atelier, dossiers: ETAPES_ATELIER_DOSSIERS },
+  { titre: T.dossiers.categories.tourisme, dossiers: DOSSIERS_TOURISME },
+];
 
 /** Vrai quand le document se range dans ce dossier (« sans » : aucune démarche). */
 const dansLeDossier = (d: DocumentIdentification, dossier: string): boolean =>
-  dossier === SANS ? !d.dossier || !(ETAPES_ATELIER as readonly string[]).includes(d.dossier) : d.dossier === dossier;
+  dossier === SANS ? !d.dossier || !DOSSIERS_DU_CADRE.includes(d.dossier) : d.dossier === dossier;
 
 /**
  * Mon établissement › Documents d'identification, à la manière des documents liés à un contact : une recherche, puis les dossiers (un par démarche du
@@ -80,25 +89,34 @@ export default function ListeDocumentsIdentification() {
             <BlocLignes>{trouves.map(ligneDocument)}</BlocLignes>
           )
         ) : (
-          <BlocLignes>
-            {ETAPES_ATELIER.map((cle) => (
-              <ListRow
-                key={cle}
-                title={titreDuDossier(cle)}
-                subtitle={T.dossiers.contenus(documents.filter((d) => d.dossier === cle).length)}
-                icone="folder-outline"
-                onPress={() => ouvrirDossier(cle)}
-              />
+          <>
+            {/* Les dossiers par catégorie : ceux de l'atelier (fabrication, sécurité), puis ceux du tourisme (accueil du public). */}
+            {GROUPES_DOSSIERS.map((groupe) => (
+              <GroupeAccueil key={groupe.titre} titre={groupe.titre}>
+                <BlocLignes>
+                  {groupe.dossiers.map((cle) => (
+                    <ListRow
+                      key={cle}
+                      title={titreDuDossier(cle)}
+                      subtitle={T.dossiers.contenus(documents.filter((d) => d.dossier === cle).length)}
+                      icone="folder-outline"
+                      onPress={() => ouvrirDossier(cle)}
+                    />
+                  ))}
+                </BlocLignes>
+              </GroupeAccueil>
             ))}
             {nombreSansDossier > 0 ? (
-              <ListRow
-                title={T.dossiers.sansDossier}
-                subtitle={T.dossiers.contenus(nombreSansDossier)}
-                icone="folder-outline"
-                onPress={() => ouvrirDossier(SANS)}
-              />
+              <BlocLignes>
+                <ListRow
+                  title={T.dossiers.sansDossier}
+                  subtitle={T.dossiers.contenus(nombreSansDossier)}
+                  icone="folder-outline"
+                  onPress={() => ouvrirDossier(SANS)}
+                />
+              </BlocLignes>
             ) : null}
-          </BlocLignes>
+          </>
         )}
         <BlocLignes>
           <ListRow title={T.nouveau} icone="add-circle-outline" onPress={() => router.push(ROUTES.documentIdentification() as never)} />

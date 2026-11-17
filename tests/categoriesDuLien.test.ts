@@ -9,11 +9,11 @@ const clients = [
 
 describe('pages du commerce triées par catégorie de contact', () => {
   it('le lien porte les catégories, la page les relit', () => {
-    const lien = lienPourCategories('/commercial/ventes', ['entreprise', 'surface_commerciale']);
-    expect(lien).toBe('/commercial/ventes?categorie=entreprise,surface_commerciale');
+    const lien = lienPourCategories('/plus/ventes', ['entreprise', 'surface_commerciale']);
+    expect(lien).toBe('/plus/ventes?categorie=entreprise,surface_commerciale');
     expect(categoriesDuLien('entreprise,surface_commerciale')).toEqual(['entreprise', 'surface_commerciale']);
     expect(categoriesDuLien(undefined)).toBeUndefined();
-    expect(lienPourCategories('/commercial/ventes', [])).toBe('/commercial/ventes');
+    expect(lienPourCategories('/plus/ventes', [])).toBe('/plus/ventes');
   });
 
   it('ne garde que les ventes des contacts de la catégorie (par fiche, ou par nom)', () => {

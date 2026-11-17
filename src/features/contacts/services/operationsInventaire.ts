@@ -120,6 +120,8 @@ const decouper = (id: string): { categorie: string; liste: string; sens: SensOpe
  * sortent de l'inventaire (une vente) mais se facturent en dépense. C'est la seule vente qu'une dépense compte.
  */
 export function sensDansLesDepenses(categorie: string, liste: string): SensOperation[] {
+  // Les produits finis (fromages, lait, viande, plats, savons…) se vendent : ils ne sont jamais une dépense.
+  if (categorie === CATEGORIE_INVENTAIRE.PRODUITS_FINIS) return [];
   return categorie === CATEGORIE_INVENTAIRE.PRODUITS_ANIMAUX && liste === SECTION_STOCK.ANIMAUX
     ? ['achat', 'vente']
     : ['achat'];

@@ -8,6 +8,7 @@ import {
 } from '@/shared/textes/libelles';
 import { activiteVente, partsDeFacture } from '@/features/comptabilite/utils/activite';
 import { libelleCategorieVente, venteADeclarer } from '@/features/comptabilite/utils/ventes';
+import { cleFactureDeVente } from '@/features/comptabilite/utils/facturesDeVente';
 import type { ActiviteComptable, Facture, Vente } from '@/features/comptabilite/types';
 import { listFactures, listToutesFactures } from '@/features/comptabilite/repository/factures';
 import { listToutesVentes, listVentes } from '@/features/comptabilite/repository/ventes';
@@ -21,6 +22,7 @@ import {
   CATEGORIE_RECETTE,
   TYPE_AIDE,
   TYPE_ALIMENT,
+  ID_FACTURE_VENTE,
 } from '@/shared/constants/comptabilite';
 import type { ValeurDe } from '@/shared/constants/valeurDe';
 import { TEXTES } from '@/shared/textes';
@@ -110,7 +112,13 @@ export async function listTransactions(annee?: number): Promise<Transaction[]> {
       ? await Promise.all([listToutesVentes(), listToutesFactures()])
       : await Promise.all([listVentes(annee), listFactures(annee)]);
 
-  const deVentes: Transaction[] = ventes.map((v) => ({
+  // Les ventes d'une même facture (même numéro) ne forment qu'une écriture : son total, et un appui ouvre la facture et ses produits.
+  const parFacture = new Map<string, Vente[]>();
+  for (const v of ventes) {
+    const cle = cleFactureDeVente(v);
+    if (cle) parFacture.set(cle, [...(parFacture.get(cle) ?? []), v]);
+  }
+  const deVentes: Transaction[] = ventes.filter((v) => !cleFactureDeVente(v)).map((v) => ({
     id: v.id,
     date: v.date,
     montant: v.prix,
@@ -158,5 +166,28 @@ export async function listTransactions(annee?: number): Promise<Transaction[]> {
     })),
   );
 
-  return [...deVentes, ...deFactures].sort((a, b) => b.date.localeCompare(a.date));
+  const deFacturesDeVente: Transaction[] = [...parFacture].map(([cle, groupe]) => {
+    const premiere = groupe[0];
+    const total = groupe.reduce((t, v) => t + (v.prix ?? 0), 0);
+    return {
+      id: `${ID_FACTURE_VENTE}${cle}`,
+      date: premiere.date,
+      montant: total,
+      montantActivite: total,
+      montantComptabilise: total,
+      sens: SENS_TRANSACTION.ENTREE,
+      titre: premiere.client?.trim() || TEXTES.comptabilite.transactions.venteDeProduction,
+      sousTitre:
+        groupe.length > 1
+          ? [premiere.numeroFacture?.trim(), TEXTES.comptabilite.transactions.produits(groupe.length)].filter(Boolean).join(' · ')
+          : sousTitreVente(premiere),
+      source: SOURCE_TRANSACTION.VENTE,
+      activite: activiteVente(premiere),
+      libelleCategorie: LABEL_CATEGORIE_VENTE[premiere.categorie],
+      sansFacture: !venteADeclarer(premiere),
+      termes: premiere.numeroFacture ? [premiere.numeroFacture] : undefined,
+    };
+  });
+
+  return [...deVentes, ...deFacturesDeVente, ...deFactures].sort((a, b) => b.date.localeCompare(a.date));
 }

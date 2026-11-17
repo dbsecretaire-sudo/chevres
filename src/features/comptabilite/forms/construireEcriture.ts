@@ -498,7 +498,10 @@ function construireFacture(s: SaisieEcriture): ResultatSaisie {
         ? lignesAlimentation
           ? tauxCommun(lignesAlimentation)
           : parseDecimal(s.tauxTvaAchat)
-        : undefined,
+        : // Une prestation ou une autre recette : le taux choisi (une aide n'a pas de TVA).
+          estAide
+          ? undefined
+          : parseDecimal(s.tauxTvaVente) || undefined,
     },
   };
 }

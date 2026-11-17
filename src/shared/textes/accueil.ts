@@ -132,7 +132,7 @@ export const TEXTES_ACCUEIL = {
         fabriquer: 'Fabriquer',
         lotsAtelier: 'Lots et étiquettes',
         etiquettes: 'Étiquettes',
-        ventes: 'Vendre',
+        ventes: 'Gestion des ventes',
         cadreReglementaire: 'Cadre réglementaire',
         scanLot: 'Information du lot',
         viandeAVendre: 'Viande à vendre',

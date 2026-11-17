@@ -15,8 +15,8 @@ const T = TEXTES.comptabilite.accueil;
 const G = T.groupes;
 
 /**
- * L'onglet Comptabilité, en groupes titrés : les écritures (les ventes et les factures) avec l'inventaire ; le pilotage
- * (trésorerie, rentabilité, TVA) ; les déclarations avec les comptes du plan comptable ; enfin la technique (réglages). Depuis ces écrans, la flèche de retour
+ * L'onglet Comptabilité, en tuiles : les écritures (les ventes et les factures) avec l'inventaire ; la fiscalité, qui ouvre directement sa page ;
+ * le pilotage (trésorerie, rentabilité, TVA) ; les comptes du plan comptable ; enfin la technique (réglages). Depuis ces écrans, la flèche de retour
  * ramène ici.
  */
 export default function AccueilComptabilite() {
@@ -46,6 +46,14 @@ export default function AccueilComptabilite() {
         ]
       : []),
   ];
+  /** La fiscalité : une page seule, sa tuile ouvre la page directement. */
+  const fiscalite: Rubrique = {
+    cle: 'fiscalite',
+    titre: TEXTES.comptabilite.fiscalite.titre,
+    aide: T.declarationsAide,
+    icone: 'receipt',
+    route: ROUTES.FISCALITE,
+  };
   const pilotage: Rubrique[] = [
     {
       cle: 'tresorerie',
@@ -63,16 +71,6 @@ export default function AccueilComptabilite() {
     },
     { cle: 'tva', titre: T.tva.titre, aide: T.tva.aide, icone: 'pricetag', route: ROUTES.TVA },
     { cle: 'bilans', titre: 'Bilans', aide: 'Bilan annuel, rentabilité, export', icone: 'stats-chart', route: ROUTES.rubrique('bilans') },
-  ];
-  /** Les déclarations, avec les comptes du plan comptable (toujours à portée). */
-  const declarations: Rubrique[] = [
-    {
-      cle: 'declarations',
-      titre: TEXTES.comptabilite.fiscalite.titre,
-      aide: T.declarationsAide,
-      icone: 'receipt',
-      route: ROUTES.FISCALITE,
-    },
   ];
   /** Les comptes et les véhicules : le plan comptable, les comptes, et la flotte (les véhicules et leurs assurances). */
   const comptesEtVehicules: Rubrique[] = [
@@ -96,7 +94,6 @@ export default function AccueilComptabilite() {
   ];
   const groupes = [
     { titre: G.pilotage, lignes: pilotage },
-    { titre: G.declarations, lignes: declarations },
     { titre: 'Comptes PCG', lignes: comptesEtVehicules },
     { titre: G.technique, lignes: technique },
   ];
@@ -118,7 +115,7 @@ export default function AccueilComptabilite() {
           </AncreVisite>
         ))}
       </View>
-      {/* Chaque groupe est un titre et ses tuiles, en deux colonnes (comme la page Visites). */}
+      {/* Chaque groupe est un titre et ses tuiles, en deux colonnes (comme la page Visites) ; la fiscalité est une tuile directe, dans la même grille. */}
       <TuilesDeGroupes
         groupes={groupes
           .filter((g) => g.lignes.length > 0)
@@ -134,6 +131,15 @@ export default function AccueilComptabilite() {
               onPress: () => ouvrir(l.route),
             })),
           }))}
+        directes={[
+          {
+            cle: fiscalite.cle,
+            titre: fiscalite.titre,
+            aide: fiscalite.aide,
+            icone: fiscalite.icone,
+            onPress: () => ouvrir(fiscalite.route),
+          },
+        ]}
       />
     </Screen>
   );

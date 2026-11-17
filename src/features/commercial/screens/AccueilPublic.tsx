@@ -5,6 +5,8 @@ import { lireArchiveCommercial, enregistrerEtapeAccueil } from '@/features/comme
 import { contratResponsabiliteCivile, etapesAccueilManquantes } from '@/features/commercial/services/accueilPublic';
 import { useAppSettings } from '@/features/settings/context/AppSettingsContext';
 import type { ArchiveCommercial } from '@/features/commercial/types';
+import { enregistrerDocumentIdentification, listDocumentsIdentification, supprimerDocumentIdentification } from '@/features/identification/repository';
+import type { DocumentIdentification } from '@/features/identification/types';
 import { ListeFichiers } from '@/features/fichiers/components/ListeFichiers';
 import { choisirFichiers, ouvrirPiece, rangerFichier, supprimerPiece } from '@/features/fichiers/services/pieces';
 import type { PieceJointe } from '@/features/fichiers/types';
@@ -16,6 +18,7 @@ import { Screen } from '@/shared/components/Screen';
 import { SectionDeroulante } from '@/shared/components/SectionDeroulante';
 import { ETAPE_ACCUEIL, ETAPES_ACCUEIL_OBLIGATOIRES } from '@/shared/constants/agritourisme';
 import { TYPES_FICHIERS_ACCEPTES } from '@/shared/constants/fichiers';
+import { NATURE_DOCUMENT_IDENTIFICATION } from '@/shared/constants/identification';
 import { commonStyles } from '@/shared/styles/commonStyles';
 import { TEXTES } from '@/shared/textes';
 import { todayISO } from '@/shared/utils/dates';
@@ -34,16 +37,21 @@ const ETAPES: string[] = Object.values(ETAPE_ACCUEIL).sort(
  */
 export default function AccueilPublic() {
   const [archive, setArchive] = useState<ArchiveCommercial | null>(null);
-  /** Les démarches déroulées : toutes sont enroulées à l'ouverture. */
-  const [ouvertes, setOuvertes] = useState<string[]>([]);
-  const basculer = (cle: string) => setOuvertes((courantes) => (courantes.includes(cle) ? courantes.filter((c) => c !== cle) : [...courantes, cle]));
+  /** La démarche déroulée : une seule à la fois ; toutes sont enroulées à l'ouverture. */
+  const [ouverte, setOuverte] = useState<string | null>(null);
+  const basculer = (cle: string) => setOuverte((actuelle) => (actuelle === cle ? null : cle));
+  /** Les documents d'identification : ceux du dossier d'une démarche sont ses pièces (rangées là, comme dans le cadre de l'atelier). */
+  const [documents, setDocuments] = useState<DocumentIdentification[]>([]);
   // L'assurance se lit dans les assurances (le contrat de responsabilité civile), et n'a pas de saisie ici.
   const { settings } = useAppSettings();
   const contratRC = contratResponsabiliteCivile(settings.exploitation?.contratsAssurance);
   const charger = useCallback(
     () =>
-      lireArchiveCommercial()
-        .then(setArchive)
+      Promise.all([lireArchiveCommercial(), listDocumentsIdentification()])
+        .then(([commercial, docs]) => {
+          setArchive(commercial);
+          setDocuments(docs);
+        })
         .catch(() => undefined),
     [],
   );
@@ -64,18 +72,31 @@ export default function AccueilPublic() {
     await enregistrerEtapeAccueil(e, modification);
     await charger();
   };
+  /** Un fichier ajouté à une démarche est un document d'identification de son dossier (il apparaît aussi dans Documents d'identification). */
   const ajouterFichiers = async (e: string) => {
     try {
-      const nouveaux: PieceJointe[] = [];
-      for (const choisi of await choisirFichiers(TYPES_FICHIERS_ACCEPTES, true)) nouveaux.push(await rangerFichier(choisi));
-      await maj(e, { fichiers: [...(etape(e).fichiers ?? []), ...nouveaux] });
+      for (const choisi of await choisirFichiers(TYPES_FICHIERS_ACCEPTES, true)) {
+        const piece = await rangerFichier(choisi);
+        await enregistrerDocumentIdentification({
+          titre: piece.nom.replace(/\.[^.]+$/, ''),
+          nature: NATURE_DOCUMENT_IDENTIFICATION[0],
+          date: todayISO(),
+          dossier: e,
+          fichiers: [piece],
+        });
+      }
+      await charger();
     } catch (erreur: unknown) {
       Alert.alert(erreur instanceof Error ? erreur.message : TEXTES.fichiers.erreurAjout);
     }
   };
   const retirerFichier = async (e: string, piece: PieceJointe) => {
+    const doc = documents.find((d) => d.fichiers?.some((f) => f.id === piece.id));
     await supprimerPiece(piece);
-    await maj(e, { fichiers: (etape(e).fichiers ?? []).filter((f) => f.id !== piece.id) });
+    if (doc) await supprimerDocumentIdentification(doc.id);
+    // Un fichier d'avant ce rangement, encore attaché à la démarche : il s'enlève de la démarche.
+    else await maj(e, { fichiers: (etape(e).fichiers ?? []).filter((f) => f.id !== piece.id) });
+    await charger();
   };
 
   return (
@@ -94,7 +115,7 @@ export default function AccueilPublic() {
             key={e}
             accordeon
             titre={`${textes.titre} · ${obligatoire ? T.obligatoire : T.facultatif}${donnees.fait ? ` · ${T.fait}` : ''}`}
-            ouverte={ouvertes.includes(e)}
+            ouverte={ouverte === e}
             onBasculer={() => basculer(e)}
             alerte={obligatoire && !donnees.fait}
             etat={!!donnees.fait}
@@ -145,7 +166,7 @@ export default function AccueilPublic() {
                   <ListeFichiers
                     titre={T.fichiers}
                     libelleAjout={T.ajouterFichier}
-                    pieces={donnees.fichiers ?? []}
+                    pieces={[...(donnees.fichiers ?? []), ...documents.filter((d) => d.dossier === e).flatMap((d) => d.fichiers ?? [])]}
                     onAjouter={() => ajouterFichiers(e)}
                     onRetirer={(piece) => retirerFichier(e, piece)}
                   />

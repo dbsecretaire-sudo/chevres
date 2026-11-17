@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { Card } from '@/shared/components/Card';
+import { ChampPaiement } from '@/features/comptabilite/components/ChampPaiement';
+import { ajouterMois } from '@/features/comptabilite/services/tresorerie';
+import { categorieClientDe, pasEncaisseeAffichee } from '@/shared/dictionnaire/categoriesClient';
 import { useFocusEffect, useLocalSearchParams, useNavigation } from 'expo-router';
 import { Screen } from '@/shared/components/Screen';
 import { DateField } from '@/shared/components/DateField';
@@ -29,9 +34,12 @@ import {
 import { ResumeEcriture } from '@/features/comptabilite/components/ecriture/ResumeEcriture';
 import { SelectModal } from '@/shared/components/SelectModal';
 import { lireArchiveCommercial } from '@/features/commercial/repository';
-import { commandeOuverte, totalCommande } from '@/features/commercial/services/commandes';
+import { commandeOuverte, totalCommande, totalLigne } from '@/features/commercial/services/commandes';
+import { tvaDuTtc } from '@/features/comptabilite/utils/tva';
 import type { Commande } from '@/features/commercial/types';
-import { elementsAFacturer, type ElementACommande } from '@/features/commercial/services/commandes';
+import { elementsAFacturer, estLigneDeViande, type ElementACommande } from '@/features/commercial/services/commandes';
+import { roleDeLaViande } from '@/features/stock/services/stock';
+import { lireArchiveStock } from '@/features/stock/repository';
 import { listTousLesAnimauxDeLEspece } from '@/features/cheptel/repository/chevres';
 import { reservesDeLaCommande } from '@/features/cheptel/services/reservations';
 import { etatCommunDesReservations } from '@/features/commercial/services/reservations';
@@ -42,7 +50,7 @@ import { useNouvelleEcriture } from '@/features/comptabilite/hooks/useNouvelleEc
 import type { CategorieDepense, CategorieRecette, TypeFacture } from '@/features/comptabilite/types';
 import { CATEGORIE_DEPENSE, CATEGORIE_RECETTE, OBJET_ASSURANCE, TYPE_FACTURE, VOLET_COOPERATIVE } from '@/shared/constants/comptabilite';
 import { toutesLesAnneesConnues } from '@/shared/storage/annees';
-import { currentYear, formatMontant } from '@/shared/utils/dates';
+import { currentYear, formatMontant, todayISO } from '@/shared/utils/dates';
 import { CATEGORIE_FOURNISSEUR } from '@/shared/constants/fournisseurs';
 import { categorieFournisseurDe } from '@/shared/dictionnaire/categoriesFournisseur';
 import { commonStyles } from '@/shared/styles/commonStyles';
@@ -71,6 +79,10 @@ export default function NouvelleFacture() {
     etat?: string;
     /** « vivants » : la vente d'un départ d'animaux vivants (liste des ventes ou assistant du lot) ; ses animaux et sa catégorie sont verrouillés. */
     depart?: string;
+    /** Le numéro de la facture à laquelle on ajoute ce produit (depuis la fiche de la facture). */
+    numero?: string;
+    /** Le document de la facture à laquelle on ajoute ce produit, quand elle n'a pas de numéro. */
+    groupe?: string;
     /** Un bon de commande à transformer en vente tout de suite (depuis la validation de la préparation). */
     commande?: string;
     /** Seulement ces lignes du bon (identifiants séparés par « ; ») : la facturation depuis les lots d'un produit. */
@@ -117,6 +129,8 @@ export default function NouvelleFacture() {
     params.etat,
     params.lot,
     params.depart === 'vivants',
+    params.numero,
+    params.groupe,
   );
   // La catégorie de dépense demandée par l'adresse (une catégorie connue) : elle se choisit d'office, et change quand l'adresse en demande une autre.
   const [depenseVue, setDepenseVue] = useState<string | undefined>(undefined);
@@ -202,6 +216,9 @@ export default function NouvelleFacture() {
    */
   const dernierEtape = e.type === TYPE_FACTURE.RECUE ? 3 : 2;
   const [etape, setEtape] = useState(params.etape === 'vente' ? 2 : 1);
+  /** La fenêtre de saisie d'un produit (vente de facture) : ouverte par « + » ou un appui sur une ligne ; d'office tant que la liste est vide. */
+  const [saisieOuverte, setSaisieOuverte] = useState(false);
+  const fenetreSaisie = e.listeProduits && saisieOuverte;
   // À partir de la deuxième étape, la flèche de l'en-tête disparaît : on revient par le bouton Précédent, comme sur la maquette.
   const navigation = useNavigation();
   useEffect(() => {
@@ -260,16 +277,63 @@ export default function NouvelleFacture() {
   useEffect(() => {
     if (!params.commande) return;
     Promise.all([lireArchiveCommercial(), listTousLesAnimauxDeLEspece()]).then(([archive, tous]) => {
+      // Les animaux réservés du bon se retrouvent dans cette liste : sans elle, ils ne s'affichent pas.
+      setAnimaux(tous);
       const bon = archive.commandes.find((c) => c.id === params.commande);
       if (bon) commencer(bon, tous, params.lignes ? params.lignes.split(';').filter(Boolean) : undefined);
     });
     // Une seule fois, à l'ouverture.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params.commande]);
-  const libelleElement = (el: ElementACommande): string =>
-    el.type === 'ligne'
-      ? `${el.ligne.quantite} × ${el.ligne.libelle}`
-      : TEXTES.comptabilite.nouvelleEcriture.animauxReserves(el.ids.length);
+  const libelleElement = (el: ElementACommande): string => {
+    if (el.type !== 'ligne') return TEXTES.comptabilite.nouvelleEcriture.animauxReserves(el.ids.length);
+    // Un animal vendu au kilo (cabri) : la quantité de la ligne est un poids en kilos, pas un nombre de pièces.
+    if (estLigneDeViande(el.ligne.article) && roleDeLaViande(el.ligne.article) !== undefined) {
+      const pieces = el.ligne.nombre ? `${el.ligne.nombre} × ` : '';
+      return `${pieces}${el.ligne.libelle} · ${el.ligne.quantite} kg`;
+    }
+    return `${el.ligne.quantite} × ${el.ligne.libelle}`;
+  };
+  /** Les n° des lots du stock, pour les afficher sur les produits du bon à saisir. */
+  const [numerosLots, setNumerosLots] = useState<Record<string, string>>({});
+  useEffect(() => {
+    lireArchiveStock()
+      .then((archive) => setNumerosLots(Object.fromEntries((archive.lots ?? []).map((lot) => [lot.id, lot.numero]))))
+      .catch(() => undefined);
+  }, []);
+  /**
+   * Les totaux de la facture : TTC (les prix sont TTC), la TVA de chaque produit à son taux, et le HTVA. Les produits saisis et
+   * ceux du bon qui restent à saisir (à leur prix de commande).
+   */
+  const lignesDeLaFacture: { ttc: number; taux: number }[] = [
+    ...e.produitsEnAttente.map((p) => ({ ttc: p.prix ?? 0, taux: p.tauxTva ?? 0 })),
+    ...e.elementsDeLaCommande.flatMap((el) =>
+      el.type === 'ligne'
+        ? [
+            {
+              ttc: totalLigne({ quantite: el.ligne.quantite, prixUnitaire: el.ligne.prixUnitaire }),
+              taux: e.tauxTvaDeLigne(el.ligne),
+            },
+          ]
+        : [],
+    ),
+  ];
+  const totauxDeLaFacture = (() => {
+    const ttc = lignesDeLaFacture.reduce((t, l) => t + l.ttc, 0);
+    const tva = lignesDeLaFacture.reduce((t, l) => t + tvaDuTtc(l.ttc, l.taux), 0);
+    return { ttc, tva, htva: ttc - tva };
+  })();
+  /** Les lots (n°) et les animaux (boucle) choisis pour un produit du bon. */
+  const detailElement = (el: ElementACommande): string => {
+    if (el.type !== 'ligne') return '';
+    const lots = (el.ligne.lotIds ?? []).map((id) => numerosLots[id]).filter((n): n is string => !!n);
+    // Pour une viande (au kilo), les boucles ne figurent pas sur le libellé : seuls les lots (produits) y restent.
+    const boucles =
+      roleDeLaViande(el.ligne.article) !== undefined
+        ? []
+        : (el.ligne.animalIds ?? []).map((id) => animaux.find((a) => a.id === id)?.numeroBoucle?.trim() || 'sans boucle');
+    return [...lots, ...boucles].join(' · ');
+  };
   // L'activité de l'écriture est l'animal de la capsule du haut : la page n'a plus son propre choix.
 
   /** La date de l'écriture : en tête de la première section (l'identification), pour un débit comme pour un crédit. */
@@ -328,6 +392,130 @@ export default function NouvelleFacture() {
               </Text>
             ) : null}
           </>
+        ) : e.listeProduits ? (
+          <>
+            <ResumeEcriture e={e} />
+            {/* La liste des produits de la facture : « + » en saisit un, un appui sur une ligne le modifie. */}
+            <Card style={commonStyles.gap6}>
+              <View style={commonStyles.rowBetweenTight}>
+                <Text style={commonStyles.cardTitle}>{TEXTES.comptabilite.nouvelleEcriture.produitsFacture}</Text>
+                <Pressable
+                  onPress={() => setSaisieOuverte(true)}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel={TEXTES.comptabilite.nouvelleEcriture.ajouterProduit}
+                >
+                  <Ionicons name="add-circle" size={30} color={colors.primary} />
+                </Pressable>
+              </View>
+              {e.produitsEnAttente.map((p, i) => (
+                <Pressable
+                  key={i}
+                  onPress={() => {
+                    e.modifierProduit(i);
+                    setSaisieOuverte(true);
+                  }}
+                  accessibilityRole="button"
+                >
+                  <View style={commonStyles.rowBetweenTight}>
+                    <Text style={commonStyles.line}>{p.libelle}</Text>
+                    <Text style={commonStyles.valueText}>{`${p.quantite} - ${formatMontant(p.prix ?? 0)} TTC`}</Text>
+                  </View>
+                </Pressable>
+              ))}
+              {/* Les éléments du bon pas encore saisis : un appui ouvre la fenêtre de ce produit. */}
+              {e.elementsDeLaCommande.map((el, i) => (
+                <Pressable
+                  key={`bon-${i}`}
+                  onPress={() => {
+                    e.choisirAFaire(i);
+                    setSaisieOuverte(true);
+                  }}
+                  accessibilityRole="button"
+                >
+                  <View style={commonStyles.rowBetweenTight}>
+                    <Text style={commonStyles.line}>
+                      {detailElement(el) ? `${libelleElement(el)} · ${detailElement(el)}` : libelleElement(el)}
+                    </Text>
+                    {el.type === 'ligne' ? (
+                      // Le prix de la ligne de commande : quantité (pièces, ou kilos pour un animal) - total TTC.
+                      <Text style={commonStyles.valueText}>
+                        {`${el.ligne.quantite} - ${formatMontant(
+                          totalLigne({ quantite: el.ligne.quantite, prixUnitaire: el.ligne.prixUnitaire }),
+                        )} TTC`}
+                      </Text>
+                    ) : (
+                      <Text style={commonStyles.note}>{TEXTES.comptabilite.nouvelleEcriture.aSaisir}</Text>
+                    )}
+                  </View>
+                </Pressable>
+              ))}
+              {/* Le total de la facture : les produits saisis, et ceux du bon qui restent à saisir (à leur prix de commande). */}
+              <View style={commonStyles.separateur} />
+              <View style={commonStyles.rowBetweenTight}>
+                <Text style={commonStyles.muted}>{TEXTES.comptabilite.nouvelleEcriture.totalHtva}</Text>
+                <Text style={commonStyles.muted}>{formatMontant(totauxDeLaFacture.htva)}</Text>
+              </View>
+              <View style={commonStyles.rowBetweenTight}>
+                <Text style={commonStyles.muted}>{TEXTES.comptabilite.nouvelleEcriture.tva}</Text>
+                <Text style={commonStyles.muted}>{formatMontant(totauxDeLaFacture.tva)}</Text>
+              </View>
+              <View style={commonStyles.rowBetweenTight}>
+                <Text style={commonStyles.cardTitle}>{TEXTES.comptabilite.nouvelleEcriture.totalFacture}</Text>
+                <Text style={commonStyles.cardTitle}>{formatMontant(totauxDeLaFacture.ttc)}</Text>
+              </View>
+              {/* Encaissé ou à encaisser : un seul choix pour toute la facture, appliqué à tous ses produits. */}
+              {pasEncaisseeAffichee(e.clientSelectionne ? categorieClientDe(e.clientSelectionne.categorie) : undefined) ? (
+                <ChampPaiement
+                  libellePayee="Encaissé"
+                  libelleAttente="À encaisser"
+                  enAttente={e.enAttente}
+                  onEnAttente={(attente) => {
+                    e.setEnAttente(attente);
+                    if (attente && !e.echeance) e.setEcheance(ajouterMois(todayISO(), 1));
+                  }}
+                  echeance={e.echeance}
+                  onEcheance={e.setEcheance}
+                />
+              ) : null}
+              <Text style={commonStyles.note}>
+                {e.produitsEnAttente.length > 0
+                  ? TEXTES.comptabilite.nouvelleEcriture.produitsAideSuite
+                  : TEXTES.comptabilite.nouvelleEcriture.produitsAidePremier}
+              </Text>
+            </Card>
+            {/* La saisie du produit, dans sa fenêtre : « Valider » le range dans la liste. */}
+            <Modal visible={fenetreSaisie} animationType="slide" onRequestClose={() => setSaisieOuverte(false)}>
+              <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }}>
+                <SectionRecetteVente e={e} />
+                <View style={commonStyles.row}>
+                  <Button
+                    style={commonStyles.flex1}
+                    variant="secondary"
+                    label={TEXTES.commun.general.annuler}
+                    onPress={() => {
+                      if (e.enEdition) e.annulerSaisie();
+                      setSaisieOuverte(false);
+                    }}
+                  />
+                  <Button
+                    style={commonStyles.flex1}
+                    label={TEXTES.comptabilite.nouvelleEcriture.valider}
+                    loading={e.enregistrement}
+                    onPress={async () => {
+                      if (await e.ajouterProduit()) setSaisieOuverte(false);
+                    }}
+                  />
+                </View>
+              </ScrollView>
+              <InfoModal
+                visible={!!e.erreur}
+                title={e.erreur?.titre ?? ''}
+                message={e.erreur?.message}
+                onClose={() => e.setErreur(null)}
+              />
+            </Modal>
+          </>
         ) : (
           <>
             <ResumeEcriture e={e} />
@@ -364,9 +552,10 @@ export default function NouvelleFacture() {
           </View>
         ) : (
           <>
+            {/* « Enregistrer » enregistre toute la facture (ses produits de la liste) d'un coup. */}
             <Button label={TEXTES.commun.general.enregistrer} onPress={() => e.enregistrer()} loading={e.enregistrement} />
             {/* Un départ verrouillé concerne ses seuls animaux : on n'en enchaîne pas une autre écriture. */}
-            {e.departVerrouille ? null : (
+            {e.departVerrouille || e.listeProduits ? null : (
               <Button
                 variant="secondary"
                 label={TEXTES.comptabilite.nouvelleEcriture.enregistrerEtAjouter}
@@ -413,7 +602,7 @@ export default function NouvelleFacture() {
         onClose={() => setPartie(null)}
       />
       <InfoModal
-        visible={!!e.erreur}
+        visible={!!e.erreur && !fenetreSaisie}
         title={e.erreur?.titre ?? ''}
         message={e.erreur?.message}
         onClose={() => e.setErreur(null)}
