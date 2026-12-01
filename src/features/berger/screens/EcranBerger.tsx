@@ -144,7 +144,8 @@ export default function EcranBerger() {
 
   const commencer = (but: But) => {
     setNumero('');
-    setEtape({ nom: 'scan', but });
+    // Plus de caméra : chaque action (scanner, naissance, soin, mouvement, décès) passe directement à la saisie du numéro de boucle.
+    setEtape({ nom: 'main', but });
   };
 
   return (
@@ -210,6 +211,14 @@ export default function EcranBerger() {
                 libelle={T.naissance}
                 onPress={() => commencer('naissance')}
                 icone={(c) => <Ionicons name="heart" size={30} color={c} />}
+              />
+              {/* Le répertoire des naissances : les chèvres qui ont mis bas ces six derniers mois, par numéro de boucle. */}
+              <TuileMaquette
+                variante="simple"
+                large
+                libelle="Répertoire des naissances"
+                onPress={() => router.push(ROUTES.FERME_REPERTOIRE_NAISSANCES as never)}
+                icone={(c) => <Ionicons name="list" size={30} color={c} />}
               />
               <TuileMaquette
                 variante="simple"

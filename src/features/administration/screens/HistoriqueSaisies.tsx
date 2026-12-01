@@ -11,6 +11,11 @@ import { ROUTES } from '@/shared/constants/routes';
 import { regrouperSaisies, saisieDuGroupe } from '@/features/administration/services/groupesDeSaisies';
 import { colors } from '@/shared/theme/colors';
 import { commonStyles } from '@/shared/styles/commonStyles';
+import { BlocListe, separationBloc } from '@/shared/components/BlocListe';
+import { useAppSettings } from '@/features/settings/context/AppSettingsContext';
+
+/** Le jaune de l'étiquette de boucle, comme dans la liste du cheptel. */
+const JAUNE_BOUCLE = '#E8C547';
 
 /** Une saisie décidée (validée ou refusée) : ce qu'elle était, et qui a décidé. */
 interface Decision {
@@ -113,11 +118,28 @@ export default function HistoriqueSaisies() {
     }, [charger]),
   );
 
-  // Chaque décision est indexée une fois ; la recherche garde celles qui contiennent tous les mots tapés (dans n'importe quel ordre).
-  const indexees = useMemo(() => decisions.map((d) => ({ d, texte: normaliser(texteDeRecherche(d)) })), [decisions]);
+  // L'année active seulement (« Tout » : toutes les années). Chaque décision est indexée une fois ; la recherche garde celles qui contiennent tous les mots tapés.
+  const { settings } = useAppSettings();
+  const dansLAnnee = useMemo(
+    () => (settings.toutesAnnees ? decisions : decisions.filter((d) => d.decide_le.slice(0, 4) === String(settings.anneeActive))),
+    [decisions, settings.toutesAnnees, settings.anneeActive],
+  );
+  const indexees = useMemo(() => dansLAnnee.map((d) => ({ d, texte: normaliser(texteDeRecherche(d)) })), [dansLAnnee]);
   const mots = normaliser(recherche).trim().split(/\s+/).filter(Boolean);
   const trouvees = indexees.filter(({ texte }) => mots.every((mot) => texte.includes(mot))).map(({ d }) => d);
-  const nombre = mots.length ? trouvees.length : decisions.length;
+  const nombre = mots.length ? trouvees.length : dansLAnnee.length;
+  // Les naissances d'abord, par numéro de boucle de la mère (2 avant 10) ; puis les autres saisies, les plus récentes d'abord.
+  const lignesHistorique = regrouperSaisies(trouvees.map((d) => ({ ...d, cree_le: d.decide_le })))
+    .map((membres) => {
+      const d = saisieDuGroupe(membres);
+      return { d, mere: naissanceDeLaSaisie(d.actuel, d.contenu)?.mere };
+    })
+    .sort((a, b) => {
+      if (a.mere && b.mere) return a.mere.localeCompare(b.mere, 'fr', { numeric: true });
+      if (a.mere) return -1;
+      if (b.mere) return 1;
+      return b.d.decide_le.localeCompare(a.d.decide_le);
+    });
   const router = useRouter();
 
   /** Ouvre la fiche de la mère (la chèvre de la naissance) : sa flèche de retour ramène à l'historique. */
@@ -154,61 +176,57 @@ export default function HistoriqueSaisies() {
       <Text style={commonStyles.muted}>
         {nombre} {mots.length ? (nombre > 1 ? 'résultats' : 'résultat') : nombre > 1 ? 'saisies décidées' : 'saisie décidée'}
       </Text>
-      {decisions.length === 0 ? <Text style={commonStyles.muted}>Aucune saisie décidée pour l’instant.</Text> : null}
-      {mots.length > 0 && decisions.length > 0 && trouvees.length === 0 ? (
+      {dansLAnnee.length === 0 ? <Text style={commonStyles.muted}>Aucune saisie décidée pour cette année.</Text> : null}
+      {mots.length > 0 && dansLAnnee.length > 0 && trouvees.length === 0 ? (
         <Text style={commonStyles.muted}>Aucune saisie ne correspond à cette recherche.</Text>
       ) : null}
-      {/* Les jumeaux d'un même envoi ne font qu'une carte (leur sexe s'additionne). */}
-      {regrouperSaisies(trouvees.map((d) => ({ ...d, cree_le: d.decide_le }))).map((membres) => {
-        const d = saisieDuGroupe(membres);
-        return (
-        <Pressable
-          key={d.id}
-          accessibilityRole="button"
-          onPress={() => setDetail(versDetail(d))}
-          style={{
-            backgroundColor: colors.surface,
-            borderRadius: 14,
-            borderWidth: 1,
-            borderColor: colors.border,
-            padding: 14,
-            gap: 6,
-          }}
-        >
-          <Text style={{ fontWeight: '700', color: colors.text }}>{libelleZone(d.zone)}</Text>
-          {/* Une naissance se lit par sa mère, sa date et son sexe ; les autres saisies gardent leur décision et leur date. */}
-          {lignesDeNaissance(d.actuel, d.contenu) ? (
-            (lignesDeNaissance(d.actuel, d.contenu) ?? []).map((ligne, i) => (
-              <View key={ligne.libelle} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                <Text style={{ color: colors.text, flex: 1 }}>
-                  {ligne.libelle} : {ligne.valeur}
-                </Text>
-                {/* Le bouton « Fiche » de la mère, à droite de la ligne de la boucle. */}
-                {i === 0 && naissanceDeLaSaisie(d.actuel, d.contenu) ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => ouvrirFicheMere(naissanceDeLaSaisie(d.actuel, d.contenu)?.mere ?? '')}
-                    style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 10, paddingVertical: 4, paddingHorizontal: 10 }}
-                  >
-                    <Text style={{ color: colors.text, fontWeight: '600' }}>Fiche {naissanceDeLaSaisie(d.actuel, d.contenu)?.mere}</Text>
-                  </Pressable>
-                ) : null}
-              </View>
-            ))
-          ) : (
-            <>
-              <Text style={{ color: colors.text }}>
-                {LIBELLE_DECISION[d.decision]} par {d.decide_par} · saisie de {d.auteur}
-              </Text>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                <Text style={commonStyles.muted}>{d.decide_le}</Text>
-                <Text style={commonStyles.muted}>{d.identifiant}</Text>
-              </View>
-            </>
-          )}
-        </Pressable>
-        );
-      })}
+      {/* Une ligne par saisie, comme la liste du cheptel : l'étiquette jaune porte la boucle de la mère (une naissance). Les jumeaux d'un envoi ne font qu'une ligne. */}
+      <BlocListe>
+        {lignesHistorique.map(({ d, mere }, i) => {
+          const lignes = lignesDeNaissance(d.actuel, d.contenu);
+          const sexe = lignes?.find((l) => l.libelle === 'Sexe')?.valeur;
+          const date = lignes?.find((l) => l.libelle === 'Date de naissance')?.valeur;
+          return (
+            <View key={d.id} style={[{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 }, i > 0 && separationBloc]}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setDetail(versDetail(d))}
+                style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 }}
+              >
+                {mere ? (
+                  <View style={{ backgroundColor: JAUNE_BOUCLE, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4 }}>
+                    <Text style={{ fontWeight: '800', color: colors.text }}>{mere}</Text>
+                  </View>
+                ) : (
+                  <View style={{ backgroundColor: colors.border, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4 }}>
+                    <Text style={{ fontWeight: '700', color: colors.text }}>{LIBELLE_DECISION[d.decision]}</Text>
+                  </View>
+                )}
+                <View style={{ flex: 1 }}>
+                  {mere ? (
+                    <Text style={{ color: colors.textMuted }}>{`${sexe ?? ''}${date ? ` · ${date}` : ''}`}</Text>
+                  ) : (
+                    <>
+                      <Text style={{ color: colors.text, fontWeight: '600' }}>{libelleZone(d.zone)}</Text>
+                      <Text style={commonStyles.muted}>{`saisie de ${d.auteur} · ${d.decide_le}`}</Text>
+                    </>
+                  )}
+                </View>
+              </Pressable>
+              {/* La fiche de la mère, à droite de la ligne. */}
+              {mere ? (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => ouvrirFicheMere(mere)}
+                  style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 10, paddingVertical: 4, paddingHorizontal: 10 }}
+                >
+                  <Text style={{ color: colors.text, fontWeight: '600' }}>Fiche {mere}</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          );
+        })}
+      </BlocListe>
       {detail ? <DetailDeLaSaisie attente={detail} onFermer={() => setDetail(null)} /> : null}
     </ScrollView>
   );

@@ -35,15 +35,16 @@ describe('écrans terrain des zones de l’accueil', () => {
     }
   });
 
-  it('le troupeau montre les six tuiles de la maquette, dans l’ordre ; le cheptel donne le nombre d’animaux, et le délai d’attente se signale en rouge', () => {
+  it('le troupeau montre ses tuiles dans l’ordre (le répertoire des naissances, du mode simple, après la naissance) ; le cheptel donne le nombre d’animaux, et le délai d’attente se signale en rouge', () => {
     const propre = tuilesDuTerrain('troupeau', comptes());
-    // Les cinq tuiles du troupeau, puis « Gestion » (la dernière tuile), puis ses menus (réglages, bilan, lots, lait).
-    expect(propre.slice(0, 6).map((t) => t.cle)).toEqual(['scanner', 'naissance', 'traitement', 'deces', 'cheptel', 'gestion']);
-    expect(propre.slice(0, 6).some((t) => t.ligne)).toBe(false);
-    expect(propre.slice(6, 8).map((t) => t.titre)).toEqual(['Réglages du cheptel', 'Bilan annuel']);
-    expect(propre.slice(6).every((t) => t.ligne)).toBe(true);
-    expect(propre[6]).toMatchObject({ route: ROUTES.CHEPTEL_REGLAGES });
-    expect(propre[7]).toMatchObject({ route: ROUTES.CHEPTEL_BILAN });
+    // Les tuiles du troupeau, puis « Gestion » (la dernière tuile), puis ses menus (réglages, bilan, lots, lait).
+    expect(propre.slice(0, 7).map((t) => t.cle)).toEqual(['scanner', 'naissance', 'repertoire', 'traitement', 'deces', 'cheptel', 'gestion']);
+    expect(propre.slice(0, 7).some((t) => t.ligne)).toBe(false);
+    expect(propre.find((t) => t.cle === 'repertoire')).toMatchObject({ simpleSeulement: true });
+    expect(propre.slice(7, 9).map((t) => t.titre)).toEqual(['Réglages du cheptel', 'Bilan annuel']);
+    expect(propre.slice(7).every((t) => t.ligne)).toBe(true);
+    expect(propre[7]).toMatchObject({ route: ROUTES.CHEPTEL_REGLAGES });
+    expect(propre[8]).toMatchObject({ route: ROUTES.CHEPTEL_BILAN });
     expect(propre.find((t) => t.cle === 'cheptel')).toMatchObject({ nombre: 236, alerte: false });
     expect(propre.find((t) => t.cle === 'traitement')?.nombre).toBeUndefined();
     const alertes = tuilesDuTerrain('troupeau', comptes({ delais: 3 }));

@@ -2,7 +2,6 @@ import { useState, type ReactNode } from 'react';
 import { Alert, Modal, ScrollView, Text, TextInput, View } from 'react-native';
 import { Button } from '@/shared/components/Button';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { ScannerBoucleModal } from '@/features/cheptel/components/ScannerBoucleModal';
 import { listTousLesAnimauxDeLEspece } from '@/features/cheptel/repository/chevres';
 import { STATUT_CHEVRE } from '@/shared/constants/cheptel';
 import { ROUTES } from '@/shared/constants/routes';
@@ -37,7 +36,7 @@ const TUILE_PRINCIPALE: Partial<Record<ZoneTerrain, string>> = {
 
 /** Les tuiles mises en tête de chaque zone, dans cet ordre ; les autres suivent. Toutes les tuiles de la zone sont toujours affichées. */
 const TUILES_EN_TETE: Partial<Record<ZoneTerrain, string[]>> = {
-  troupeau: ['cheptel', 'scanner', 'naissance', 'traitement', 'deces'],
+  troupeau: ['cheptel', 'scanner', 'naissance', 'repertoire', 'traitement', 'deces'],
   atelier: ['fabriquer', 'scanLot', 'lait', 'stock', 'recettes', 'lots'],
 };
 
@@ -45,14 +44,23 @@ const TUILES_EN_TETE: Partial<Record<ZoneTerrain, string[]>> = {
  * Les grandes tuiles d'une zone, avec le chiffre utile de chacune. Sert à l'écran terrain (une page ouverte d'un appui sur la zone) et, sur le téléphone,
  * à l'accueil des onglets Chèvres et Atelier, comme sur la maquette.
  */
-export function GrilleTerrain({ zone, enTete, remplir = false }: { zone: ZoneTerrain; enTete?: ReactNode; remplir?: boolean }) {
+export function GrilleTerrain({
+  zone,
+  enTete,
+  remplir = false,
+  simple = false,
+}: {
+  zone: ZoneTerrain;
+  enTete?: ReactNode;
+  remplir?: boolean;
+  /** La page Chèvres du mode normal : elle montre aussi les tuiles du mode simple seulement. */
+  simple?: boolean;
+}) {
   // La place que la grille peut prendre, mesurée à l'écran (pour que les tuiles s'y ajustent).
   const [hauteur, setHauteur] = useState(0);
   const ouvrir = useOuvrir();
   const router = useRouter();
-  // « Scanner une chèvre » lit la boucle avec la caméra, puis ouvre la fiche de l'animal vivant qui la porte (et non la liste du cheptel).
-  const [scanOuvert, setScanOuvert] = useState(false);
-  // « Écrire le numéro de boucle » : la photo se ferme, et on tape le numéro (il ouvre la même fiche que le scan).
+  // « Scanner une chèvre » ne se fait plus à la caméra : on tape le numéro de boucle, et il ouvre la fiche de l'animal vivant qui le porte.
   const [saisieOuverte, setSaisieOuverte] = useState(false);
   const [numeroSaisi, setNumeroSaisi] = useState('');
   // Les Chèvres : « Gestion » et « Soin / traitement » déroulent, en bas de la page, leurs menus ; un seul reste déroulé à la fois.
@@ -62,7 +70,7 @@ export function GrilleTerrain({ zone, enTete, remplir = false }: { zone: ZoneTer
     if (t.cle === 'gestion') return basculer('gestion');
     if (t.cle === 'traitement') return basculer('sante');
     if (t.cle === 'lots') return basculer('lots');
-    if (t.cle === 'scanner') return setScanOuvert(true);
+    if (t.cle === 'scanner') return setSaisieOuverte(true);
     return ouvrir(t.route);
   };
   const trouverLaChevre = async (numero: string) => {
@@ -88,7 +96,7 @@ export function GrilleTerrain({ zone, enTete, remplir = false }: { zone: ZoneTer
     stockNegatif: f.stockNegatif,
     visitesAVenir: f.agritourisme.aVenir,
   };
-  const toutes = tuilesDuTerrain(zone, comptes);
+  const toutes = tuilesDuTerrain(zone, comptes).filter((t) => !t.simpleSeulement || simple);
   // « Fabriquer » : les quatre produits en grandes tuiles à pastille, pour que la page ne paraisse pas vide.
   const grandes = zone === 'fabriquer';
   const ordre = TUILES_EN_TETE[zone];
@@ -193,17 +201,6 @@ export function GrilleTerrain({ zone, enTete, remplir = false }: { zone: ZoneTer
           {gestionAffichee}
         </ScrollView>
       )}
-      <ScannerBoucleModal
-        visible={scanOuvert}
-        onClose={() => setScanOuvert(false)}
-        onDetected={(numero) => {
-          void trouverLaChevre(numero);
-        }}
-        onEcrire={() => {
-          setScanOuvert(false);
-          setSaisieOuverte(true);
-        }}
-      />
       <Modal visible={saisieOuverte} transparent animationType="fade" onRequestClose={() => setSaisieOuverte(false)}>
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.35)', justifyContent: 'center', padding: 20 }}>
           <View style={{ backgroundColor: colors.surface, borderRadius: 16, padding: 16, gap: 12 }}>
@@ -243,7 +240,7 @@ export default function EcranTerrain() {
   return (
     <>
       <Stack.Screen options={{ title: titreDuTerrain(zone) }} />
-      <GrilleTerrain zone={zone} />
+      <GrilleTerrain zone={zone} simple />
     </>
   );
 }

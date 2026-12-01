@@ -6,6 +6,7 @@ import { animauxDuTroupeau } from '@/features/berger/services/saisies';
 import { chiffresCheptel, filtrerCheptel, type FiltreCheptel } from '@/features/berger/services/cheptelSimple';
 import { colors } from '@/shared/theme/colors';
 import { commonStyles } from '@/shared/styles/commonStyles';
+import { BlocListe, separationBloc } from '@/shared/components/BlocListe';
 import { TEXTES } from '@/shared/textes';
 import { todayISO, yearOf } from '@/shared/utils/dates';
 
@@ -63,31 +64,25 @@ export function CheptelSimple({ onOuvrir }: Props) {
 
       {liste.length === 0 ? <Text style={commonStyles.muted}>{T.cheptelAucun}</Text> : null}
 
-      {liste.map((animal) => (
-        <Pressable
-          key={animal.id}
-          accessibilityRole="button"
-          onPress={() => onOuvrir(animal)}
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 12,
-            backgroundColor: colors.surface,
-            borderRadius: 14,
-            borderWidth: 1,
-            borderColor: colors.border,
-            padding: 12,
-          }}
-        >
-          <View style={{ backgroundColor: COULEUR_BOUCLE, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 }}>
-            <Text style={{ fontWeight: '800', color: colors.text }}>{(animal.numeroBoucle ?? '').trim() || T.ficheSansBoucle}</Text>
-          </View>
-          <Text style={commonStyles.muted}>
-            {T.ficheSexe(animal.sexe === 'F')}
-            {animal.dateNaissance ? ` · ${T.ficheNee(animal.dateNaissance)}` : ''}
-          </Text>
-        </Pressable>
-      ))}
+      {/* Les animaux forment un seul bloc blanc, sans espace entre les lignes : un fin trait les sépare (comme la liste du cheptel). */}
+      <BlocListe>
+        {liste.map((animal, i) => (
+          <Pressable
+            key={animal.id}
+            accessibilityRole="button"
+            onPress={() => onOuvrir(animal)}
+            style={[{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 }, i > 0 && separationBloc]}
+          >
+            <View style={{ backgroundColor: COULEUR_BOUCLE, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 }}>
+              <Text style={{ fontWeight: '800', color: colors.text }}>{(animal.numeroBoucle ?? '').trim() || T.ficheSansBoucle}</Text>
+            </View>
+            <Text style={commonStyles.muted}>
+              {T.ficheSexe(animal.sexe === 'F')}
+              {animal.dateNaissance ? ` · ${T.ficheNee(animal.dateNaissance)}` : ''}
+            </Text>
+          </Pressable>
+        ))}
+      </BlocListe>
     </ScrollView>
   );
 }

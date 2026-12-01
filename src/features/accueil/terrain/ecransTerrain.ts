@@ -31,6 +31,8 @@ export interface TuileTerrain {
   ligne?: boolean;
   /** Le menu titré où range la ligne (« Gestion » par défaut) : Lots, Réglementation, Partenaires, Bilans, Argent… */
   groupe?: string;
+  /** Une tuile du mode simple seulement : la page Chèvres du mode normal la montre, les grilles du mode avancé et ses menus non. */
+  simpleSeulement?: boolean;
   /** Le nombre de pages que la tuile déroulée ouvre : écrit sous son titre (Gestion, Soin / traitement, Lots). */
   pages?: number;
 }
@@ -86,6 +88,8 @@ export function tuilesDuTerrain(zone: ZoneTerrain, c: ComptesTerrain): TuileTerr
         { cle: 'scanner', titre: T.scanner, icone: 'scan', route: ROUTES.CHEPTEL_LISTE },
         { cle: 'naissance', titre: T.naissance, icone: 'heart', route: ROUTES.CHEPTEL_NAISSANCES, ...avec(c.naissances) },
         // La tuile des soins porte l'aliment par animal et par jour, en ligne sous le titre.
+        // Le répertoire des naissances : une tuile large, sous Naissance (les mères des six derniers mois, par numéro de boucle).
+        { cle: 'repertoire', titre: 'Répertoire des naissances', icone: 'list-outline', route: ROUTES.FERME_REPERTOIRE_NAISSANCES, large: true, simpleSeulement: true },
         {
           cle: 'traitement',
           titre: T.traitement,

@@ -29,6 +29,7 @@ export default function FermeLayout() {
       <Stack.Screen name="atelier" options={{ headerShown: false }} />
       <Stack.Screen name="naissances" options={{ title: TEXTES.navigation.layout.naissances }} />
       <Stack.Screen name="historique" options={{ title: 'Décès' }} />
+      <Stack.Screen name="repertoire-naissances" options={{ title: 'Répertoire des naissances' }} />
       <Stack.Screen name="atelier/terrain" options={{ title: TEXTES.accueil.ferme.terrain.titres.troupeau }} />
       <Stack.Screen name="atelier/scan-lot-simple" options={{ title: TEXTES.accueil.ferme.terrain.tuiles.scanLot }} />
       <Stack.Screen name="atelier/lait-du-jour" options={{ title: TEXTES.stock.laitJour.ajouter }} />

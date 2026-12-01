@@ -57,6 +57,8 @@ export const ROUTES = {
   /** Les naissances (les mises bas, portée par portée) et les sorties (mortes, vendues, abattoir). */
   CHEPTEL_NAISSANCES: '/ferme/naissances',
   CHEPTEL_HISTORIQUE: '/ferme/historique',
+  /** Le répertoire des naissances (mode simple) : les chèvres qui ont mis bas ces six derniers mois, par numéro de boucle. */
+  FERME_REPERTOIRE_NAISSANCES: '/ferme/repertoire-naissances',
   /** Le dossier PAC : suivi des mouvements, bordereaux de perte, recensement, déclaration d'estive. */
   CHEPTEL_DOSSIER_PAC: '/accueil/dossier-pac',
   /** La bibliothèque des documents générés ; `bibliothequeDepuis` l'ouvre depuis un écran (la flèche de retour y revient). */

@@ -113,7 +113,7 @@ export function menusDeLaFenetre(): DefinitionMenu[] {
       { label: 'Accueil des chèvres', route: ROUTES.CHEPTEL },
       // Les rubriques du « Plus » (réglementation, argent…) restent dans Plus, pas sous les chèvres.
       ...tuilesDuTerrain('troupeau', COMPTES_VIDES)
-        .filter((t) => !t.cle.startsWith('plus-'))
+        .filter((t) => !t.cle.startsWith('plus-') && !t.simpleSeulement)
         .map((t) => ({ label: t.titre, route: t.route })),
       separateur('Suivi'),
       ...groupesCheptel(especeDuSuivi(especeCourante())).flatMap((groupe) => [
