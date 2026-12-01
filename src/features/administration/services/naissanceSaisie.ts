@@ -20,12 +20,20 @@ function sexeDe(valeur: unknown): 'M' | 'F' | undefined {
  * La naissance d'une saisie : ses nouveaux animaux (qui ne sont pas encore dans la fiche actuelle) nés d'une mère, et qui ne sont pas des achats.
  * Rend undefined quand la saisie n'est pas une naissance.
  */
-export function naissanceDeLaSaisie(actuel: unknown, contenu: unknown): NaissanceSaisie | undefined {
-  if (!Array.isArray(contenu)) return undefined;
+/**
+ * Les éléments qu'une saisie ajoute. Une liste (un cheptel) : ceux qui ne sont pas encore dans la liste actuelle. Une fiche seule (une
+ * naissance se saisit ainsi) : elle-même, si la fiche n'existe pas encore sur le serveur.
+ */
+export function elementsNouveaux(actuel: unknown, contenu: unknown): Record<string, unknown>[] {
+  if (contenu === null || typeof contenu !== 'object') return [];
+  if (!Array.isArray(contenu)) return actuel === null || actuel === undefined ? [contenu as Record<string, unknown>] : [];
   const existants = new Set(Array.isArray(actuel) ? actuel.map((a) => (a as { id?: unknown }).id) : []);
-  const nouveaux = (contenu as Record<string, unknown>[]).filter(
+  return (contenu as Record<string, unknown>[]).filter((e) => !existants.has(e.id));
+}
+
+export function naissanceDeLaSaisie(actuel: unknown, contenu: unknown): NaissanceSaisie | undefined {
+  const nouveaux = elementsNouveaux(actuel, contenu).filter(
     (e) =>
-      !existants.has(e.id) &&
       typeof e.mereNumeroBoucle === 'string' &&
       e.mereNumeroBoucle.trim() !== '' &&
       !(typeof e.dateEntree === 'string' && e.dateEntree !== ''),

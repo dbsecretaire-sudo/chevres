@@ -1,4 +1,5 @@
 import { formatDateFR } from '@/shared/utils/dates';
+import { elementsNouveaux } from '@/features/administration/services/naissanceSaisie';
 
 /** Une alerte de mise bas ne se déclenche que si la mère a mis bas dans ces six mois qui précèdent l'enregistrement de la saisie. */
 export const MOIS_ALERTE_MISE_BAS = 6;
@@ -33,11 +34,8 @@ export function alertesMiseBas(
   creeLe: string,
   misesBas: Record<string, string[]>,
 ): string[] {
-  if (!Array.isArray(contenu)) return [];
-  const existants = new Set(Array.isArray(actuel) ? actuel.map((a) => (a as { id?: unknown }).id) : []);
   const meres = new Set<string>();
-  for (const element of contenu as { id?: unknown; mereNumeroBoucle?: unknown }[]) {
-    if (existants.has(element.id)) continue;
+  for (const element of elementsNouveaux(actuel, contenu)) {
     if (typeof element.mereNumeroBoucle === 'string' && element.mereNumeroBoucle.trim()) {
       meres.add(element.mereNumeroBoucle.trim());
     }

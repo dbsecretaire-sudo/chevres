@@ -37,6 +37,18 @@ describe('naissanceDeLaSaisie', () => {
   });
 });
 
+describe('naissance saisie comme une fiche seule', () => {
+  const fiche = { id: 'f1', mereNumeroBoucle: '50106', dateNaissance: '2026-11-30', sexe: 'M', espece: 'chevres' };
+
+  it('reconnaît une naissance nouvelle, fiche seule, sans fiche actuelle', () => {
+    expect(naissanceDeLaSaisie(null, fiche)).toEqual({ mere: '50106', dates: ['2026-11-30'], males: 1, femelles: 0 });
+  });
+
+  it('ne reconnaît rien quand la fiche existe déjà sur le serveur', () => {
+    expect(naissanceDeLaSaisie({ id: 'f1' }, fiche)).toBeUndefined();
+  });
+});
+
 describe('lignesDeNaissance', () => {
   it('donne boucle de la mère, date et sexe', () => {
     expect(lignesDeNaissance(null, [naissance('a', 'M')])).toEqual([
