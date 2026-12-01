@@ -4,6 +4,7 @@ import { useFocusEffect } from 'expo-router';
 import { appeler, exploitationDeLaConnexion, lireConnexion } from '@/features/sync/synchronisation';
 import { DetailDeLaSaisie, type SaisieAffichee } from '@/features/administration/components/DetailDeLaSaisie';
 import { libelleZone, resumerSaisie } from '@/features/administration/services/resumeSaisie';
+import { lignesDeNaissance } from '@/features/administration/services/naissanceSaisie';
 import { colors } from '@/shared/theme/colors';
 import { commonStyles } from '@/shared/styles/commonStyles';
 
@@ -156,13 +157,24 @@ export default function HistoriqueSaisies() {
           }}
         >
           <Text style={{ fontWeight: '700', color: colors.text }}>{libelleZone(d.zone)}</Text>
-          <Text style={{ color: colors.text }}>
-            {LIBELLE_DECISION[d.decision]} par {d.decide_par} · saisie de {d.auteur}
-          </Text>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <Text style={commonStyles.muted}>{d.decide_le}</Text>
-            <Text style={commonStyles.muted}>{d.identifiant}</Text>
-          </View>
+          {/* Une naissance se lit par sa mère, sa date et son sexe ; les autres saisies gardent leur décision et leur date. */}
+          {lignesDeNaissance(d.actuel, d.contenu) ? (
+            (lignesDeNaissance(d.actuel, d.contenu) ?? []).map((ligne) => (
+              <Text key={ligne.libelle} style={{ color: colors.text }}>
+                {ligne.libelle} : {ligne.valeur}
+              </Text>
+            ))
+          ) : (
+            <>
+              <Text style={{ color: colors.text }}>
+                {LIBELLE_DECISION[d.decision]} par {d.decide_par} · saisie de {d.auteur}
+              </Text>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                <Text style={commonStyles.muted}>{d.decide_le}</Text>
+                <Text style={commonStyles.muted}>{d.identifiant}</Text>
+              </View>
+            </>
+          )}
         </Pressable>
       ))}
       {detail ? <DetailDeLaSaisie attente={detail} onFermer={() => setDetail(null)} /> : null}

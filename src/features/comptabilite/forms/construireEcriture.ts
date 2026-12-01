@@ -66,6 +66,7 @@ import { nomComplet } from '@/shared/utils/personne';
 import { estDateISO } from '@/shared/utils/dates';
 import { parseDecimal, totalMontants } from '@/shared/utils/nombres';
 import { TEXTES } from '@/shared/textes';
+import { LABEL_TYPE_AIDE } from '@/shared/textes/libelles';
 
 /** Toutes les valeurs saisies dans le formulaire « Nouvelle écriture » (tout en texte, converti ici). */
 interface SaisieEcriture {
@@ -430,7 +431,12 @@ function construireFacture(s: SaisieEcriture): ResultatSaisie {
       date: s.date,
       type: s.type,
       tiers: tiersFinal,
-      description: s.description.trim(),
+      // Une aide n'a pas de libellé saisi : sa ligne porte son type (DPB, ICHN…), ou son type libre.
+      description: estAide
+        ? s.typeAide === TYPE_AIDE.AUTRE
+          ? s.typeAideLibre.trim() || LABEL_TYPE_AIDE[TYPE_AIDE.AUTRE]
+          : LABEL_TYPE_AIDE[s.typeAide]
+        : s.description.trim(),
       montant: montantFinal,
       // Offerte : le montant sans détail est offert, ou au moins une ligne l'est.
       offert:

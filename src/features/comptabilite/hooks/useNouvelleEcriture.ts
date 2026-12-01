@@ -98,6 +98,7 @@ import {
 import { ACTIVITE_COMMUNE } from '@/shared/constants/etablissements';
 import { especeCourante } from '@/shared/dictionnaire/animaux';
 import { parseDecimal, totalMontants } from '@/shared/utils/nombres';
+import { nomComplet } from '@/shared/utils/personne';
 import {
   CATEGORIE_DEPENSE,
   CATEGORIE_RECETTE,
@@ -106,6 +107,7 @@ import {
   POURCENTAGE_MIN,
   TAUX_TVA_ACHAT_DEFAUT,
   TAUX_TVA_CARBURANT,
+  ORGANISME_PAYEUR_AIDE,
   TYPE_AIDE,
   TYPE_ALIMENT,
   TYPE_FACTURE,
@@ -506,9 +508,17 @@ export function useNouvelleEcriture(
     }
   };
 
+  /** L'organisme payeur de ce type d'aide (ASP, ODARC…), s'il est parmi les contacts : il se propose d'office. */
+  const payeurDeLAide = (v: TypeAide) => {
+    const sigle = ORGANISME_PAYEUR_AIDE[v];
+    return sigle ? clients.find((c) => nomComplet(c).toUpperCase().split(/\s+/).includes(sigle)) : undefined;
+  };
+
   const changerTypeAide = (v: TypeAide) => {
     setTypeAide(v);
     setTauxImpositionLibre(String(v === TYPE_AIDE.AUTRE ? POURCENTAGE_MIN : tauxImpositionDeLAide(v)));
+    const payeur = payeurDeLAide(v);
+    if (payeur) choisirClient(payeur.id);
   };
 
   const changerCategorieRecette = (v: CategorieRecette) => {
@@ -520,6 +530,11 @@ export function useNouvelleEcriture(
       setPrecision('');
       setAnimaux([]);
       setJeune(undefined);
+    }
+    // Une aide se paie par son organisme : celui de son type se propose d'office, s'il n'y a pas encore de client.
+    if (v === CATEGORIE_RECETTE.AIDE && !clientId) {
+      const payeur = payeurDeLAide(typeAide);
+      if (payeur) choisirClient(payeur.id);
     }
     if (estCategorieVente(v)) {
       setTauxTvaVente(String(tauxTvaDeLaVente(v)));

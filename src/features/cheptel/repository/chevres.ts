@@ -130,6 +130,17 @@ export async function dernieresMisesBasParMere(): Promise<Record<string, string>
   return resultat;
 }
 
+/** Pour chaque mère (n° de boucle) de l'espèce courante, les dates de toutes ses mises bas connues (une date par naissance). */
+export async function datesDesMisesBasParMere(): Promise<Record<string, string[]>> {
+  const all = deEspeceCourante(await loadAllYears(CATEGORIE_STOCKAGE.CHEPTEL));
+  const resultat: Record<string, string[]> = {};
+  for (const c of all) {
+    if (!c.mereNumeroBoucle || !c.dateNaissance) continue;
+    (resultat[c.mereNumeroBoucle] ??= []).push(c.dateNaissance);
+  }
+  return resultat;
+}
+
 /** Les mises bas de la saison de l'année, par mère de l'espèce courante (voir misesBasDeLaSaison). */
 export async function chargerMisesBasDeLaSaison(annee: number): Promise<Record<string, MisesBasDeLaSaison>> {
   return misesBasDeLaSaison(deEspeceCourante(await loadAllYears(CATEGORIE_STOCKAGE.CHEPTEL)), annee);

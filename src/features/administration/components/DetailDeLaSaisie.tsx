@@ -20,7 +20,16 @@ function texteChamp(champ: ChampDetail): string {
 }
 
 /** Toutes les informations d'une saisie d'utilisateur, dans une fenêtre : chaque élément, avec ce qui change. */
-export function DetailDeLaSaisie({ attente, onFermer }: { attente: SaisieAffichee; onFermer: () => void }) {
+export function DetailDeLaSaisie({
+  attente,
+  onFermer,
+  avertissements = [],
+}: {
+  attente: SaisieAffichee;
+  onFermer: () => void;
+  /** Les alertes de la saisie (une mère qui a déjà mis bas récemment), en orange sous son auteur. */
+  avertissements?: string[];
+}) {
   const blocs = detaillerSaisie(attente.actuel, attente.contenu);
   return (
     <Modal transparent animationType="fade" visible onRequestClose={onFermer}>
@@ -30,6 +39,11 @@ export function DetailDeLaSaisie({ attente, onFermer }: { attente: SaisieAffiche
           <Text style={commonStyles.muted}>
             {attente.auteur} · {attente.cree_le}
           </Text>
+          {avertissements.map((alerte) => (
+            <Text key={alerte} style={{ color: colors.warning, fontWeight: '600' }}>
+              {alerte}
+            </Text>
+          ))}
           <ScrollView>
             <View style={{ gap: 12 }}>
               {blocs.map((bloc, i) => (

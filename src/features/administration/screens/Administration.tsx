@@ -6,6 +6,9 @@ import { appeler, exploitationDeLaConnexion, lireConnexion, seDeconnecter, type 
 import { recevoirChangements } from '@/features/sync/moteur';
 import { libelleZone, resumerSaisie } from '@/features/administration/services/resumeSaisie';
 import { DetailDeLaSaisie } from '@/features/administration/components/DetailDeLaSaisie';
+import { alertesMiseBas } from '@/features/administration/services/miseBasRecente';
+import { lignesDeNaissance } from '@/features/administration/services/naissanceSaisie';
+import { datesDesMisesBasParMere } from '@/features/cheptel/repository/chevres';
 import { ROUTES } from '@/shared/constants/routes';
 import { ConfirmModal } from '@/shared/components/ConfirmModal';
 import { SelectField } from '@/shared/components/SelectField';
@@ -110,6 +113,8 @@ function Gestion({ connexion, roleDuViewer }: { connexion: Connexion; roleDuView
   const [comptes, setComptes] = useState<Compte[]>([]);
   const [exploitationsConnues, setExploitationsConnues] = useState<Exploitation[]>([]);
   const [attentes, setAttentes] = useState<Attente[]>([]);
+  /** Les dates de mise bas connues de chaque mère (cet appareil) : elles déclenchent l'alerte d'une naissance trop proche. */
+  const [misesBas, setMisesBas] = useState<Record<string, string[]>>({});
   const router = useRouter();
   const [selection, setSelection] = useState<string | null>(null);
   /** La saisie dont on regarde le détail (la fenêtre s'ouvre quand elle n'est pas vide). */
@@ -136,6 +141,7 @@ function Gestion({ connexion, roleDuViewer }: { connexion: Connexion; roleDuView
         : [],
     );
     if (attentesReponse?.statut === 200) setAttentes(attentesReponse.json.attentes ?? []);
+    setMisesBas(await datesDesMisesBasParMere());
     const erreur = [comptesReponse, attentesReponse].find((r) => r && r.statut !== 200);
     setMessage(erreur ? (erreur.json.erreur ?? 'Chargement impossible.') : null);
   }, [jeton, estModerateur]);
@@ -196,10 +202,26 @@ function Gestion({ connexion, roleDuViewer }: { connexion: Connexion; roleDuView
             <View key={attente.id} style={carte}>
               {/* Un appui sur le résumé ouvre toutes les informations de la saisie. */}
               <Pressable accessibilityRole="button" onPress={() => setDetail(attente)} style={{ gap: 8 }}>
-                <Text style={{ fontWeight: '700', color: colors.text }}>{libelleZone(attente.zone)}</Text>
-                {resumerSaisie(attente.zone, attente.actuel, attente.contenu).map((ligne, i) => (
-                  <Text key={`${i}-${ligne}`} style={{ color: colors.text }}>
-                    • {ligne}
+                {/* Une naissance se lit par sa mère, sa date et son sexe (sans titre ni « Nouvelle fiche ») ; les autres saisies gardent leur résumé. */}
+                {lignesDeNaissance(attente.actuel, attente.contenu) ? (
+                  (lignesDeNaissance(attente.actuel, attente.contenu) ?? []).map((ligne) => (
+                    <Text key={ligne.libelle} style={{ color: colors.text }}>
+                      {ligne.libelle} : {ligne.valeur}
+                    </Text>
+                  ))
+                ) : (
+                  <>
+                    <Text style={{ fontWeight: '700', color: colors.text }}>{libelleZone(attente.zone)}</Text>
+                    {resumerSaisie(attente.zone, attente.actuel, attente.contenu).map((ligne, i) => (
+                      <Text key={`${i}-${ligne}`} style={{ color: colors.text }}>
+                        • {ligne}
+                      </Text>
+                    ))}
+                  </>
+                )}
+                {alertesMiseBas(attente.actuel, attente.contenu, attente.cree_le, misesBas).map((alerte) => (
+                  <Text key={alerte} style={{ color: colors.warning, fontWeight: '600' }}>
+                    {alerte}
                   </Text>
                 ))}
                 <Text style={{ color: colors.primary, fontWeight: '600' }}>Voir le détail</Text>
@@ -291,7 +313,13 @@ function Gestion({ connexion, roleDuViewer }: { connexion: Connexion; roleDuView
         onConfirm={deconnecterToutesLesSessions}
       />
 
-      {detail ? <DetailDeLaSaisie attente={detail} onFermer={() => setDetail(null)} /> : null}
+      {detail ? (
+        <DetailDeLaSaisie
+          attente={detail}
+          onFermer={() => setDetail(null)}
+          avertissements={alertesMiseBas(detail.actuel, detail.contenu, detail.cree_le, misesBas)}
+        />
+      ) : null}
     </ScrollView>
   );
 }

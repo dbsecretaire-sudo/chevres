@@ -192,6 +192,15 @@ export const TYPE_AIDE = {
   AUTRE: 'autre',
 } as const;
 
+/** L'organisme qui paie chaque aide (son sigle, comme il figure dans les contacts) : la facture le propose d'office. */
+export const ORGANISME_PAYEUR_AIDE: Partial<Record<string, string>> = {
+  [TYPE_AIDE.PAIEMENT_BASE]: 'ASP',
+  [TYPE_AIDE.PAIEMENT_REDISTRIBUTIF]: 'ASP',
+  [TYPE_AIDE.ECOREGIME]: 'ASP',
+  [TYPE_AIDE.PETITS_RUMINANTS]: 'ASP',
+  [TYPE_AIDE.ICHN]: 'ODARC',
+};
+
 export const TYPE_ALIMENT = {
   MAIS: 'mais',
   LUZERNE: 'luzerne',
