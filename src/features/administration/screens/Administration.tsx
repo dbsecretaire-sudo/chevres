@@ -1,15 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useFocusEffect, useRouter } from 'expo-router';
-import { appeler, exploitationDeLaConnexion, lireConnexion, seDeconnecter, type Connexion } from '@/features/sync/synchronisation';
-import { recevoirChangements } from '@/features/sync/moteur';
-import { libelleZone, resumerSaisie } from '@/features/administration/services/resumeSaisie';
-import { DetailDeLaSaisie } from '@/features/administration/components/DetailDeLaSaisie';
-import { alertesMiseBas } from '@/features/administration/services/miseBasRecente';
-import { lignesDeNaissance } from '@/features/administration/services/naissanceSaisie';
-import { datesDesMisesBasParMere } from '@/features/cheptel/repository/chevres';
-import { ROUTES } from '@/shared/constants/routes';
+import { useFocusEffect } from 'expo-router';
+import { appeler, lireConnexion, seDeconnecter, type Connexion } from '@/features/sync/synchronisation';
 import { ConfirmModal } from '@/shared/components/ConfirmModal';
 import { SelectField } from '@/shared/components/SelectField';
 import { colors } from '@/shared/theme/colors';
@@ -26,18 +19,6 @@ interface Compte {
 interface Exploitation {
   etablissement: string;
   nom: string;
-}
-
-/** Une saisie d'utilisateur qui attend la validation du modérateur. */
-interface Attente {
-  id: number;
-  zone: string;
-  identifiant: string;
-  /** La fiche que la saisie veut écrire, et la fiche telle qu'elle est sur le serveur (pour dire ce qui change). */
-  contenu: unknown;
-  actuel: unknown;
-  auteur: string;
-  cree_le: string;
 }
 
 /**
@@ -75,13 +56,13 @@ const ROLES_DONNABLES: Record<Role, { valeur: Role; libelle: string }[]> = {
 
 const LIBELLE_ROLE: Record<string, string> = { administrateur: 'Administrateur', moderateur: 'Modérateur', utilisateur: 'Utilisateur' };
 
-
 /** Un mot de passe : au moins 9 caractères, comme côté serveur. */
 const MOT_DE_PASSE_MINIMUM = 9;
 
 /**
- * L'administration : les comptes, leur rôle et leurs exploitations, et les saisies des utilisateurs à valider.
- * Chacun voit son propre compte ; le modérateur et l'administrateur voient en plus les comptes de leurs exploitations (ou tous, pour l'administrateur).
+ * L'administration : les comptes, leur rôle et leurs exploitations, et le mot de passe. Les saisies à valider ont leur propre page
+ * (Plus › Saisies à valider). Chacun voit son propre compte ; le modérateur et l'administrateur voient en plus les comptes de leurs
+ * exploitations (ou tous, pour l'administrateur).
  */
 export default function Administration() {
   const [connexion, setConnexion] = useState<Connexion | null | undefined>(undefined);
@@ -109,27 +90,16 @@ function normaliserRole(role: string | undefined): Role {
 
 function Gestion({ connexion, roleDuViewer }: { connexion: Connexion; roleDuViewer: Role }) {
   const { jeton } = connexion;
-  const estModerateur = roleDuViewer !== 'utilisateur';
   const [comptes, setComptes] = useState<Compte[]>([]);
   const [exploitationsConnues, setExploitationsConnues] = useState<Exploitation[]>([]);
-  const [attentes, setAttentes] = useState<Attente[]>([]);
-  /** Les dates de mise bas connues de chaque mère (cet appareil) : elles déclenchent l'alerte d'une naissance trop proche. */
-  const [misesBas, setMisesBas] = useState<Record<string, string[]>>({});
-  const router = useRouter();
   const [selection, setSelection] = useState<string | null>(null);
-  /** La saisie dont on regarde le détail (la fenêtre s'ouvre quand elle n'est pas vide). */
-  const [detail, setDetail] = useState<Attente | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   /** La confirmation avant de déconnecter toutes les sessions. */
   const [confirmerSessions, setConfirmerSessions] = useState(false);
 
   const charger = useCallback(async () => {
-    const reponses = await Promise.all([
-      appeler('utilisateurs', 'GET', { jeton }),
-      appeler('exploitations', 'GET', { jeton }),
-      estModerateur ? appeler('attentes', 'GET', { jeton, parametres: `&etablissement=${await exploitationDeLaConnexion()}` }) : null,
-    ]);
-    const [comptesReponse, exploitationsReponse, attentesReponse] = reponses;
+    const reponses = await Promise.all([appeler('utilisateurs', 'GET', { jeton }), appeler('exploitations', 'GET', { jeton })]);
+    const [comptesReponse, exploitationsReponse] = reponses;
     if (comptesReponse.statut === 200) setComptes((comptesReponse.json.utilisateurs ?? []).map(versCompte));
     // La liste des exploitations n'est qu'un choix de cases : si le serveur ne la donne pas, on n'affiche pas d'erreur (les exploitations du compte restent visibles).
     setExploitationsConnues(
@@ -140,32 +110,15 @@ function Gestion({ connexion, roleDuViewer }: { connexion: Connexion; roleDuView
           }))
         : [],
     );
-    if (attentesReponse?.statut === 200) setAttentes(attentesReponse.json.attentes ?? []);
-    setMisesBas(await datesDesMisesBasParMere());
-    const erreur = [comptesReponse, attentesReponse].find((r) => r && r.statut !== 200);
-    setMessage(erreur ? (erreur.json.erreur ?? 'Chargement impossible.') : null);
-  }, [jeton, estModerateur]);
+    setMessage(comptesReponse.statut === 200 ? null : (comptesReponse.json.erreur ?? 'Chargement impossible.'));
+  }, [jeton]);
 
-  // Chargement à chaque retour sur la page (elle reste ouverte en arrière-plan : sans cela, les saisies arrivées entre-temps n'apparaissent pas), puis après chaque action.
+  // Chargement à chaque retour sur la page, puis après chaque action.
   useFocusEffect(
     useCallback(() => {
       void charger();
     }, [charger]),
   );
-
-  /** Valide ou refuse une saisie, puis recharge la liste. */
-  const decider = async (action: 'valider' | 'refuser', id: number) => {
-    const reponse = await appeler(action, 'POST', {
-      jeton,
-      parametres: `&etablissement=${await exploitationDeLaConnexion()}`,
-      corps: { ids: [id] },
-    });
-    setMessage(reponse.statut === 200 ? null : (reponse.json.erreur ?? 'Action impossible.'));
-    // Validée ou refusée : cet appareil reçoit tout de suite la version du serveur. Refusée, la saisie disparaît de sa copie locale ; validée, elle y apparaît
-    // (sinon elle n'arrive qu'à la prochaine synchronisation).
-    if (reponse.statut === 200) await recevoirChangements().catch(() => undefined);
-    await charger();
-  };
 
   /** Déconnecte toutes les sessions (tous les comptes, tous les appareils). La session de l'administrateur en fait partie : cet appareil revient à la connexion. */
   const deconnecterToutesLesSessions = async () => {
@@ -184,60 +137,6 @@ function Gestion({ connexion, roleDuViewer }: { connexion: Connexion; roleDuView
   return (
     <ScrollView contentContainerStyle={{ padding: 16, gap: 14 }} style={{ backgroundColor: colors.background }}>
       {message ? <Text style={{ color: colors.danger }}>{message}</Text> : null}
-
-      {estModerateur ? (
-        <View style={{ gap: 10 }}>
-          <View style={[commonStyles.rowSpaceBetween, { alignItems: 'center' }]}>
-            <Text style={commonStyles.cardTitle}>Saisies à valider</Text>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => router.push(ROUTES.ADMINISTRATION_HISTORIQUE as never)}
-              style={[bouton, { borderWidth: 1, borderColor: colors.primary }]}
-            >
-              <Text style={{ color: colors.primary, fontWeight: '700' }}>Historique</Text>
-            </Pressable>
-          </View>
-          {attentes.length === 0 ? <Text style={commonStyles.muted}>Aucune saisie en attente.</Text> : null}
-          {attentes.map((attente) => (
-            <View key={attente.id} style={carte}>
-              {/* Un appui sur le résumé ouvre toutes les informations de la saisie. */}
-              <Pressable accessibilityRole="button" onPress={() => setDetail(attente)} style={{ gap: 8 }}>
-                {/* Une naissance se lit par sa mère, sa date et son sexe (sans titre ni « Nouvelle fiche ») ; les autres saisies gardent leur résumé. */}
-                {lignesDeNaissance(attente.actuel, attente.contenu) ? (
-                  (lignesDeNaissance(attente.actuel, attente.contenu) ?? []).map((ligne) => (
-                    <Text key={ligne.libelle} style={{ color: colors.text }}>
-                      {ligne.libelle} : {ligne.valeur}
-                    </Text>
-                  ))
-                ) : (
-                  <>
-                    <Text style={{ fontWeight: '700', color: colors.text }}>{libelleZone(attente.zone)}</Text>
-                    {resumerSaisie(attente.zone, attente.actuel, attente.contenu).map((ligne, i) => (
-                      <Text key={`${i}-${ligne}`} style={{ color: colors.text }}>
-                        • {ligne}
-                      </Text>
-                    ))}
-                  </>
-                )}
-                {alertesMiseBas(attente.actuel, attente.contenu, attente.cree_le, misesBas).map((alerte) => (
-                  <Text key={alerte} style={{ color: colors.warning, fontWeight: '600' }}>
-                    {alerte}
-                  </Text>
-                ))}
-                <Text style={{ color: colors.primary, fontWeight: '600' }}>Voir le détail</Text>
-              </Pressable>
-              <View style={commonStyles.row}>
-                <Pressable accessibilityRole="button" onPress={() => decider('valider', attente.id)} style={[bouton, { backgroundColor: colors.primary }]}>
-                  <Text style={{ color: colors.blanc, fontWeight: '700' }}>Valider</Text>
-                </Pressable>
-                <Pressable accessibilityRole="button" onPress={() => decider('refuser', attente.id)} style={[bouton, { borderWidth: 1, borderColor: colors.danger }]}>
-                  <Text style={{ color: colors.danger, fontWeight: '700' }}>Refuser</Text>
-                </Pressable>
-              </View>
-            </View>
-          ))}
-        </View>
-      ) : null}
 
       <View style={{ gap: 4 }}>
         <Text style={commonStyles.cardTitle}>Comptes</Text>
@@ -312,14 +211,6 @@ function Gestion({ connexion, roleDuViewer }: { connexion: Connexion; roleDuView
         onCancel={() => setConfirmerSessions(false)}
         onConfirm={deconnecterToutesLesSessions}
       />
-
-      {detail ? (
-        <DetailDeLaSaisie
-          attente={detail}
-          onFermer={() => setDetail(null)}
-          avertissements={alertesMiseBas(detail.actuel, detail.contenu, detail.cree_le, misesBas)}
-        />
-      ) : null}
     </ScrollView>
   );
 }

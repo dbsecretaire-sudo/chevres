@@ -24,13 +24,18 @@ export function DetailDeLaSaisie({
   attente,
   onFermer,
   avertissements = [],
+  titreNouvelleFiche,
 }: {
   attente: SaisieAffichee;
   onFermer: () => void;
+  /** Le titre d'une fiche seule qui n'existait pas encore (« Nouvelle fiche » par défaut) : « Naissance enregistrée » depuis le détail d'une naissance. */
+  titreNouvelleFiche?: string;
   /** Les alertes de la saisie (une mère qui a déjà mis bas récemment), en orange sous son auteur. */
   avertissements?: string[];
 }) {
-  const blocs = detaillerSaisie(attente.actuel, attente.contenu);
+  const blocs = detaillerSaisie(attente.actuel, attente.contenu).map((bloc) =>
+    titreNouvelleFiche && bloc.titre === 'Nouvelle fiche' ? { ...bloc, titre: titreNouvelleFiche } : bloc,
+  );
   return (
     <Modal transparent animationType="fade" visible onRequestClose={onFermer}>
       <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'center', padding: 16 }}>

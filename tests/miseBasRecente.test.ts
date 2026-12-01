@@ -45,16 +45,12 @@ describe('alertesMiseBas', () => {
 
   it('alerte pour une nouvelle naissance dont la mère a mis bas récemment', () => {
     const contenu = [{ id: 'n1', mereNumeroBoucle: '40035', dateNaissance: '2026-12-01' }];
-    expect(alertesMiseBas(null, contenu, enregistrement, misesBas)).toEqual([
-      'Cette chèvre (n° 40035) a déjà mis bas le 30/11/2026',
-    ]);
+    expect(alertesMiseBas(null, contenu, enregistrement, misesBas)).toEqual(['40035 a déjà mis bas le 30/11/2026']);
   });
 
   it('alerte aussi pour une fiche seule (une naissance saisie ainsi)', () => {
     const fiche = { id: 'n3', mereNumeroBoucle: '40035', dateNaissance: '2026-12-01', sexe: 'M' };
-    expect(alertesMiseBas(null, fiche, enregistrement, misesBas)).toEqual([
-      'Cette chèvre (n° 40035) a déjà mis bas le 30/11/2026',
-    ]);
+    expect(alertesMiseBas(null, fiche, enregistrement, misesBas)).toEqual(['40035 a déjà mis bas le 30/11/2026']);
   });
 
   it('n’alerte pas quand la mère a mis bas il y a plus de six mois', () => {

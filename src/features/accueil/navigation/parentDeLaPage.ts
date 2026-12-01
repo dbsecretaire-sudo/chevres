@@ -36,10 +36,11 @@ const PAGES_DE_L_ACCUEIL: Record<string, string> = {
   '/accueil/comptabilite': '/',
   '/accueil/rappels-historique': '/accueil/rappels',
   // L'historique des saisies revient aux saisies à valider de l'administration.
-  '/plus/administration-historique': '/plus/administration',
-  // L'Atelier, le Commerce et les Documents s'ouvrent depuis la Ferme : leur Précédent est la Ferme.
-  '/ferme/atelier': '/ferme',
-  '/ferme/commerce': '/ferme',
+  '/plus/administration-historique': '/plus/saisies-a-valider',
+  '/plus/saisies-a-valider': '/plus',
+  // L'Atelier et le Commerce s'ouvrent depuis la page Plus : leur Précédent est le Plus. Les Documents s'ouvrent depuis la Ferme.
+  '/ferme/atelier': '/plus',
+  '/ferme/commerce': '/plus',
   '/ferme/documents': '/ferme',
   '/rubrique/commerce': '/ferme',
   '/rubrique/documents': '/ferme',

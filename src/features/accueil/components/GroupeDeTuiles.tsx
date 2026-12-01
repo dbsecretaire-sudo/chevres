@@ -32,6 +32,8 @@ export interface TuileDirecte {
   aide?: string;
   icone: keyof typeof Ionicons.glyphMap;
   onPress: () => void;
+  /** La tuile principale (remplie en vert, comme la maquette) : une page à faire en premier, comme les saisies à valider. */
+  principale?: boolean;
 }
 
 /**
@@ -61,6 +63,7 @@ export function TuilesDeGroupes({ groupes, directes = [] }: { groupes: GroupeDeT
               variante="avance"
               // La tuile remplit son enveloppe (48 %), comme les tuiles de groupe : sans cela, elle ne ferait que la moitié.
               large
+              principale={page.principale}
               libelle={page.titre}
               detail={page.aide}
               icone={(couleur) => <Ionicons name={page.icone} size={32} color={couleur} />}

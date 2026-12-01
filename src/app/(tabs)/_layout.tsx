@@ -242,15 +242,16 @@ function Onglets() {
           headerLeft: () => <HeaderBackTo to="/" />,
         }}
       />
-      {/* L'administration, sous la rubrique Plus : sa page, puis l'historique des saisies (la flèche revient aux saisies à valider). */}
-      <Tabs.Screen name="plus/administration" options={{ href: null, title: 'Administration' }} />
+      {/* L'administration (les comptes), sous la rubrique Plus. Les saisies à valider ont leur page, puis son historique (la flèche y revient). */}
+      <Tabs.Screen name="plus/administration" options={{ href: null, title: 'Administrations' }} />
+      <Tabs.Screen name="plus/saisies-a-valider" options={{ href: null, title: 'Saisies à valider' }} />
       <Tabs.Screen
         name="plus/administration-historique"
         options={{
           href: null,
           title: 'Historique des saisies',
           // Destination fixe : on revient aux saisies à valider, d'où l'écran est ouvert.
-          headerLeft: () => <HeaderBackTo to="/plus/administration" />,
+          headerLeft: () => <HeaderBackTo to="/plus/saisies-a-valider" />,
         }}
       />
       {/* Les pages de l'organisation : une par rubrique, puis les écrans de chaque rubrique (la flèche remonte d'un niveau). */}

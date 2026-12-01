@@ -52,7 +52,7 @@ export function BlocAttentesAValider() {
         <Pressable
           key={auteur}
           accessibilityRole="button"
-          onPress={() => router.push(ROUTES.ADMINISTRATION as never)}
+          onPress={() => router.push(ROUTES.SAISIES_A_VALIDER as never)}
           style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.surface, borderRadius: 14, borderWidth: 1, borderColor: colors.border, padding: 14 }}
         >
           <Ionicons name="create-outline" size={22} color={colors.primary} />

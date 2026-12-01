@@ -141,6 +141,14 @@ export async function datesDesMisesBasParMere(): Promise<Record<string, string[]
   return resultat;
 }
 
+/** Les naissances déjà enregistrées d'une mère, aux dates données (de l'espèce courante) : le détail d'une alerte de mise bas. */
+export async function naissancesDeLaMere(mere: string, dates: string[]): Promise<Chevre[]> {
+  const all = deEspeceCourante(await loadAllYears(CATEGORIE_STOCKAGE.CHEPTEL));
+  return all
+    .filter((c) => c.mereNumeroBoucle === mere && dates.includes(c.dateNaissance))
+    .sort((a, b) => (a.numeroBoucle ?? '').localeCompare(b.numeroBoucle ?? ''));
+}
+
 /** Les mises bas de la saison de l'année, par mère de l'espèce courante (voir misesBasDeLaSaison). */
 export async function chargerMisesBasDeLaSaison(annee: number): Promise<Record<string, MisesBasDeLaSaison>> {
   return misesBasDeLaSaison(deEspeceCourante(await loadAllYears(CATEGORIE_STOCKAGE.CHEPTEL)), annee);

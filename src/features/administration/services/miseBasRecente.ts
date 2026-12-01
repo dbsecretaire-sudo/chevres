@@ -43,7 +43,7 @@ export function alertesMiseBas(
   return [...meres].flatMap((mere) => {
     const dates = misesBasRecentes(misesBas[mere] ?? [], creeLe);
     return dates.length > 0
-      ? [`Cette chèvre (n° ${mere}) a déjà mis bas le ${dates.map((date) => formatDateFR(date)).join(', ')}`]
+      ? [`${mere} a déjà mis bas le ${dates.map((date) => formatDateFR(date)).join(', ')}`]
       : [];
   });
 }

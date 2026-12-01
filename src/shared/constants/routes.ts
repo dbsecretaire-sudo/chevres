@@ -357,6 +357,8 @@ export const ROUTES = {
   ADMINISTRATION: '/plus/administration',
   /** L'historique des saisies décidées (validées ou refusées), avec sa recherche. */
   ADMINISTRATION_HISTORIQUE: '/plus/administration-historique',
+  /** Les saisies à valider (les modifications des utilisateurs), sous la rubrique Plus. */
+  SAISIES_A_VALIDER: '/plus/saisies-a-valider',
   dossierClient: (id: string) => `/clients/dossiers/${id}` as const,
   sousDossier: (id: string) => `/clients/sous-dossier/${id}` as const,
   elementNouveau: (dossierId: string) => `/clients/element/nouveau?dossierId=${dossierId}` as const,

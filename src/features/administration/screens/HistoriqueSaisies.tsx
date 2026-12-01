@@ -1,10 +1,14 @@
 import { useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { appeler, exploitationDeLaConnexion, lireConnexion } from '@/features/sync/synchronisation';
 import { DetailDeLaSaisie, type SaisieAffichee } from '@/features/administration/components/DetailDeLaSaisie';
 import { libelleZone, resumerSaisie } from '@/features/administration/services/resumeSaisie';
-import { lignesDeNaissance } from '@/features/administration/services/naissanceSaisie';
+import { lignesDeNaissance, naissanceDeLaSaisie } from '@/features/administration/services/naissanceSaisie';
+import { resolveChevreIdParBoucle } from '@/features/cheptel/repository/chevres';
+import { noterOrigine } from '@/shared/navigation/origineRetour';
+import { ROUTES } from '@/shared/constants/routes';
+import { regrouperSaisies, saisieDuGroupe } from '@/features/administration/services/groupesDeSaisies';
 import { colors } from '@/shared/theme/colors';
 import { commonStyles } from '@/shared/styles/commonStyles';
 
@@ -114,6 +118,18 @@ export default function HistoriqueSaisies() {
   const mots = normaliser(recherche).trim().split(/\s+/).filter(Boolean);
   const trouvees = indexees.filter(({ texte }) => mots.every((mot) => texte.includes(mot))).map(({ d }) => d);
   const nombre = mots.length ? trouvees.length : decisions.length;
+  const router = useRouter();
+
+  /** Ouvre la fiche de la mère (la chèvre de la naissance) : sa flèche de retour ramène à l'historique. */
+  const ouvrirFicheMere = async (boucle: string) => {
+    const id = await resolveChevreIdParBoucle(boucle);
+    if (!id) {
+      setMessage(`La chèvre n° ${boucle} n’est pas dans le cheptel de cet appareil.`);
+      return;
+    }
+    noterOrigine(ROUTES.ADMINISTRATION_HISTORIQUE, ROUTES.ficheChevre(id));
+    router.push(ROUTES.ficheChevre(id) as never);
+  };
 
   return (
     <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }} style={{ backgroundColor: colors.background }}>
@@ -142,7 +158,10 @@ export default function HistoriqueSaisies() {
       {mots.length > 0 && decisions.length > 0 && trouvees.length === 0 ? (
         <Text style={commonStyles.muted}>Aucune saisie ne correspond à cette recherche.</Text>
       ) : null}
-      {trouvees.map((d) => (
+      {/* Les jumeaux d'un même envoi ne font qu'une carte (leur sexe s'additionne). */}
+      {regrouperSaisies(trouvees.map((d) => ({ ...d, cree_le: d.decide_le }))).map((membres) => {
+        const d = saisieDuGroupe(membres);
+        return (
         <Pressable
           key={d.id}
           accessibilityRole="button"
@@ -159,10 +178,22 @@ export default function HistoriqueSaisies() {
           <Text style={{ fontWeight: '700', color: colors.text }}>{libelleZone(d.zone)}</Text>
           {/* Une naissance se lit par sa mère, sa date et son sexe ; les autres saisies gardent leur décision et leur date. */}
           {lignesDeNaissance(d.actuel, d.contenu) ? (
-            (lignesDeNaissance(d.actuel, d.contenu) ?? []).map((ligne) => (
-              <Text key={ligne.libelle} style={{ color: colors.text }}>
-                {ligne.libelle} : {ligne.valeur}
-              </Text>
+            (lignesDeNaissance(d.actuel, d.contenu) ?? []).map((ligne, i) => (
+              <View key={ligne.libelle} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                <Text style={{ color: colors.text, flex: 1 }}>
+                  {ligne.libelle} : {ligne.valeur}
+                </Text>
+                {/* Le bouton « Fiche » de la mère, à droite de la ligne de la boucle. */}
+                {i === 0 && naissanceDeLaSaisie(d.actuel, d.contenu) ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => ouvrirFicheMere(naissanceDeLaSaisie(d.actuel, d.contenu)?.mere ?? '')}
+                    style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 10, paddingVertical: 4, paddingHorizontal: 10 }}
+                  >
+                    <Text style={{ color: colors.text, fontWeight: '600' }}>Fiche {naissanceDeLaSaisie(d.actuel, d.contenu)?.mere}</Text>
+                  </Pressable>
+                ) : null}
+              </View>
             ))
           ) : (
             <>
@@ -176,7 +207,8 @@ export default function HistoriqueSaisies() {
             </>
           )}
         </Pressable>
-      ))}
+        );
+      })}
       {detail ? <DetailDeLaSaisie attente={detail} onFermer={() => setDetail(null)} /> : null}
     </ScrollView>
   );
