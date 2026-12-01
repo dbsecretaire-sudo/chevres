@@ -199,18 +199,19 @@ export default function EcranBerger() {
             <View style={styles.contenuEnHaut}>
               <EnteteBerger titre={T.chevres} onRetour={accueil} aEnvoyer={aEnvoyer} onEnvoyer={envoyer} />
               <View style={styles.grille}>
+              {/* La naissance, en vert foncé : la tuile principale. Le numéro de chèvre (fiche) juste à côté, en vert clair. */}
               <TuileMaquette
                 variante="simple"
                 principale
-                libelle={T.scannerUneChevre}
-                onPress={() => commencer('fiche')}
-                icone={(c) => <Ionicons name="scan" size={30} color={c} />}
-              />
-              <TuileMaquette
-                variante="simple"
                 libelle={T.naissance}
                 onPress={() => commencer('naissance')}
                 icone={(c) => <Ionicons name="heart" size={30} color={c} />}
+              />
+              <TuileMaquette
+                variante="simple"
+                libelle="Numéro chèvre"
+                onPress={() => commencer('fiche')}
+                icone={(c) => <Ionicons name="scan" size={30} color={c} />}
               />
               {/* Le répertoire des naissances : les chèvres qui ont mis bas ces six derniers mois, par numéro de boucle. */}
               <TuileMaquette
