@@ -50,6 +50,8 @@ export default function ComptabiliteLayout() {
         name="stocks"
         options={{ title: TEXTES.comptabilite.accueil.inventaire.stocks, headerRight: () => <MenuStocks /> }}
       />
+      <Stack.Screen name="stock-categorie" options={{ title: TEXTES.comptabilite.accueil.inventaire.stocks }} />
+      <Stack.Screen name="stock-activite" options={{ title: TEXTES.stock.ajouter.activite }} />
       <Stack.Screen name="stock-historique" options={{ title: TEXTES.stock.historique.titre }} />
       <Stack.Screen name="stock-statistiques" options={{ title: TEXTES.stock.statistiques.titre }} />
       <Stack.Screen name="stock-structure" options={{ title: TEXTES.stock.structure.titre }} />

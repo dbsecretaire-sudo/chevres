@@ -58,8 +58,12 @@ function mettreEnAttente(PDO $db, string $auteur, string $etablissement, array $
         continue;
       }
       $contenu = $modification['contenu'] === null ? null : json_encode($modification['contenu'], JSON_UNESCAPED_UNICODE);
-      $db->prepare('INSERT INTO attentes_validation (etablissement, zone, identifiant, contenu, auteur) VALUES (?, ?, ?, ?, ?)')
-        ->execute([$etablissement, $modification['zone'], $modification['identifiant'], $contenu, $auteur]);
+      // Le groupe (une même action, par exemple une commande finalisée) : les saisies d'un groupe ne font qu'une carte à valider.
+      $groupe = is_string($modification['groupe'] ?? null) && $modification['groupe'] !== ''
+        ? mb_substr($modification['groupe'], 0, 80)
+        : null;
+      $db->prepare('INSERT INTO attentes_validation (etablissement, zone, identifiant, contenu, auteur, groupe) VALUES (?, ?, ?, ?, ?, ?)')
+        ->execute([$etablissement, $modification['zone'], $modification['identifiant'], $contenu, $auteur, $groupe]);
       $nombre++;
     }
     $db->commit();
@@ -74,12 +78,13 @@ function mettreEnAttente(PDO $db, string $auteur, string $etablissement, array $
 function listerAttentes(PDO $db, string $etablissement): array {
   // « actuel » : la fiche telle qu'elle est maintenant sur le serveur, pour dire ce que la saisie change (null : fiche absente ou supprimée).
   $requete = $db->prepare(
-    'SELECT a.id, a.zone, a.identifiant, a.contenu, a.auteur, a.cree_le, f.contenu AS actuel
+    'SELECT a.id, a.zone, a.identifiant, a.contenu, a.auteur, a.cree_le, a.groupe, f.contenu AS actuel
      FROM attentes_validation a
      LEFT JOIN fiches f ON f.etablissement = a.etablissement AND f.zone = a.zone AND f.identifiant = a.identifiant
      WHERE a.etablissement = ? ORDER BY a.id LIMIT ' . LIMITE_ATTENTES
   );
   $requete->execute([$etablissement]);
+  $noms = nomsDesComptes($db);
   return array_map(
     static fn(array $ligne): array => [
       'id' => (int) $ligne['id'],
@@ -88,7 +93,9 @@ function listerAttentes(PDO $db, string $etablissement): array {
       'contenu' => $ligne['contenu'] === null ? null : json_decode($ligne['contenu'], true),
       'actuel' => $ligne['actuel'] === null ? null : json_decode($ligne['actuel'], true),
       'auteur' => $ligne['auteur'],
+      'auteur_nom' => $noms[$ligne['auteur']] ?? null,
       'cree_le' => $ligne['cree_le'],
+      'groupe' => $ligne['groupe'] ?? null,
     ],
     $requete->fetchAll(),
   );
@@ -104,8 +111,9 @@ function numerosAttente(array $ids): array {
  * peut ainsi montrer ce qui a été décidé, même après la décision.
  */
 function archiverDecision(PDO $db, string $etablissement, array $ligne, string $decision, string $decideur): void {
+  // L'heure de la saisie (cree_le de la file) est gardée avec la décision : l'historique affiche « Saisie le … ».
   $db->prepare(
-    'INSERT INTO attentes_decidees (etablissement, zone, identifiant, contenu, actuel, auteur, decision, decide_par) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+    'INSERT INTO attentes_decidees (etablissement, zone, identifiant, contenu, actuel, auteur, decision, decide_par, cree_le) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
   )->execute([
     $etablissement,
     $ligne['zone'],
@@ -115,6 +123,7 @@ function archiverDecision(PDO $db, string $etablissement, array $ligne, string $
     $ligne['auteur'],
     $decision,
     $decideur,
+    $ligne['cree_le'] ?? null,
   ]);
 }
 
@@ -125,7 +134,7 @@ function validerAttentes(PDO $db, string $etablissement, array $ids, string $dec
   $marques = implode(',', array_fill(0, count($ids), '?'));
   // « actuel » : la fiche avant la validation, pour l'historique.
   $requete = $db->prepare(
-    "SELECT a.id, a.zone, a.identifiant, a.contenu, a.auteur, f.contenu AS actuel
+    "SELECT a.id, a.zone, a.identifiant, a.contenu, a.auteur, a.cree_le, f.contenu AS actuel
      FROM attentes_validation a
      LEFT JOIN fiches f ON f.etablissement = a.etablissement AND f.zone = a.zone AND f.identifiant = a.identifiant
      WHERE a.etablissement = ? AND a.id IN ($marques) ORDER BY a.id"
@@ -159,7 +168,7 @@ function refuserAttentes(PDO $db, string $etablissement, array $ids, string $dec
   $db->beginTransaction();
   try {
     $lecture = $db->prepare(
-      "SELECT a.id, a.zone, a.identifiant, a.contenu, a.auteur, f.contenu AS actuel
+      "SELECT a.id, a.zone, a.identifiant, a.contenu, a.auteur, a.cree_le, f.contenu AS actuel
        FROM attentes_validation a
        LEFT JOIN fiches f ON f.etablissement = a.etablissement AND f.zone = a.zone AND f.identifiant = a.identifiant
        WHERE a.etablissement = ? AND a.id IN ($marques)"
@@ -185,10 +194,11 @@ function refuserAttentes(PDO $db, string $etablissement, array $ids, string $dec
 /** L'historique des décisions d'une exploitation, de la plus récente à la plus ancienne (les 200 dernières). */
 function listerDecisions(PDO $db, string $etablissement): array {
   $requete = $db->prepare(
-    'SELECT id, zone, identifiant, contenu, actuel, auteur, decision, decide_par, decide_le
+    'SELECT id, zone, identifiant, contenu, actuel, auteur, decision, decide_par, decide_le, cree_le
      FROM attentes_decidees WHERE etablissement = ? ORDER BY id DESC LIMIT 200'
   );
   $requete->execute([$etablissement]);
+  $noms = nomsDesComptes($db);
   return array_map(
     static fn(array $ligne): array => [
       'id' => (int) $ligne['id'],
@@ -197,22 +207,50 @@ function listerDecisions(PDO $db, string $etablissement): array {
       'contenu' => $ligne['contenu'] === null ? null : json_decode($ligne['contenu'], true),
       'actuel' => $ligne['actuel'] === null ? null : json_decode($ligne['actuel'], true),
       'auteur' => $ligne['auteur'],
+      'auteur_nom' => $noms[$ligne['auteur']] ?? null,
       'decision' => $ligne['decision'],
       'decide_par' => $ligne['decide_par'],
+      'decide_par_nom' => $noms[$ligne['decide_par']] ?? null,
       'decide_le' => $ligne['decide_le'],
+      // L'heure de la saisie : absente (null) pour les décisions d'avant l'ajout de la colonne.
+      'cree_le' => $ligne['cree_le'],
     ],
     $requete->fetchAll(),
   );
 }
 
-/** Tous les comptes, avec leur rôle et leurs exploitations. */
+/** Le nom d'utilisateur de chaque compte (identifiant → nom), pour l'afficher à la place de l'adresse dans les saisies. */
+function nomsDesComptes(PDO $db): array {
+  $noms = [];
+  foreach ($db->query('SELECT identifiant, nom FROM utilisateurs')->fetchAll() as $compte) {
+    if (is_string($compte['nom']) && $compte['nom'] !== '') $noms[$compte['identifiant']] = $compte['nom'];
+  }
+  return $noms;
+}
+
+/** Donne (ou retire, si vide) le nom d'utilisateur d'un compte visible. Rend « ok », « introuvable » ou « interdit ». */
+function nommerCompte(PDO $db, array $moi, string $identifiant, string $nom): string {
+  $nom = trim($nom);
+  if (mb_strlen($nom) > 80) throw new InvalidArgumentException('Nom trop long (80 caractères au plus).');
+  $cible = null;
+  foreach (tousLesComptes($db) as $compte) {
+    if ($compte['identifiant'] === $identifiant) $cible = $compte;
+  }
+  if ($cible === null) return 'introuvable';
+  if (!compteVisible($moi, $cible)) return 'interdit';
+  $db->prepare('UPDATE utilisateurs SET nom = ? WHERE id = ?')->execute([$nom === '' ? null : $nom, $cible['id']]);
+  return 'ok';
+}
+
+/** Tous les comptes, avec leur rôle, leur nom d'utilisateur et leurs exploitations. */
 function tousLesComptes(PDO $db): array {
-  $comptes = $db->query('SELECT id, identifiant, role FROM utilisateurs ORDER BY identifiant')->fetchAll();
+  $comptes = $db->query('SELECT id, identifiant, role, nom FROM utilisateurs ORDER BY identifiant')->fetchAll();
   return array_map(static function (array $compte) use ($db): array {
     return [
       'id' => (int) $compte['id'],
       'identifiant' => $compte['identifiant'],
       'role' => $compte['role'],
+      'nom' => $compte['nom'] ?? null,
       'exploitations' => exploitationsDe($db, (int) $compte['id']),
     ];
   }, $comptes);
@@ -344,9 +382,9 @@ function affecterCompte(PDO $db, array $moi, string $identifiant, string $role, 
   if ($role !== ROLE_ADMINISTRATEUR && $exploitations === []) {
     throw new InvalidArgumentException('Un compte qui n’est pas administrateur a besoin d’une exploitation.');
   }
-  // Un compte n'a qu'une seule exploitation.
-  if ($role !== ROLE_ADMINISTRATEUR && count($exploitations) > 1) {
-    throw new InvalidArgumentException('Un compte n’a qu’une seule exploitation.');
+  // Un compte « utilisateur » n'a qu'une seule exploitation ; le modérateur peut en avoir plusieurs.
+  if ($role === ROLE_UTILISATEUR && count($exploitations) > 1) {
+    throw new InvalidArgumentException('Un compte utilisateur n’a qu’une seule exploitation.');
   }
   // Une exploitation doit déjà exister (elle se crée d'abord dans Mes établissements) : on vérifie avant de toucher aux accès.
   if ($role !== ROLE_ADMINISTRATEUR) {

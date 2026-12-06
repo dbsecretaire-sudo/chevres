@@ -3,7 +3,15 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { appeler, exploitationDeLaConnexion, lireConnexion, type Connexion } from '@/features/sync/synchronisation';
 import { recevoirChangements } from '@/features/sync/moteur';
-import { libelleZone, resumerSaisie } from '@/features/administration/services/resumeSaisie';
+import {
+  boucleDeLaModification,
+  categorieDeLaZone,
+  estFicheModifiee,
+  libelleZone,
+  natureDeLaModification,
+  resumerSaisie,
+  titreDeLaSaisie,
+} from '@/features/administration/services/resumeSaisie';
 import { DetailDeLaSaisie, type SaisieAffichee } from '@/features/administration/components/DetailDeLaSaisie';
 import { DetailNaissanceEnregistree } from '@/features/administration/components/DetailNaissanceEnregistree';
 import { alertesMiseBas, misesBasRecentes } from '@/features/administration/services/miseBasRecente';
@@ -13,6 +21,7 @@ import { datesDesMisesBasParMere, naissancesDeLaMere, resolveChevreIdParBoucle }
 import type { Chevre } from '@/features/cheptel/types';
 import { noterOrigine } from '@/shared/navigation/origineRetour';
 import { ROUTES } from '@/shared/constants/routes';
+import { Ionicons } from '@expo/vector-icons';
 import { colors } from '@/shared/theme/colors';
 import { commonStyles } from '@/shared/styles/commonStyles';
 
@@ -25,7 +34,11 @@ interface Attente {
   contenu: unknown;
   actuel: unknown;
   auteur: string;
+  /** Le nom d'utilisateur de l'auteur, s'il en a un (affiché à la place de l'adresse). */
+  auteur_nom?: string | null;
   cree_le: string;
+  /** L'action qui a écrit la saisie (une commande finalisée) : ses saisies forment une seule carte. */
+  groupe?: string | null;
 }
 
 /** Une saisie décidée (validée ou refusée), telle que l'historique la reçoit. */
@@ -38,6 +51,8 @@ interface DecisionPassee {
   contenu: unknown;
   decision: 'validee' | 'refusee';
   decide_par: string;
+  decide_par_nom?: string | null;
+  auteur_nom?: string | null;
   decide_le: string;
 }
 
@@ -93,6 +108,8 @@ function Saisies({ jeton }: { jeton: string }) {
   const router = useRouter();
   /** La saisie dont on regarde le détail (la fenêtre s'ouvre quand elle n'est pas vide). */
   const [detail, setDetail] = useState<Attente | null>(null);
+  /** Les autres saisies de la même commande finalisée, détaillées avec la première. */
+  const [detailAutres, setDetailAutres] = useState<Attente[]>([]);
   const [message, setMessage] = useState<string | null>(null);
 
   const charger = useCallback(async () => {
@@ -134,8 +151,8 @@ function Saisies({ jeton }: { jeton: string }) {
         zone: decision.zone,
         contenu: decision.contenu,
         actuel: decision.actuel,
-        auteur: decision.auteur,
-        cree_le: `Validée par ${decision.decide_par} le ${decision.decide_le}`,
+        auteur: decision.auteur_nom ?? decision.auteur,
+        cree_le: `Validée par ${decision.decide_par_nom ?? decision.decide_par} le ${decision.decide_le}`,
       });
       return;
     }
@@ -161,12 +178,22 @@ function Saisies({ jeton }: { jeton: string }) {
       parametres: `&etablissement=${await exploitationDeLaConnexion()}`,
       corps: { ids },
     });
-    setMessage(reponse.statut === 200 ? null : (reponse.json.erreur ?? 'Action impossible.'));
+    // Le serveur dit ce qu'il a refusé et pourquoi : la saisie reste alors en attente, et son motif s'affiche.
+    const refusees = (reponse.json.refusees ?? []) as { identifiant: string; motif: string }[];
+    if (reponse.statut === 200 && refusees.length > 0) {
+      setMessage(`Non validé : ${refusees.map((r) => `${r.identifiant} (${r.motif})`).join(' ; ')}`);
+    } else {
+      setMessage(reponse.statut === 200 ? null : (reponse.json.erreur ?? 'Action impossible.'));
+    }
     // Validée ou refusée : cet appareil reçoit tout de suite la version du serveur. Refusée, la saisie disparaît de sa copie locale ; validée, elle y apparaît
     // (sinon elle n'arrive qu'à la prochaine synchronisation).
     if (reponse.statut === 200) await recevoirChangements().catch(() => undefined);
     await charger();
   };
+
+  /** La boucle à ouvrir depuis une carte : la mère d'une naissance, ou la chèvre d'une modification de fiche. */
+  const boucleDeLaCarte = (a: Attente): string | undefined =>
+    naissanceDeLaSaisie(a.actuel, a.contenu)?.mere ?? boucleDeLaModification(a.zone, a.actuel, a.contenu);
 
   /** Le bouton « Fiche <boucle de la mère> » d'une naissance : il ouvre la fiche de la mère. */
   const boutonFiche = (mere: string) => (
@@ -182,11 +209,25 @@ function Saisies({ jeton }: { jeton: string }) {
   /** Les saisies en attente, un envoi par carte (les jumeaux d'une même saisie ne font qu'une carte). */
   const groupesAttentes = regrouperSaisies(attentes).map((membres) => ({ membres, attente: saisieDuGroupe(membres) }));
 
+  /** Les saisies rangées en blocs : le cheptel, les commandes (commandes et clients), le reste. Un bloc vide ne se montre pas. */
+  const sections = (
+    [
+      { categorie: 'cheptel', titre: 'Cheptel' },
+      { categorie: 'commandes', titre: 'Commandes' },
+      { categorie: 'autres', titre: 'Autres saisies' },
+    ] as const
+  )
+    .map((section) => ({
+      ...section,
+      groupes: groupesAttentes.filter(({ attente }) => categorieDeLaZone(attente.zone) === section.categorie),
+    }))
+    .filter((section) => section.groupes.length > 0);
+
   return (
     <ScrollView contentContainerStyle={{ padding: 16, gap: 14 }} style={{ backgroundColor: colors.background }}>
       {message ? <Text style={{ color: colors.danger }}>{message}</Text> : null}
 
-      <View style={{ gap: 10 }}>
+      <View style={{ gap: 8 }}>
         <View style={[commonStyles.rowSpaceBetween, { alignItems: 'center' }]}>
           <Text style={commonStyles.cardTitle}>Saisies à valider</Text>
           <Pressable
@@ -198,14 +239,41 @@ function Saisies({ jeton }: { jeton: string }) {
           </Pressable>
         </View>
         {attentes.length === 0 ? <Text style={commonStyles.muted}>Aucune saisie en attente.</Text> : null}
-        {groupesAttentes.map(({ membres, attente }) => (
-          <View key={attente.id} style={carte}>
+        {sections.map((section) => (
+        <View key={section.categorie} style={{ gap: 6 }}>
+        <Text style={{ fontWeight: '700', color: colors.textMuted }}>{section.titre}</Text>
+        {/* Les saisies d'un bloc forment un seul bloc : sans espace entre elles, un simple trait les sépare. */}
+        <View style={{ borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, overflow: 'hidden' }}>
+        {section.groupes.map(({ membres, attente }, i) => (
+          <View
+            key={attente.id}
+            style={[carte, { borderRadius: 0, borderWidth: 0, borderTopWidth: i > 0 ? 1 : 0, borderTopColor: colors.border }]}
+          >
             {/* Le résumé et le bouton « Fiche » de la mère, côte à côte : le bouton se met à droite, sur la ligne de la boucle. */}
             <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
               {/* Un appui sur le résumé ouvre toutes les informations de la saisie. */}
-              <Pressable accessibilityRole="button" onPress={() => setDetail(attente)} style={{ gap: 8, flex: 1 }}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  // Une commande finalisée : toutes ses saisies s'ouvrent ensemble (la première en tête).
+                  const [tete, ...reste] = membres[0].groupe ? membres : [attente];
+                  setDetail({ ...tete, auteur: tete.auteur_nom ?? tete.auteur });
+                  setDetailAutres(reste);
+                }}
+                style={{ gap: 8, flex: 1 }}
+              >
                 {/* Une naissance se lit par sa mère, sa date et son sexe (sans titre ni « Nouvelle fiche ») ; les autres saisies gardent leur résumé. */}
-                {lignesDeNaissance(attente.actuel, attente.contenu) ? (
+                {membres.length > 1 && membres[0].groupe ? (
+                  // Une commande finalisée : une ligne par saisie de l'action (la commande, ses ventes, ses animaux, le stock).
+                  <>
+                    <Text style={{ fontWeight: '700', color: colors.text }}>Commande finalisée</Text>
+                    {membres.map((m) => (
+                      <Text key={m.id} style={{ color: colors.text }}>
+                        {`• ${libelleZone(m.zone)} : ${(estFicheModifiee(m.zone, m.actuel, m.contenu) ? natureDeLaModification(m.actuel, m.contenu) : resumerSaisie(m.zone, m.actuel, m.contenu)).join(' · ')}`}
+                      </Text>
+                    ))}
+                  </>
+                ) : lignesDeNaissance(attente.actuel, attente.contenu) ? (
                   (lignesDeNaissance(attente.actuel, attente.contenu) ?? []).map((ligne) => (
                     <Text key={ligne.libelle} style={{ color: colors.text }}>
                       {ligne.libelle} : {ligne.valeur}
@@ -213,18 +281,42 @@ function Saisies({ jeton }: { jeton: string }) {
                   ))
                 ) : (
                   <>
-                    <Text style={{ fontWeight: '700', color: colors.text }}>{libelleZone(attente.zone)}</Text>
-                    {resumerSaisie(attente.zone, attente.actuel, attente.contenu).map((ligne, i) => (
+                    <Text style={{ fontWeight: '700', color: colors.text }}>{titreDeLaSaisie(attente.zone, attente.actuel, attente.contenu)}</Text>
+                    {/* Une modification de fiche dit ce qui change (« Statut : Vivante → Morte ») ; une création ou une liste garde son résumé. */}
+                    {(estFicheModifiee(attente.zone, attente.actuel, attente.contenu)
+                      ? natureDeLaModification(attente.actuel, attente.contenu)
+                      : resumerSaisie(attente.zone, attente.actuel, attente.contenu)
+                    ).map((ligne, i) => (
                       <Text key={`${i}-${ligne}`} style={{ color: colors.text }}>
-                        • {ligne}
+                        {estFicheModifiee(attente.zone, attente.actuel, attente.contenu) ? ligne : `• ${ligne}`}
                       </Text>
                     ))}
                   </>
                 )}
               </Pressable>
-              {naissanceDeLaSaisie(attente.actuel, attente.contenu)
-                ? boutonFiche(naissanceDeLaSaisie(attente.actuel, attente.contenu)?.mere ?? '')
-                : null}
+              {/* Le bouton « Fiche » de la chèvre (la mère d'une naissance, la chèvre d'une modification), à droite. */}
+              {/* Sous le bouton « Fiche », à droite : Valider (✓) et Refuser (✗), en pastilles. */}
+              <View style={{ alignItems: 'flex-end', gap: 6 }}>
+                {boucleDeLaCarte(attente) ? boutonFiche(boucleDeLaCarte(attente) ?? '') : null}
+                <View style={{ flexDirection: 'row', gap: 6 }}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Valider"
+                    onPress={() => decider('valider', membres.map((m) => m.id))}
+                    style={[icone, { backgroundColor: alertesDe(attente).length > 0 ? colors.warning : colors.primary }]}
+                  >
+                    <Ionicons name="checkmark" size={22} color={colors.blanc} />
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Refuser"
+                    onPress={() => decider('refuser', membres.map((m) => m.id))}
+                    style={[icone, { borderWidth: 1, borderColor: colors.danger }]}
+                  >
+                    <Ionicons name="close" size={22} color={colors.danger} />
+                  </Pressable>
+                </View>
+              </View>
             </View>
             {/* L'alerte pleine largeur : son bouton « Détail naissance » se met à droite de la carte. */}
             {alertesDe(attente).map((alerte) => (
@@ -243,23 +335,10 @@ function Saisies({ jeton }: { jeton: string }) {
                 ) : null}
               </View>
             ))}
-            <View style={commonStyles.row}>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => decider('valider', membres.map((m) => m.id))}
-                style={[bouton, { backgroundColor: alertesDe(attente).length > 0 ? colors.warning : colors.primary }]}
-              >
-                <Text style={{ color: colors.blanc, fontWeight: '700' }}>Valider</Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => decider('refuser', membres.map((m) => m.id))}
-                style={[bouton, { borderWidth: 1, borderColor: colors.danger }]}
-              >
-                <Text style={{ color: colors.danger, fontWeight: '700' }}>Refuser</Text>
-              </Pressable>
-            </View>
           </View>
+        ))}
+        </View>
+        </View>
         ))}
       </View>
 
@@ -276,7 +355,11 @@ function Saisies({ jeton }: { jeton: string }) {
       {detail ? (
         <DetailDeLaSaisie
           attente={detail}
-          onFermer={() => setDetail(null)}
+          autres={detailAutres}
+          onFermer={() => {
+            setDetail(null);
+            setDetailAutres([]);
+          }}
           avertissements={alertesMiseBas(detail.actuel, detail.contenu, detail.cree_le, misesBas)}
         />
       ) : null}
@@ -290,7 +373,10 @@ const carte = {
   borderWidth: 1,
   borderColor: colors.border,
   padding: 14,
-  gap: 14,
+  gap: 8,
 } as const;
 
-const bouton = { paddingVertical: 10, paddingHorizontal: 14, borderRadius: 999 } as const;
+const bouton = { paddingVertical: 7, paddingHorizontal: 12, borderRadius: 999 } as const;
+
+/** Une action en pastille (✓ Valider, ✗ Refuser). */
+const icone = { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' } as const;

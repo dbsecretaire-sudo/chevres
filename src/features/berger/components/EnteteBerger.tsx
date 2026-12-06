@@ -1,5 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Pressable, Text, View } from 'react-native';
+import { MonCompte, libelleBasculeDeMode } from '@/features/compte/components/MonCompte';
+import { useRole } from '@/features/roles/context/RoleContext';
+import { useEtablissement } from '@/features/etablissements/context/EtablissementContext';
 import { colors } from '@/shared/theme/colors';
 import { TEXTES } from '@/shared/textes';
 
@@ -20,6 +23,8 @@ interface Props {
 
 /** L'en-tête des pages du mode normal : une flèche ronde (si on peut revenir), le titre, et la pastille « Envoyer » avec son compteur. */
 export function EnteteBerger({ titre, sousTitre, onRetour, aEnvoyer, onEnvoyer }: Props) {
+  const { role, basculerDeMode } = useRole();
+  const { peutChangerEtablissement, ouvrirSelecteur } = useEtablissement();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 12 }}>
       {onRetour ? (
@@ -41,6 +46,13 @@ export function EnteteBerger({ titre, sousTitre, onRetour, aEnvoyer, onEnvoyer }
           <Ionicons name="chevron-back" size={22} color={colors.text} />
         </Pressable>
       ) : null}
+      {/* L'avatar du compte, à gauche du titre, sur chaque page du mode simple. */}
+      <MonCompte
+        cote="gauche"
+        onChangerDeMode={basculerDeMode}
+        libelleChangerDeMode={libelleBasculeDeMode(role)}
+        onChangerDEtablissement={peutChangerEtablissement ? ouvrirSelecteur : undefined}
+      />
       <View style={{ flex: 1 }}>
         <Text style={{ fontSize: 28, fontWeight: '800', color: colors.text }}>{titre}</Text>
         {sousTitre ? <Text style={{ color: colors.textMuted }}>{sousTitre}</Text> : null}

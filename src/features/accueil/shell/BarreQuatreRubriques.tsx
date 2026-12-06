@@ -5,6 +5,7 @@ import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '@/shared/theme/colors';
 import { ROUTES } from '@/shared/constants/routes';
+import { revenirAuxTuiles } from '@/shared/navigation/retourAuxTuiles';
 
 /** La hauteur des rubriques, sans compter la barre de navigation du téléphone : celle-ci reste sous la barre, jamais par-dessus. */
 const HAUTEUR_RUBRIQUES = 64;
@@ -63,6 +64,8 @@ export function BarreQuatreRubriques({ state, navigation }: BottomTabBarProps) {
             // Un appui sur une rubrique ramène à sa page racine : un parcours entamé dans l'onglet est abandonné, la page d'accueil de l'onglet s'affiche.
             // Les Contacts ouvrent la liste des contacts, comme les tuiles qui y mènent : par son adresse.
             onPress={() => {
+              // La Ferme, la Comptabilité et Plus ramènent à leur page principale, avec les tuiles (un titre ouvert se referme).
+              if (r.route === 'cheptel' || r.route === 'comptabilite' || r.route === 'plus') revenirAuxTuiles();
               if (r.route === 'cheptel') router.navigate(ROUTES.FERME as never);
               else if (r.route === 'comptabilite') navigation.navigate(r.route, { screen: 'index' });
               else if (r.route === 'contacts') router.navigate(ROUTES.CONTACTS_ACCUEIL as never);

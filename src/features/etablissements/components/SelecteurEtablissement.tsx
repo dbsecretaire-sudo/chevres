@@ -11,6 +11,7 @@ import { FormulaireEtablissement } from '@/features/etablissements/components/Fo
 import type { DonneesEtablissement, Etablissement } from '@/features/etablissements/repository';
 import { TableauEtablissements } from '@/features/etablissements/components/TableauEtablissements';
 import { useDispositionComptable } from '@/shared/hooks/useDispositionComptable';
+import { MonCompte } from '@/features/compte/components/MonCompte';
 import { styles } from '@/shared/styles/etablissements/SelecteurEtablissement.styles';
 import { commonStyles } from '@/shared/styles/commonStyles';
 import { TEXTES } from '@/shared/textes';
@@ -70,8 +71,10 @@ export function SelecteurEtablissement({
         contentContainerStyle={styles.contenu}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={styles.top}>
-          <Text style={commonStyles.heading}>{t.choisirUnEtablissement}</Text>
+        {/* Le titre, et à sa droite le compte (sans l'option « Changer de mode » : on est sur le choix de l'établissement). */}
+        <View style={[styles.top, { flexDirection: 'row', alignItems: 'center', gap: 12 }]}>
+          <Text style={[commonStyles.heading, { flex: 1 }]}>{t.choisirUnEtablissement}</Text>
+          <MonCompte sansGestionDuCompte />
         </View>
 
         {mode.type === 'creation' && (

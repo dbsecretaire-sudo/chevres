@@ -76,7 +76,16 @@ const couleurDuMontant = (montant: number) => (montant < 0 ? colors.danger : col
  * sa balance (ce qu'il vous a payé moins ce que vous lui avez payé) et toutes ses écritures ensemble. Quand ses deux anciennes fiches
  * avaient chacune une catégorie différente, elle demande laquelle garder.
  */
+/**
+ * Quand l'identifiant change (la même page, un autre contact), l'écran repart à neuf : le formulaire en cours de modification et son
+ * enregistrement automatique ne passent pas d'un contact à l'autre.
+ */
 export default function FicheContact() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  return <FicheDuContact key={id} />;
+}
+
+function FicheDuContact() {
   const router = useRouter();
   const ouvrir = useOuvrir();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -168,9 +177,15 @@ export default function FicheContact() {
         return false;
       }
     }
-    // Sans catégorie, rien ne s'enregistre (le contrôle est fait avant toute création de catégorie).
-    if (auto && (!aEnregistrer.categorie || (aEnregistrer.recettes && !aEnregistrer.circuit))) return false;
+    // Sans catégorie, rien ne s'enregistre.
+    if (auto && !aEnregistrer.categorie) return false;
+    // La catégorie choisie s'inscrit tout de suite dans celles des recettes (ou des dépenses), sans attendre le circuit de la fiche client.
     if (aEnregistrer.categorie) await assurerCategorie(aEnregistrer.categorie);
+    // Sans circuit, la fiche client ne s'enregistre pas : on le dit (sinon la catégorie reste affichée sans être enregistrée).
+    if (aEnregistrer.recettes && !aEnregistrer.circuit) {
+      setErreur(TEXTES.contacts.erreurs.circuitRequis);
+      return false;
+    }
     const resultat = await enregistrerContact(aEnregistrer, contact, idsConnus);
     if ('erreur' in resultat) {
       if (!auto) setErreur(TEXTES.contacts.erreurs[resultat.erreur as ErreurContact]);

@@ -14,7 +14,7 @@ export function GroupeAccueil({ titre, balance, children }: PropsWithChildren<{ 
       titre={titre}
       balance={balance !== undefined ? texteDeBalance(balance) : undefined}
       balanceNegative={balance !== undefined && balance < 0}
-      ouvert={!menus || menus.ouvert === titre}
+      ouvert={!menus || menus.estOuvert(titre)}
       onBasculer={menus ? () => menus.basculer(titre) : undefined}
     >
       {children}

@@ -3,15 +3,28 @@ import { useFocusEffect } from 'expo-router';
 import { lireBibliotheque } from '@/features/bibliotheque/repository';
 import type { DocumentGenere } from '@/features/bibliotheque/types';
 
-/** Les documents déjà générés, relus à chaque retour sur l'écran (pour montrer ceux qui existent déjà). */
-export function useBibliotheque(): DocumentGenere[] {
+/**
+ * Les documents déjà générés, relus à chaque retour sur l'écran (pour montrer ceux qui existent déjà), et `recharger` pour les relire tout de
+ * suite après une génération (sans quitter l'écran).
+ */
+export function useBibliothequeRechargeable(): { documents: DocumentGenere[]; recharger: () => Promise<void> } {
   const [documents, setDocuments] = useState<DocumentGenere[]>([]);
+  const recharger = useCallback(async () => {
+    try {
+      setDocuments(await lireBibliotheque());
+    } catch {
+      // La liste garde ce qu'elle montrait.
+    }
+  }, []);
   useFocusEffect(
     useCallback(() => {
-      lireBibliotheque()
-        .then(setDocuments)
-        .catch(() => undefined);
-    }, []),
+      recharger();
+    }, [recharger]),
   );
-  return documents;
+  return { documents, recharger };
+}
+
+/** Les documents déjà générés, relus à chaque retour sur l'écran. */
+export function useBibliotheque(): DocumentGenere[] {
+  return useBibliothequeRechargeable().documents;
 }

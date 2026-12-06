@@ -7,7 +7,7 @@ import { TEXTES } from '@/shared/textes';
 const T = TEXTES.production.ventesSimple;
 
 /** L'adresse du choix des catégories. Une catégorie est `…/ventes-simple/fromage`, sa nouvelle vente `…/ventes-simple/fromage/nouvelle`. */
-const CHEMIN = '/ferme/commerce/vente';
+const CHEMIN = '/ferme/documents/vente';
 
 /** « Gestion des ventes » : le choix des catégories (l'adresse sans catégorie). */
 export default function EcranVentesSimple() {

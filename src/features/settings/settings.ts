@@ -153,6 +153,8 @@ export interface ReglagePrime {
   tauxParZone?: Record<string, number>;
   /** La majoration (%) des montants de l'ICHN pour un cheptel de petits ruminants (+10 % en montagne, +30 % en zones à contraintes, d'après l'ODARC). */
   majorationPetitsRuminants?: number;
+  /** La réduction (€) pour dépôt tardif de la demande d'aides : un montant, déduit du montant de l'aide (ex. 133,43 € pour les petits ruminants). */
+  reductionTardive?: number;
 }
 
 /** Informations d'une entreprise (hors élevage) ; tout est modifiable : statut, régimes, TVA, taxe de séjour. */
@@ -429,8 +431,8 @@ export interface InfosExploitation {
   didacticielMasque?: boolean;
   /** Partenariats (agritourisme) : les catégories de tiers cochées, dont les contacts rejoignent la page (en plus de l'office de tourisme). */
   categoriesPartenariats?: string[];
-  /** Les listes de choix que l'utilisateur personnalise (voir listesPerso) : ce que couvre une assurance, les catégories de dépense. */
-  listesPerso?: { objetsAssurance?: ListePerso; categoriesDepense?: ListePerso; circuitsVente?: ListePerso };
+  /** Les listes de choix que l'utilisateur personnalise (voir listesPerso) : ce que couvre une assurance, les catégories de dépense, les types de document. */
+  listesPerso?: { objetsAssurance?: ListePerso; categoriesDepense?: ListePerso; circuitsVente?: ListePerso; typesDocument?: ListePerso };
   /**
    * Le paramétrage du cheptel : les coefficients UGB choisis par espèce (à défaut ceux d'UGB_PAR_DEFAUT) et, pour chaque prime
    * (PRIMES), si elle compte dans la prime prévisionnelle, son taux en euros et ce sur quoi il s'applique (par UGB, par animal ou par hectare ; à défaut, la base d'office de la prime) ; `nom` renomme une aide d'office.
@@ -454,11 +456,11 @@ export interface InfosExploitation {
      */
     stabilisateurs?: Record<string, number>;
     /**
-     * La « réduction pour plafonnement budgétaire » (%) du paiement de base d'une année (« 2025 ») : elle n'est pas appliquée chaque
+     * La « réduction pour plafonnement budgétaire » (€) du paiement de base d'une année (« 2025 ») : elle n'est pas appliquée chaque
      * année ; quand elle l'est, c'est la plus élevée des deux réductions (celle-ci ou celle du stabilisateur) qui s'applique. À défaut,
-     * celle d'office de l'année (REDUCTION_BUDGETAIRE_DPB_PAR_ANNEE) ; 0 : aucune.
+     * celle d'office de l'année (PLAFONNEMENT_BUDGETAIRE_DPB_PAR_ANNEE) ; 0 : aucune.
      */
-    reductionsBudgetaires?: Record<string, number>;
+    plafonnementsBudgetaires?: Record<string, number>;
   };
   /**
    * La traite d'une année et d'une espèce (« 2026:chevres ») : les dates de début et de fin de traite et le nombre d'animaux à traire,
@@ -580,10 +582,62 @@ const DEFAULTS: AppSettings = {
 /** La zone synchronisée des primes prévisionnelles (propre à l'établissement, comme ses réglages). */
 const clePrimes = () => cleStockage(CLE_STOCKAGE.PRIMES_PREVISIONNELLES);
 
-/** Prévient quand les primes arrivent d'un autre appareil. Rend la fonction qui arrête l'écoute. */
-export function surPrimesRecues(ecouteur: () => void): () => void {
+/** Les champs de l'identité de l'exploitation (l'écran Mon établissement) : ils vivent dans leur propre zone synchronisée. */
+const CHAMPS_IDENTITE = [
+  'nomExploitant',
+  'adresseExploitant',
+  'siret',
+  'numeroExploitation',
+  'numeroPacage',
+  'numeroDetenteur',
+  'dateInstallation',
+  'cheptels',
+  'numeroCheptel',
+  'indicatifMarquage',
+] as const;
+
+/** L'identité de l'exploitation : les seuls champs de ses informations qui se synchronisent (les autres restent sur l'appareil). */
+export type IdentiteExploitation = Partial<Pick<InfosExploitation, (typeof CHAMPS_IDENTITE)[number]>>;
+
+/** La zone synchronisée de l'identité de l'exploitation (propre à l'établissement). */
+const cleIdentite = () => cleStockage(CLE_STOCKAGE.IDENTITE_EXPLOITATION);
+
+/** La zone synchronisée des listes de choix personnalisées (propre à l'établissement). */
+const cleListesPerso = () => cleStockage(CLE_STOCKAGE.LISTES_PERSO);
+
+/** La zone synchronisée de la flotte (propre à l'établissement, comme les listes de choix). */
+const cleFlotte = () => cleStockage(CLE_STOCKAGE.FLOTTE);
+
+/** La zone synchronisée des rappels validés (propre à l'établissement, comme la flotte). */
+const cleRappelsValides = () => cleStockage(CLE_STOCKAGE.RAPPELS_VALIDES);
+
+/** L'identité d'une exploitation : ses champs renseignés, sans les absents. */
+export function identiteDe(infos: InfosExploitation | undefined): IdentiteExploitation {
+  const identite: Record<string, unknown> = {};
+  for (const champ of CHAMPS_IDENTITE) {
+    if (infos?.[champ] !== undefined) identite[champ] = infos[champ];
+  }
+  return identite as IdentiteExploitation;
+}
+
+/** Les informations d'une exploitation, avec son identité remplacée par celle de la zone synchronisée (un champ absent de la zone est vide). */
+function avecIdentite(infos: InfosExploitation | undefined, identite: IdentiteExploitation): InfosExploitation {
+  const sansIdentite: Record<string, unknown> = { ...infos };
+  for (const champ of CHAMPS_IDENTITE) delete sansIdentite[champ];
+  return { ...sansIdentite, ...identite } as InfosExploitation;
+}
+
+/** Prévient quand les primes ou l'identité de l'exploitation arrivent d'un autre appareil. Rend la fonction qui arrête l'écoute. */
+export function surReglagesRecus(ecouteur: () => void): () => void {
   return surReception((zone) => {
-    if (zone === clePrimes()) ecouteur();
+    if (
+      zone === clePrimes() ||
+      zone === cleIdentite() ||
+      zone === cleListesPerso() ||
+      zone === cleFlotte() ||
+      zone === cleRappelsValides()
+    )
+      ecouteur();
   });
 }
 
@@ -592,10 +646,19 @@ export async function getSettings(): Promise<AppSettings> {
   let reglages: AppSettings = { ...DEFAULTS };
   // Les primes d'avant la zone synchronisée, si les réglages locaux en gardent (un appareil neuf n'en a pas).
   let anciennesPrimes: InfosExploitation['ugbPrimes'] | undefined;
+  // Les listes de choix d'avant leur zone synchronisée, même règle que les primes.
+  let anciennesListes: InfosExploitation['listesPerso'] | undefined;
+  // La flotte d'avant sa zone synchronisée, même règle.
+  let anciennesFlotte: InfosExploitation['flotte'] | undefined;
+  // Les rappels validés d'avant leur zone synchronisée, même règle.
+  let anciensRappelsValides: InfosExploitation['rappelsValides'] | undefined;
   if (raw) {
     try {
       const lus = JSON.parse(raw) as AppSettings;
       anciennesPrimes = lus.exploitation?.ugbPrimes;
+      anciennesListes = lus.exploitation?.listesPerso;
+      anciennesFlotte = lus.exploitation?.flotte;
+      anciensRappelsValides = lus.exploitation?.rappelsValides;
       reglages = { ...DEFAULTS, ...lus };
     } catch {
       // Des réglages illisibles : ceux d'office.
@@ -608,6 +671,34 @@ export async function getSettings(): Promise<AppSettings> {
   } else if (anciennesPrimes && (await lireCurseur()) !== undefined) {
     // Seul un appareil déjà synchronisé range ses anciennes primes dans la zone : un appareil neuf n'écrit rien avant d'avoir reçu celles du serveur.
     await ecrireDonnee(clePrimes(), anciennesPrimes);
+  }
+  // Les listes de choix personnalisées viennent de leur zone synchronisée. Tant qu'elle n'existe pas, on reprend celles des réglages et on les y range (même règle que les primes).
+  const listesSynchronisees = (await lireValeurLocale(cleListesPerso())) as InfosExploitation['listesPerso'] | undefined;
+  if (listesSynchronisees) {
+    reglages = { ...reglages, exploitation: { ...reglages.exploitation, listesPerso: listesSynchronisees } };
+  } else if (anciennesListes && (await lireCurseur()) !== undefined) {
+    await ecrireDonnee(cleListesPerso(), anciennesListes);
+  }
+  // La flotte vient de sa zone synchronisée. Tant qu'elle n'existe pas, on reprend celle des réglages et on la range dans la zone (même règle que les listes).
+  const flotteSynchronisee = (await lireValeurLocale(cleFlotte())) as InfosExploitation['flotte'] | undefined;
+  if (flotteSynchronisee) {
+    reglages = { ...reglages, exploitation: { ...reglages.exploitation, flotte: flotteSynchronisee } };
+  } else if (anciennesFlotte && (await lireCurseur()) !== undefined) {
+    await ecrireDonnee(cleFlotte(), anciennesFlotte);
+  }
+  // Les rappels validés viennent de leur zone synchronisée. Tant qu'elle n'existe pas, on reprend ceux des réglages et on les y range (même règle que la flotte).
+  const rappelsSynchronises = (await lireValeurLocale(cleRappelsValides())) as InfosExploitation['rappelsValides'] | undefined;
+  if (rappelsSynchronises) {
+    reglages = { ...reglages, exploitation: { ...reglages.exploitation, rappelsValides: rappelsSynchronises } };
+  } else if (anciensRappelsValides && (await lireCurseur()) !== undefined) {
+    await ecrireDonnee(cleRappelsValides(), anciensRappelsValides);
+  }
+  // L'identité de l'exploitation vient de sa zone synchronisée. Tant qu'elle n'existe pas, on garde celle des réglages et on la range dans la zone (même règle que les primes).
+  const identiteSynchronisee = (await lireValeurLocale(cleIdentite())) as IdentiteExploitation | undefined;
+  if (identiteSynchronisee) {
+    reglages = { ...reglages, exploitation: avecIdentite(reglages.exploitation, identiteSynchronisee) };
+  } else if (Object.keys(identiteDe(reglages.exploitation)).length > 0 && (await lireCurseur()) !== undefined) {
+    await ecrireDonnee(cleIdentite(), identiteDe(reglages.exploitation));
   }
   // Les catégories de client servent hors des écrans (calcul d'une vente) : elles sont posées à chaque lecture des réglages.
   definirCategoriesClient(reglages.exploitation?.categoriesClient);
@@ -649,6 +740,29 @@ export async function updateSettings(patch: Partial<AppSettings>): Promise<AppSe
     (await lireCurseur()) !== undefined
   ) {
     await ecrireDonnee(clePrimes(), primes);
+  }
+  // L'identité de l'exploitation part vers sa zone, comme les primes : un appareil qui n'a pas encore synchronisé la garde seulement sur l'appareil.
+  const identite = identiteDe(next.exploitation);
+  if (JSON.stringify(identite) !== JSON.stringify(identiteDe(current.exploitation)) && (await lireCurseur()) !== undefined) {
+    await ecrireDonnee(cleIdentite(), identite);
+  }
+  // Les listes de choix personnalisées partent vers leur zone synchronisée (même règle que les primes et l'identité).
+  const listes = next.exploitation?.listesPerso;
+  if (JSON.stringify(listes) !== JSON.stringify(current.exploitation?.listesPerso) && (await lireCurseur()) !== undefined) {
+    await ecrireDonnee(cleListesPerso(), listes);
+  }
+  // La flotte part vers sa zone synchronisée (même règle que les listes).
+  const flotte = next.exploitation?.flotte;
+  if (JSON.stringify(flotte) !== JSON.stringify(current.exploitation?.flotte) && (await lireCurseur()) !== undefined) {
+    await ecrireDonnee(cleFlotte(), flotte ?? []);
+  }
+  // Les rappels validés partent vers leur zone synchronisée (même règle que la flotte).
+  const rappelsValides = next.exploitation?.rappelsValides;
+  if (
+    JSON.stringify(rappelsValides) !== JSON.stringify(current.exploitation?.rappelsValides) &&
+    (await lireCurseur()) !== undefined
+  ) {
+    await ecrireDonnee(cleRappelsValides(), rappelsValides ?? []);
   }
   await AsyncStorage.setItem(cle(), JSON.stringify(next));
   definirCategoriesClient(next.exploitation?.categoriesClient);

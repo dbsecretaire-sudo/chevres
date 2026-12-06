@@ -8,8 +8,6 @@ export const LIEN_AIDE = {
   ODARC_ICHN: 'odarcIchn',
   /** La page du ministère sur le classement des communes en zone défavorisée (le fichier des communes classées). */
   ZONE_DEFAVORISEE: 'zoneDefavorisee',
-  /** Le texte (Légifrance) qui fixe le pourcentage de la réduction pour plafonnement budgétaire du paiement de base. */
-  PLAFONNEMENT_BUDGETAIRE: 'plafonnementBudgetaire',
 } as const;
 
 export const URL_LIEN_AIDE: Record<(typeof LIEN_AIDE)[keyof typeof LIEN_AIDE], string> = {
@@ -17,8 +15,6 @@ export const URL_LIEN_AIDE: Record<(typeof LIEN_AIDE)[keyof typeof LIEN_AIDE], s
   [LIEN_AIDE.AGRICULTURE]: 'https://agriculture.gouv.fr/',
   [LIEN_AIDE.ZONE_DEFAVORISEE]:
     'https://agriculture.gouv.fr/aides-aux-exploitations-classement-en-zone-defavorisee',
-  [LIEN_AIDE.PLAFONNEMENT_BUDGETAIRE]:
-    'https://www.legifrance.gouv.fr/loda/id/JORFTEXT000052328766/2026-10-12',
   [LIEN_AIDE.ODARC_ICHN]: 'https://www.odarc.corsica/Interventions-ICHN-71-04-71-05-71-06-du-PSN_a351.html',
 };
 

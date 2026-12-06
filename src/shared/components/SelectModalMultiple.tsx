@@ -38,6 +38,8 @@ interface Props<T extends string> {
    * puce. Les lignes cochées d'une autre puce restent cochées, et sont validées avec les autres.
    */
   filtres?: { puces: Puce<string>[]; defaut: string; appartient: (valeur: T, puce: string) => boolean };
+  /** Quand il est donné, on ne valide qu'avec exactement ce nombre de lignes cochées (le bouton reste grisé tant qu'il n'y en a pas autant). */
+  nombreExige?: number;
 }
 
 /**
@@ -55,6 +57,7 @@ export function SelectModalMultiple<T extends string>({
   initiales,
   raccourci,
   filtres,
+  nombreExige,
 }: Props<T>) {
   const accent = useAccentColor();
   const [recherche, setRecherche] = useState('');
@@ -107,7 +110,10 @@ export function SelectModalMultiple<T extends string>({
     onClose();
   };
 
+  const nombreOk = nombreExige === undefined || cochees.size === nombreExige;
+
   const valider = () => {
+    if (!nombreOk) return;
     // Dans l'ordre de la liste, pas dans celui des coches.
     onValider(options.filter((o) => cochees.has(o.value)).map((o) => o.value));
     fermer();
@@ -190,7 +196,7 @@ export function SelectModalMultiple<T extends string>({
               style={commonStyles.flex1}
               label={libelleValider(cochees.size)}
               onPress={valider}
-              disabled={cochees.size === 0}
+              disabled={cochees.size === 0 || !nombreOk}
             />
           </View>
         </Pressable>

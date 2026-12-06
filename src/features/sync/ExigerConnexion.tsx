@@ -1,17 +1,25 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
-import { lireConnexion, seConnecter, surDeconnexion, type Connexion } from '@/features/sync/synchronisation';
+import {
+  fermerSessionSiNouvelleInstallation,
+  lireConnexion,
+  seConnecter,
+  surDeconnexion,
+  type Connexion,
+} from '@/features/sync/synchronisation';
 import { colors } from '@/shared/theme/colors';
 
 /**
  * Ce qui n'est accessible qu'avec le compte du serveur de la ferme : le mode avancé et l'argent. Sans connexion enregistrée sur l'appareil, on demande
  * l'identifiant et le mot de passe ; avec une connexion, les enfants s'affichent. Une connexion expirée (le serveur répond 401) se refait par la synchronisation.
  */
-export function ExigerConnexion({ children }: { children: ReactNode }) {
+export function ExigerConnexion({ children, intro }: { children: ReactNode; intro?: string }) {
   // « undefined » tant qu'on ne sait pas encore : rien ne s'affiche, pour ne pas montrer le formulaire à tort.
   const [connexion, setConnexion] = useState<Connexion | null | undefined>(undefined);
   useEffect(() => {
-    lireConnexion()
+    // Une nouvelle installation de l'APK ferme d'abord la session : on lit la connexion après ce contrôle.
+    fermerSessionSiNouvelleInstallation()
+      .then(lireConnexion)
       .then(setConnexion)
       .catch(() => setConnexion(null));
   }, []);
@@ -19,10 +27,10 @@ export function ExigerConnexion({ children }: { children: ReactNode }) {
   useEffect(() => surDeconnexion(() => setConnexion(null)), []);
   if (connexion === undefined) return null;
   if (connexion) return <>{children}</>;
-  return <FormulaireConnexion onConnecte={setConnexion} />;
+  return <FormulaireConnexion onConnecte={setConnexion} intro={intro} />;
 }
 
-function FormulaireConnexion({ onConnecte }: { onConnecte: (connexion: Connexion) => void }) {
+function FormulaireConnexion({ onConnecte, intro }: { onConnecte: (connexion: Connexion) => void; intro?: string }) {
   const [identifiant, setIdentifiant] = useState('');
   const [motDePasse, setMotDePasse] = useState('');
   const [erreur, setErreur] = useState<string | null>(null);
@@ -47,7 +55,7 @@ function FormulaireConnexion({ onConnecte }: { onConnecte: (connexion: Connexion
     <View style={{ flex: 1, justifyContent: 'center', padding: 24, gap: 12, backgroundColor: colors.background }}>
       <Text style={{ fontSize: 26, fontWeight: '800', color: colors.text, textAlign: 'center' }}>Connexion</Text>
       <Text style={{ color: colors.textMuted, textAlign: 'center' }}>
-        Cette partie de l’application demande le compte de la ferme.
+        {intro ?? 'Cette partie de l’application demande le compte de la ferme.'}
       </Text>
       <TextInput
         value={identifiant}

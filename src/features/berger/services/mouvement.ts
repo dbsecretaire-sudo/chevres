@@ -11,7 +11,9 @@ import { noterAEnvoyer } from '@/shared/storage/aEnvoyer';
  * Le bon est un départ : le document de circulation qui le manque reste suivi, comme pour le mode avancé.
  */
 export function lotsApresEnvoiAbattoir(lots: readonly LotAnimaux[], boucle: string, date: string): LotAnimaux[] {
-  return lotDuBonDeLivraison(lots, { date, boucles: boucle ? [boucle] : [] }).lots;
+  // Sans boucle, pas d'animal sur le bon : on n'en crée pas.
+  if (!boucle) return [...lots];
+  return lotDuBonDeLivraison(lots, { date, boucles: [boucle] }).lots;
 }
 
 /** Les lots une fois l'envoi annulé : la chèvre sort du bon du jour, et un bon qui n'a plus d'animaux disparaît. */
@@ -31,6 +33,21 @@ export async function envoyerALAbattoir(animal: Chevre, date: string): Promise<v
   const lots = lotsApresEnvoiAbattoir(reglages.exploitation?.lots ?? [], boucle, date);
   await updateSettings({ exploitation: { ...reglages.exploitation, lots } });
   await noterAEnvoyer();
+}
+
+/**
+ * La sortie par vente : la chèvre quitte le cheptel à la date donnée. Ni prix ni acheteur ici : le document de circulation et la recette se
+ * complètent en mode avancé.
+ */
+export async function envoyerALaVente(animal: Chevre, date: string): Promise<void> {
+  await declarerStatutChevre(animal.id, STATUT_CHEVRE.VENDUE, date);
+  await noterAEnvoyer();
+}
+
+/** Annule une sortie par vente enregistrée par erreur : la chèvre redevient vivante. */
+export async function annulerEnvoiALaVente(animal: Chevre): Promise<void> {
+  await reactiverChevre(animal.id);
+  await noterAEnvoyer(-1);
 }
 
 /** Annule un envoi à l'abattoir enregistré par erreur : la chèvre redevient vivante et sort du bon du jour. */

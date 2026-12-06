@@ -5,7 +5,7 @@ import { useClientsDuDepart } from '@/features/lots-animaux/components/ChoixAche
 import { bouclesDuLot } from '@/features/lots-animaux/services/lots';
 import { listFournisseurs } from '@/features/fournisseurs/repository';
 import type { Fournisseur } from '@/features/fournisseurs/types';
-import { nombreDAnimauxDeLaVente } from '@/features/lots-animaux/services/ventesVivants';
+import { nombreDAnimauxDeLaVente, type VenteVivanteComptable } from '@/features/lots-animaux/services/ventesVivants';
 import type { EnlevementEquarrissage, LotAnimaux, VenteDAnimauxVivants } from '@/features/settings/settings';
 import { TableauDeDonnees, type ColonneDuTableau } from '@/shared/components/TableauDeDonnees';
 import { colors } from '@/shared/theme/colors';
@@ -111,7 +111,8 @@ export function TableauVentesVivants({
   const clients = useClientsDuDepart();
   const acheteur = (v: VenteDAnimauxVivants) => {
     const c = clients.find((x) => x.id === v.contactCle);
-    return c ? nomComplet(c) : '';
+    // Une vente de la comptabilité n'a que le nom de son client.
+    return c ? nomComplet(c) : ((v as VenteVivanteComptable).acheteurNom ?? '');
   };
   const colonnes: readonly ColonneDuTableau<VenteDAnimauxVivants>[] = [
     { cle: 'date', titre: 'Départ', poids: 1.2, valeur: (v) => v.date, texte: (v) => (v.date ? formatDateFR(v.date) : '') },

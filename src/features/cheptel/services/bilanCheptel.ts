@@ -27,6 +27,9 @@ export interface Bilan {
   cabritsPremierSemestre: number;
   /** Nés au 2e semestre de l'année (début de la nouvelle campagne). */
   cabritsSecondSemestre: number;
+  /** Toutes les naissances de l'année, avec ou sans numéro de boucle (« Voir plus » : le total de chaque semestre). */
+  naissancesPremierSemestre: number;
+  naissancesSecondSemestre: number;
   cabritsRenouvellement: number;
   /** Petits vendus dans l'année qui ont une boucle : ils comptent dans les naissances. */
   cabritsVendusBoucles: number;
@@ -82,7 +85,10 @@ export async function calculerBilan(annee: number): Promise<Bilan> {
   // Cabrits nés pendant l'année civile N (01/01 au 31/12).
   const neeCetteAnnee = (c: Chevre) => yearOf(c.dateNaissance) === annee;
 
+  // Cabrits nés pendant l'année : un animal sans boucle n'est pas compté (voir compteAuxDocuments).
   const cabrits = toutes.filter(neeCetteAnnee);
+  // Toutes les naissances de l'année, bouclées ou non (le total du « Voir plus »).
+  const naissances = avecVendusSansBoucle.filter(neeCetteAnnee);
   const premierSemestre = (c: Chevre) => Number(c.dateNaissance.slice(5, 7)) <= DERNIER_MOIS_PREMIER_SEMESTRE;
 
   // Sortie comptée comme cabrit : l'animal avait encore moins de l’âge limite du petit au moment de la sortie, et
@@ -191,6 +197,8 @@ export async function calculerBilan(annee: number): Promise<Bilan> {
     cabritsTotal: cabrits.length,
     cabritsPremierSemestre: cabrits.filter(premierSemestre).length,
     cabritsSecondSemestre: cabrits.filter((c) => !premierSemestre(c)).length,
+    naissancesPremierSemestre: naissances.filter(premierSemestre).length,
+    naissancesSecondSemestre: naissances.filter((c) => !premierSemestre(c)).length,
     cabritsRenouvellement: renouvellementDesignes,
     cabritsVendusBoucles: cabritsVendusListe.filter((c) => !!c.numeroBoucle).length,
     cabritsAbattoir: cabritsAbattoirListe.length,

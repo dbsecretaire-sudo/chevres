@@ -18,6 +18,8 @@ export const FAMILLE_CONTROLE = {
   ANALYSE: 'analyse',
   /** Le résumé des terrains : leurs vues satellites groupées et les surfaces de l'exploitation. */
   RESUME: 'resume',
+  /** Les conventions : les contrats conclus avec les propriétaires, et les parcelles qui appartiennent à l'exploitant. */
+  CONVENTIONS: 'conventions',
   /** Les groupements (adhésion, achats groupés, actions spécifiques : GDS, Casgiu Casanu…). */
   GROUPEMENT: 'groupement',
   /** Les contrôles officiels des services de l'État, à l'abattoir (cochons, vaches). */
@@ -124,7 +126,12 @@ export const ONGLET_SANTE = 'sante';
 
 /** Les onglets de chaque volet : ses contrôles, puis ce qu'il a de plus (terrains et résumé, boucles, analyses). */
 export const ONGLETS_VOLET = {
-  [FAMILLE_CONTROLE.SURFACE]: [FAMILLE_CONTROLE.TERRAIN, FAMILLE_CONTROLE.RESUME, FAMILLE_CONTROLE.SURFACE],
+  [FAMILLE_CONTROLE.SURFACE]: [
+    FAMILLE_CONTROLE.TERRAIN,
+    FAMILLE_CONTROLE.CONVENTIONS,
+    FAMILLE_CONTROLE.RESUME,
+    FAMILLE_CONTROLE.SURFACE,
+  ],
   [FAMILLE_CONTROLE.ANIMAUX]: [FAMILLE_CONTROLE.BOUCLES, FAMILLE_CONTROLE.ANIMAUX],
   [FAMILLE_CONTROLE.LAITIER]: [FAMILLE_CONTROLE.ANALYSE, FAMILLE_CONTROLE.RESUME, FAMILLE_CONTROLE.LAITIER],
   [FAMILLE_CONTROLE.GROUPEMENT]: [FAMILLE_CONTROLE.GROUPEMENT],

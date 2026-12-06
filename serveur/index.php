@@ -153,6 +153,18 @@ if ($action === 'affecter' && $methode === 'POST') {
   repondre(200, ['ok' => true]);
 }
 
+// Le nom d'utilisateur d'un compte (affiché dans les saisies et les modifications, à la place de l'adresse). Voir nommerCompte dans roles.php.
+if ($action === 'nommer' && $methode === 'POST') {
+  try {
+    $resultat = nommerCompte($db, $moi, trim((string) ($corps['identifiant'] ?? '')), (string) ($corps['nom'] ?? ''));
+  } catch (InvalidArgumentException $erreur) {
+    repondre(400, ['erreur' => $erreur->getMessage()]);
+  }
+  if ($resultat === 'introuvable') repondre(404, ['erreur' => 'Compte inconnu.']);
+  if ($resultat === 'interdit') repondre(403, ['erreur' => 'Tu ne peux pas nommer ce compte.']);
+  repondre(200, ['ok' => true]);
+}
+
 // Changer son propre mot de passe : réservé au modérateur et à l'administrateur.
 if ($action === 'mot_de_passe' && $methode === 'POST') {
   if (!estModerateur($moi)) repondre(403, ['erreur' => 'Réservé au modérateur et à l’administrateur.']);

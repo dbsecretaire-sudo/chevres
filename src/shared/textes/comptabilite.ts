@@ -122,7 +122,8 @@ export const TEXTES_COMPTABILITE = {
       'Non modifiable : la catégorie, le compte comptable et les rapports sont liés au type choisi à la création. Supprimez la facture et recréez-la si le type est erroné.',
     /** La dépense d'un abattoir supprimée alors qu'une vente à un client porte les mêmes animaux : on propose de supprimer aussi la vente. */
     venteLiee: {
-      titre: (client: string, date: string) => `La vente à ${client || 'un client'} (${date}) porte les mêmes animaux. La supprimer aussi ?`,
+      titre: (client: string, date: string) =>
+        `La vente à ${client || 'un client'} (${date}) porte les mêmes animaux. La supprimer aussi ?`,
       lesDeux: 'Supprimer la facture et la vente',
       seulement: 'Supprimer seulement la facture',
       aide: 'Supprimer la vente remet les animaux vivants dans le cheptel.',
@@ -134,8 +135,10 @@ export const TEXTES_COMPTABILITE = {
   },
   ficheVente: {
     etatAnimaux: 'Animaux remis',
-    versAbattoir: 'Un abattoir reçoit toujours les animaux vivants : le document de circulation est nécessaire pour une vente déclarée.',
-    cabrisAvecFacture: 'Des cabris vendus à un contact qui souhaite une facture sont toujours morts : pas de document de circulation.',
+    versAbattoir:
+      'Un abattoir reçoit toujours les animaux vivants : le document de circulation est nécessaire pour une vente déclarée.',
+    cabrisAvecFacture:
+      'Des cabris vendus à un contact qui souhaite une facture sont toujours morts : pas de document de circulation.',
     etatVivants: 'Vivants',
     etatMorts: 'Morts',
     etatAnimauxAide:
@@ -714,14 +717,19 @@ export const TEXTES_COMPTABILITE = {
     totalTtcDeLaLigne: 'Total TTC de la ligne (€)',
     detailPrestation: 'Prestation',
     produitsRestants: (n: number) => `${n} produit${n > 1 ? 's' : ''} de la commande restent à saisir`,
-    produitsRestantsAide: 'Ajoutez-les avec « + » (ou touchez-les dans la liste) avant d’enregistrer la facture.',
+    produitsRestantsAide:
+      'Ajoutez-les avec « + » (ou touchez-les dans la liste) avant d’enregistrer la facture.',
     ok: 'OK',
     ajouterPrestation: 'Ajouter une prestation',
-    melangeVentesPrestations: 'Une même facture ne mélange pas des ventes et des prestations : enregistrez-les séparément.',
+    melangeVentesPrestations:
+      'Une même facture ne mélange pas des ventes et des prestations : enregistrez-les séparément.',
     tva: 'TVA',
     ajouterProduit: 'Ajouter ce produit à la facture',
-    produitsAidePremier: 'Saisissez le premier produit, puis « + » pour en ajouter un autre à la même facture.',
-    produitsAideSuite: 'Un appui sur une ligne la modifie ; « Enregistrer » enregistre toute la facture.',
+    produitsAidePremier:
+      'Saisissez le premier produit, puis « + » pour en ajouter un autre à la même facture.',
+    produitsAideSuite:
+      'Un appui sur une ligne la modifie ; la corbeille la retire ; « Enregistrer » enregistre toute la facture.',
+    retirerProduit: 'Retirer ce produit de la facture',
     enchainees: (n: number) =>
       `${n} ${n > 1 ? 'écritures enregistrées' : 'écriture enregistrée'} — la date, la catégorie et le contact sont gardés pour la suivante.`,
     groupeInventaire: 'Inventaire',
@@ -786,7 +794,8 @@ export const TEXTES_COMPTABILITE = {
       `Bon de commande ${numero} : ${restantes} élément${restantes > 1 ? 's' : ''} à passer en vente, sur une même facture. « Enregistrer » passe au suivant.`,
     queFacturer: 'Que facturer maintenant ?',
     facturerLaSelection: (n: number) => `Facturer ${n} élément${n > 1 ? 's' : ''}`,
-    animauxReserves: (n: number) => `${n} animal${n > 1 ? 'aux' : ''} réservé${n > 1 ? 's' : ''}`.replace('animalaux', 'animaux'),
+    animauxReserves: (n: number) =>
+      `${n} animal${n > 1 ? 'aux' : ''} réservé${n > 1 ? 's' : ''}`.replace('animalaux', 'animaux'),
     avecFacture: 'Avec facture',
     sansFacture: 'Sans facture',
     suivant: 'Suivant',
@@ -796,10 +805,12 @@ export const TEXTES_COMPTABILITE = {
     tvaParProduit: 'TVA par produit',
     paiement: 'Paiement',
     offert: 'Offert au client (cadeau)',
-    offertAide: 'Le prix est de 0 € : les animaux et les produits sortent du stock comme pour une vente. Le bouton « Cadeau » en face de chaque ligne l’offre ou la facture.',
+    offertAide:
+      'Le prix est de 0 € : les animaux et les produits sortent du stock comme pour une vente. Le bouton « Cadeau » en face de chaque ligne l’offre ou la facture.',
     cadeau: 'Cadeau',
     offertFournisseur: 'Offert par le fournisseur (cadeau)',
-    offertFournisseurAide: 'Une ligne offerte compte 0 € ; sa quantité entre quand même au stock. Le bouton « Cadeau » en face de chaque ligne l’offre ou la facture.',
+    offertFournisseurAide:
+      'Une ligne offerte compte 0 € ; sa quantité entre quand même au stock. Le bouton « Cadeau » en face de chaque ligne l’offre ou la facture.',
     cadeauLigne: 'cette ligne',
     cadeauMontantDepense: 'le montant',
     cadeauOffert: 'Cadeau : offert',
@@ -905,9 +916,11 @@ export const TEXTES_COMPTABILITE = {
       nouveau: 'Nouveau bon de livraison',
       aucunLot: 'Aucun bon de livraison n’attend sa facture.',
       aucun: 'Aucune facture ne pourra être enregistrée sans bon de livraison.',
-      aucunMessage: 'Choisissez le bon de livraison à facturer, ou créez-le d’abord avec les animaux livrés et le document de circulation.',
+      aucunMessage:
+        'Choisissez le bon de livraison à facturer, ou créez-le d’abord avec les animaux livrés et le document de circulation.',
       sansDocument: 'Le document de circulation de ce bon de livraison manque.',
-      sansDocumentMessage: 'Il se dépose avant toute écriture : déposez-le depuis le bon de livraison ou les documents de circulation, puis revenez à la facture.',
+      sansDocumentMessage:
+        'Il se dépose avant toute écriture : déposez-le depuis le bon de livraison ou les documents de circulation, puis revenez à la facture.',
       avecDocument: 'document de circulation déposé',
       manqueDocument: 'document de circulation manquant',
       nAnimaux: (n: number) => `${n} ${n > 1 ? 'animaux' : 'animal'}`,
@@ -937,12 +950,15 @@ export const TEXTES_COMPTABILITE = {
     prixUnitaireKg: 'PU (€/kg)',
     prixUnitaireAnimal: 'PU (€/animal)',
     poidsEstime: 'Poids estimé (kg)',
-    animauxNoteVivants: 'Chaque animal vendu vivant sort du cheptel (vendu) et l’inventaire des animaux baisse d’autant. Un animal vivant n’est ni pesé ni envoyé à l’abattoir : s’il y passe, il se vend sur pied ou en cabri.',
+    animauxNoteVivants:
+      'Chaque animal vendu vivant sort du cheptel (vendu) et l’inventaire des animaux baisse d’autant. Un animal vivant n’est ni pesé ni envoyé à l’abattoir : s’il y passe, il se vend comme animal mort ou en cabri.',
     venduAuPoids: 'Vendu au poids vif (animal de réforme)',
-    venduAuPoidsAide: 'Un animal vivant se vend à la tête (le prix de l’animal, dans l’inventaire) ; un animal de réforme, au kilo vif : le prix au kilo vif de l’inventaire est proposé, vous pouvez le changer.',
+    venduAuPoidsAide:
+      'Un animal vivant se vend à la tête (le prix de l’animal, dans l’inventaire) ; un animal de réforme, au kilo vif : le prix au kilo vif de l’inventaire est proposé, vous pouvez le changer.',
     /** Un prix au kilo propre à une vente, exceptionnel : le prix de l'inventaire ne change pas. */
     prixPersonnalise: 'Prix du produit personnalisé',
-    prixPersonnaliseAide: 'À titre exceptionnel, pour tous les produits de cette facture : le prix de l’inventaire ne change pas. Le total peut aussi se saisir directement.',
+    prixPersonnaliseAide:
+      'À titre exceptionnel, pour tous les produits de cette facture : le prix de l’inventaire ne change pas. Le total peut aussi se saisir directement.',
     prixParUnite: { kg: 'Prix au kg (€)', piece: 'Prix / pièce (€)', litre: 'Prix au litre (€)' },
     prixDuStock: (prix: string) => `Prix défini à l’inventaire : ${prix} l’unité.`,
     aucuneViandeAuStock:
@@ -950,7 +966,8 @@ export const TEXTES_COMPTABILITE = {
     preciserLeType: 'Préciser le type',
     ex2: 'ex: 2',
     nombreDeTetes: 'Nombre de têtes',
-    departVerrouille: 'Les animaux de ce départ sont ceux de la vente : ni leur nombre, ni la catégorie ne se changent ici.',
+    departVerrouille:
+      'Les animaux de ce départ sont ceux de la vente : ni leur nombre, ni la catégorie ne se changent ici.',
     animauxDuDepart: 'Animaux du départ',
     nombreDOeufs: 'Nombre d’œufs',
     precision: 'Précision',

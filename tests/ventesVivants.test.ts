@@ -94,7 +94,7 @@ describe('documents de circulation d’une vente d’animaux vivants', () => {
   });
 
   it('le bon de livraison et la vente d’animaux vivants ne se mélangent pas', () => {
-    const e = ecrituresACirculation([], [], new Set(), [lot('b1', { abattoir: '2026-10-19', depart: true, nom: 'Bon' })], [], [vente('v1')]);
+    const e = ecrituresACirculation([], [], new Set(), [lot('b1', { abattoir: '2026-10-19', depart: true, nom: 'Bon', boucles: '7' })], [], [vente('v1')]);
     expect(e.map((x) => x.cle).sort()).toEqual(['lot:b1', 'vivants:v1']);
   });
 

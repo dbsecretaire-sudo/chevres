@@ -1,10 +1,12 @@
 import { ScrollView, Text, View } from 'react-native';
-import { Button } from '@/shared/components/Button';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { Card } from '@/shared/components/Card';
+import { TuileMaquette } from '@/shared/components/TuileMaquette';
 import type { Chevre } from '@/features/cheptel/types';
 import { SEXE } from '@/shared/constants/cheptel';
 import { colors } from '@/shared/theme/colors';
 import { commonStyles } from '@/shared/styles/commonStyles';
+import { styles as stylesRoles } from '@/shared/styles/roles/Roles.styles';
 import { TEXTES } from '@/shared/textes';
 import { formatDateFR } from '@/shared/utils/dates';
 
@@ -13,13 +15,12 @@ const T = TEXTES.roles.berger;
 interface Props {
   animal: Chevre;
   onSoin: () => void;
-  onMouvement: () => void;
   onNaissance: () => void;
   onDeces: () => void;
 }
 
 /** La fiche d'une chèvre : sa boucle, son sexe, sa naissance et sa mère, son entrée, et ce qu'on peut faire avec elle. */
-export function FicheAnimalSimple({ animal, onSoin, onMouvement, onNaissance, onDeces }: Props) {
+export function FicheAnimalSimple({ animal, onSoin, onNaissance, onDeces }: Props) {
   const boucle = (animal.numeroBoucle ?? '').trim();
   return (
     <ScrollView contentContainerStyle={commonStyles.gap10}>
@@ -35,20 +36,31 @@ export function FicheAnimalSimple({ animal, onSoin, onMouvement, onNaissance, on
       </Card>
 
       <Text style={commonStyles.cardTitle}>{T.ficheActions}</Text>
-      <View style={commonStyles.gap10}>
-        {/* La naissance est l'action la plus fréquente d'une chèvre : un grand bouton, le premier et le plus facile à toucher. */}
+      {/* Les mêmes tuiles que l'écran Chèvres : la naissance pleine largeur en tête (la plus fréquente), puis soin et décès / départ côte à côte. */}
+      <View style={stylesRoles.grille}>
         {animal.sexe === SEXE.FEMELLE ? (
-          <Button
-            label={T.ficheNaissance}
-            variant="secondary"
+          <TuileMaquette
+            variante="simple"
+            principale
+            large
+            grande
+            libelle={T.ficheNaissance}
             onPress={onNaissance}
-            style={{ minHeight: 160 }}
-            styleTexte={{ fontSize: 24 }}
+            icone={(c) => <Ionicons name="heart" size={36} color={c} />}
           />
         ) : null}
-        <Button label={T.soin} variant="secondary" onPress={onSoin} />
-        <Button label={T.mouvement} variant="secondary" onPress={onMouvement} />
-        <Button label={T.ficheDeces} variant="secondary" onPress={onDeces} />
+        <TuileMaquette
+          variante="simple"
+          libelle={T.soin}
+          onPress={onSoin}
+          icone={(c) => <Ionicons name="medkit" size={30} color={c} />}
+        />
+        <TuileMaquette
+          variante="simple"
+          libelle={T.ficheDeces}
+          onPress={onDeces}
+          icone={(c) => <MaterialCommunityIcons name="grave-stone" size={30} color={c} />}
+        />
       </View>
     </ScrollView>
   );

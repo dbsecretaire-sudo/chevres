@@ -35,19 +35,30 @@ export default function TousLesAnimaux() {
   );
   return (
     <View style={{ flex: 1 }}>
-      {/* Les lots d'animaux : l'icône à droite du titre (vétérinaire, abattoir, vente, équarrissage…). */}
+      {/* À droite du titre : le répertoire des boucles (le registre du cheptel), puis les lots d'animaux (vétérinaire, abattoir, vente, équarrissage…). */}
       <Stack.Screen
         options={{
           headerRight: () => (
-            <Pressable
-              style={commonStyles.boutonEnteteDroite}
-              onPress={() => ouvrir(ROUTES.CHEPTEL_LOTS)}
-              hitSlop={10}
-              accessibilityRole="button"
-              accessibilityLabel={TEXTES.cheptel.lots.titre}
-            >
-              <Ionicons name="layers" size={24} color={colors.blanc} />
-            </Pressable>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Pressable
+                style={commonStyles.boutonEnteteDroite}
+                onPress={() => ouvrir(ROUTES.CHEPTEL_REPERTOIRE_BOUCLES)}
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityLabel={TEXTES.cheptel.suiviMouvements.lignes.repertoireBoucles.titre}
+              >
+                <Ionicons name="document-text-outline" size={24} color={colors.blanc} />
+              </Pressable>
+              <Pressable
+                style={commonStyles.boutonEnteteDroite}
+                onPress={() => ouvrir(ROUTES.CHEPTEL_LOTS)}
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityLabel={TEXTES.cheptel.lots.titre}
+              >
+                <Ionicons name="layers" size={24} color={colors.blanc} />
+              </Pressable>
+            </View>
           ),
         }}
       />

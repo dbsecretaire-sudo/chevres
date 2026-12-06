@@ -5,7 +5,6 @@ import { SectionsRubrique } from '@/features/accueil/components/SectionsRubrique
 import { MenusRepliables } from '@/features/accueil/components/MenusRepliables';
 import { RUBRIQUES, type Rubrique } from '@/features/accueil/rubriques/rubriquesDuPlus';
 import { ROUTES } from '@/shared/constants/routes';
-import { CarteCodeAcces } from '@/features/settings/components/CarteCodeAcces';
 import { CarteModeAvance } from '@/features/settings/components/CarteModeAvance';
 import { HistoriqueMouvements } from '@/features/cheptel/components/HistoriqueMouvements';
 import { colors } from '@/shared/theme/colors';
@@ -17,9 +16,9 @@ import { colors } from '@/shared/theme/colors';
 /** Les rubriques présentées en tuiles (les autres gardent leurs lignes). */
 const TUILES_RUBRIQUE = ['commerce', 'documents', 'argent'];
 
-/** `nomImpose` : la rubrique d'une page qui l'affiche sous sa propre adresse (ferme/commerce, ferme/documents). */
+/** `nomImpose` : la rubrique d'une page qui l'affiche sous sa propre adresse (ferme/documents, avec le groupe ouvert par `?ouvert=`). */
 export default function EcranRubrique({ nomImpose }: { nomImpose?: string } = {}) {
-  const { nom: nomDeLAdresse } = useLocalSearchParams<{ nom?: string }>();
+  const { nom: nomDeLAdresse, ouvert } = useLocalSearchParams<{ nom?: string; ouvert?: string }>();
   const nom = nomImpose ?? nomDeLAdresse;
   const router = useRouter();
   const rubrique: Rubrique | undefined = nom ? RUBRIQUES[nom] : undefined;
@@ -30,18 +29,14 @@ export default function EcranRubrique({ nomImpose }: { nomImpose?: string } = {}
   return (
     <ScrollView contentContainerStyle={{ padding: 16, gap: 16 }} style={{ backgroundColor: colors.background }}>
       {rubrique.sousTitre ? <Text style={{ color: colors.textMuted }}>{rubrique.sousTitre}</Text> : null}
-      {/* Les réglages de l'application : le mode avancé et le code d'accès, en tête de la page Plus. */}
-      {nom === 'reglages' ? (
-        <>
-          <CarteModeAvance />
-          <CarteCodeAcces />
-        </>
-      ) : null}
+      {/* Les réglages de l'application : le mode avancé, en tête de la page Plus. */}
+      {nom === 'reglages' ? <CarteModeAvance /> : null}
       {/* Commerce, Documents et Argent : des tuiles par groupe, comme la page Visites. Une section d'une seule page est une tuile directe, qui ouvre la page ; les autres rubriques gardent leurs lignes. */}
       {nom && TUILES_RUBRIQUE.includes(nom) ? (
         <TuilesDeGroupes
+          ouvertParDefaut={ouvert}
           groupes={rubrique.sections
-            .filter((s) => s.lignes.length > 1)
+            .filter((s) => !s.dans && s.lignes.length > 1)
             .map((section) => ({
               titre: section.titre,
               icone: section.lignes[0].icone,
@@ -52,9 +47,22 @@ export default function EcranRubrique({ nomImpose }: { nomImpose?: string } = {}
                 icone: l.icone,
                 onPress: () => router.push(adresseDe(l.route) as never),
               })),
+              // Les sections rattachées (« dans » ce titre) s'affichent sous cette tuile.
+              sousGroupes: rubrique.sections
+                .filter((s) => s.dans === section.titre)
+                .map((rattachee) => ({
+                  titre: rattachee.titre,
+                  tuiles: rattachee.lignes.map((l) => ({
+                    cle: l.libelle,
+                    titre: l.libelle,
+                    aide: l.aide,
+                    icone: l.icone,
+                    onPress: () => router.push(adresseDe(l.route) as never),
+                  })),
+                })),
             }))}
           directes={rubrique.sections
-            .filter((s) => s.lignes.length === 1)
+            .filter((s) => !s.dans && s.lignes.length === 1)
             .map((section) => ({
               cle: section.lignes[0].libelle,
               titre: section.lignes[0].libelle,

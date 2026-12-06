@@ -71,9 +71,18 @@ export default function BibliothequeDocuments() {
   );
 
   const ouvrir = async (document: DocumentGenere) => {
-    if (!(await pieceExiste(document.piece))) return setManquant(true);
+    // Sur le web, le fichier n'est pas rangé dans le navigateur : il est lu depuis le serveur à l'ouverture (sans vérifier le disque).
+    if (piecesDisponibles() && !(await pieceExiste(document.piece))) return setManquant(true);
     setManquant(false);
-    await ouvrirPiece(document.piece);
+    try {
+      await ouvrirPiece(document.piece);
+    } catch (erreur) {
+      // Un document fait sur un autre appareil n'est là qu'une fois envoyé au serveur : on le dit au lieu d'une erreur brute.
+      Alert.alert(
+        'Document pas encore disponible',
+        `${erreur instanceof Error ? erreur.message : 'Ouverture impossible.'}\nIl a été fait sur un autre appareil : ouvrez l’application là-bas pour l’envoyer, puis réessayez.`,
+      );
+    }
   };
 
   const telecharger = async (document: DocumentGenere) => {

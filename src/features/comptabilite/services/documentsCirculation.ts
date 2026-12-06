@@ -77,8 +77,9 @@ export function ecrituresACirculation(
 ): EcritureACirculation[] {
   /** Ce qui porte un document de circulation avant toute écriture : les bons de livraison à l'abattoir et les ventes d'animaux vivants. */
   const departs = [
+    // Un bon sans animal (un départ sans boucle) ne demande pas de document de circulation.
     ...lots
-      .filter((l) => l.depart && l.abattoir)
+      .filter((l) => l.depart && l.abattoir && numerosDeBoucles(l.boucles).length > 0)
       .map((l) => ({
         type: 'lot' as const,
         id: l.id,

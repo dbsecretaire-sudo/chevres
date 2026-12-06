@@ -228,6 +228,11 @@ export interface ArchiveStock {
   ordres: Partial<Record<GenreArticle, string[]>>;
   /** Le nom choisi pour un article d'office (fromage, emballage ou matériel de départ), par identifiant d'article. */
   noms: Record<string, string>;
+  /**
+   * L'activité concernée réglée sur un article (par identifiant d'article) : « » pour toutes les activités, une espèce, ou une activité annexe.
+   * Absente : l'article suit son type (les articles d'office) ou reste pour toutes les activités (les articles ajoutés).
+   */
+  activites?: Record<string, string>;
   /** L'image choisie par l'utilisateur pour une carte (par identifiant d'article) : elle remplace le dessin d'origine ; le fichier est rangé dans l'appareil. */
   images?: Record<string, PieceJointe>;
   /** Le lait produit, jour par jour. */

@@ -7,10 +7,25 @@ import { avecRemisesAZero, estRemiseAZero } from '@/features/stock/services/remi
 import type { PieceJointe } from '@/features/fichiers/types';
 import type { ArchiveStock, ReglageCategorie } from '@/features/stock/types';
 import { CLE_STOCKAGE } from '@/shared/constants/stockage';
+import { DICTIONNAIRE_ANIMAUX } from '@/shared/dictionnaire/animaux';
 import { generateId } from '@/shared/utils/id';
 import { todayISO } from '@/shared/utils/dates';
 
 const cle = () => cleStockage(CLE_STOCKAGE.STOCK);
+
+/**
+ * Les noms enregistrés avant le renommage ne restent pas : un animal adulte « … sur pied » (ou « Animal mort ») s'appelle « [espèce] dépecée »,
+ * et le fromage frais « Frais » s'appelle « Fromage frais ». Lu à chaque ouverture, sans réécrire l'archive (elle se réenregistre avec le nouveau nom).
+ */
+function nomRenomme(cle: string, nom: string): string {
+  const espece = /^viande:(.+)_pied$/.exec(cle)?.[1];
+  if ((/sur pied/i.test(nom) || nom === 'Animal mort') && espece !== undefined) {
+    return DICTIONNAIRE_ANIMAUX[espece]?.surPied ?? 'Animal mort';
+  }
+  if (/sur pied/i.test(nom)) return 'Animal mort';
+  if (cle === 'fromage:frais' && nom.trim() === 'Frais') return 'Fromage frais';
+  return nom;
+}
 
 const VIDE: ArchiveStock = {
   mouvements: [],
@@ -98,7 +113,7 @@ export function normaliserArchiveStock(archive: Partial<ArchiveStock> | undefine
   }
   const noms: ArchiveStock['noms'] = {};
   for (const [cle, nom] of Object.entries(archive?.noms ?? {})) {
-    if (typeof nom === 'string' && nom.trim()) noms[cle] = nom;
+    if (typeof nom === 'string' && nom.trim()) noms[cle] = nomRenomme(cle, nom);
   }
   const images: Record<string, PieceJointe> = {};
   for (const [cle, piece] of Object.entries(archive?.images ?? {})) {
@@ -124,8 +139,14 @@ export function normaliserArchiveStock(archive: Partial<ArchiveStock> | undefine
   for (const [cle, unite] of Object.entries(archive?.unites ?? {})) {
     if (typeof unite === 'string' && unite.trim()) unites[cle] = unite;
   }
+  // L'activité concernée de chaque article (« » pour toutes, une espèce ou une activité annexe) : elle part vers le serveur avec l'archive.
+  const activites: Record<string, string> = {};
+  for (const [cle, activite] of Object.entries(archive?.activites ?? {})) {
+    if (typeof activite === 'string') activites[cle] = activite;
+  }
   return {
     unites,
+    activites,
     mouvements: Array.isArray(archive?.mouvements) ? archive.mouvements : [],
     articles: Array.isArray(archive?.articles) ? archive.articles : [],
     conditionnements,

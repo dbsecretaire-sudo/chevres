@@ -36,18 +36,11 @@ function notesReductions(l: LignePrimeComparee): string[] {
   const avant = formatMontant(l.montantAvantStabilisateur);
   const budgetaireRetenue = l.reductionBudgetaire > l.reductionDuStabilisateur;
   const notes: string[] = [];
-  if (l.pourcentageReductionBudgetaire > 0)
+  if (l.reductionBudgetaire > 0)
     notes.push(
       budgetaireRetenue
-        ? T.reductionBudgetaireRetenue(
-            coef(l.pourcentageReductionBudgetaire),
-            avant,
-            formatMontant(l.reductionBudgetaire),
-          )
-        : T.reductionBudgetaireNonRetenue(
-            coef(l.pourcentageReductionBudgetaire),
-            formatMontant(l.reductionBudgetaire),
-          ),
+        ? T.reductionBudgetaireRetenue(formatMontant(l.reductionBudgetaire))
+        : T.reductionBudgetaireNonRetenue(formatMontant(l.reductionBudgetaire)),
     );
   if (pourcentageStabilisateur > 0)
     notes.push(
@@ -175,6 +168,10 @@ export function DetailUgbPrimes({
                         : undefined,
                       // Les deux réductions du paiement de base : la plus élevée est retenue, l'autre est rappelée, sans effet.
                       ...notesReductions(l),
+                      // La réduction pour dépôt tardif de la demande d'aides : déduite du montant de l'aide.
+                      l.reductionTardive > 0
+                        ? `Réduction pour dépôt tardif : −${formatMontant(l.reductionTardive)}`
+                        : undefined,
                     ]
                       .filter(Boolean)
                       .map((note) => (

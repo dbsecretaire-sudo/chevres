@@ -66,6 +66,27 @@ export const CHOIX_EQUIPEMENT = 'equipement';
 /** Le choix « toutes les activités » du filtre du stock (sinon : une espèce de l'exploitation). */
 export const FILTRE_STOCK_TOUT = 'tout';
 
+/**
+ * Les activités annexes de l'exploitation, proposées comme « Activité concernée » d'un article. Un article rangé dans une activité annexe
+ * reste visible dans toutes les vues d'espèce.
+ */
+export const ACTIVITES_ANNEXES = {
+  FROMAGE: 'fromage_annexe',
+  CHARCUTERIE: 'charcuterie',
+  PLAT_PREPARE: 'plat_prepare',
+  SAVON: 'savon',
+  AGRITOURISME: 'agritourisme',
+} as const;
+
+/** Le nom affiché de chaque activité annexe. */
+export const LABEL_ACTIVITE_ANNEXE: Record<string, string> = {
+  [ACTIVITES_ANNEXES.FROMAGE]: 'Fromage',
+  [ACTIVITES_ANNEXES.CHARCUTERIE]: 'Charcuterie',
+  [ACTIVITES_ANNEXES.PLAT_PREPARE]: 'Plat préparé',
+  [ACTIVITES_ANNEXES.SAVON]: 'Savon',
+  [ACTIVITES_ANNEXES.AGRITOURISME]: 'Agritourisme',
+};
+
 /** Les emballages tenus en stock d'office (on peut en ajouter d'autres, avec le nom qu'on veut). */
 export const ARTICLE_EMBALLAGE = {
   PAPIER_ALIMENTAIRE: 'papier_alimentaire',

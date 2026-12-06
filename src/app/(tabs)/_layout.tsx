@@ -154,6 +154,7 @@ function Onglets() {
       <Tabs.Screen name="ferme" options={{ href: null, headerShown: false }} />
       {/* Les pages ouvertes d'une tuile de l'accueil (le Dossier PAC) : leur propre pile, sans onglet. */}
       <Tabs.Screen name="accueil" options={{ href: null, headerShown: false }} />
+      <Tabs.Screen name="compte" options={{ href: null, title: 'Mon compte' }} />
       {/* La rubrique « Plus » : la page qui regroupe ce qui ne tient pas dans la barre du bas. */}
       <Tabs.Screen name="plus" options={{ title: 'Plus' }} />
       {/* Une page de rubrique du mode avancé (les listes du « Plus », le mouvement des chèvres) : son titre vient de la rubrique ouverte. */}

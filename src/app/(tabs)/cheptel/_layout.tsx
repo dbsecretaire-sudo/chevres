@@ -31,6 +31,7 @@ export default function CheptelLayout() {
       <Stack.Screen name="index" options={{ title: TEXTES.commun.general.ferme }} />
       <Stack.Screen name="bibliotheque" options={{ title: TEXTES.export.bibliotheque.titre }} />
       <Stack.Screen name="documents-circulation" options={{ title: TEXTES.cheptel.circulation.titreEcran }} />
+      <Stack.Screen name="repertoire-boucles" options={{ title: TEXTES.cheptel.suiviMouvements.lignes.repertoireBoucles.titre }} />
       <Stack.Screen name="dossier-pac" options={{ title: TEXTES.cheptel.accueil.lignes.dossierPac.titre }} />
       <Stack.Screen name="[id]" options={{ title: TEXTES.navigation.layout.ficheChevre }} />
       <Stack.Screen

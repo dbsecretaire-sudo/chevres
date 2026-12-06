@@ -4,7 +4,7 @@ import {
   BASE_PRIME,
   PRIMES,
   REGLES_PRIMES,
-  REDUCTION_BUDGETAIRE_DPB_PAR_ANNEE,
+  PLAFONNEMENT_BUDGETAIRE_DPB_PAR_ANNEE,
   STABILISATEUR_DPB_PAR_ANNEE,
   MONTANT_ICHN_PAR_ZONE,
   primeValablePour,
@@ -48,9 +48,9 @@ export const stabilisateurDpb = (infos: InfosExploitation | undefined, annee: nu
   STABILISATEUR_DPB_PAR_ANNEE[annee] ??
   STABILISATEUR_NEUTRE;
 
-/** La réduction pour plafonnement budgétaire (%) d'une année : celle des réglages, à défaut celle d'office de l'année, sinon aucune (0). */
-export const reductionBudgetaireDpb = (infos: InfosExploitation | undefined, annee: number): number =>
-  infos?.ugbPrimes?.reductionsBudgetaires?.[String(annee)] ?? REDUCTION_BUDGETAIRE_DPB_PAR_ANNEE[annee] ?? 0;
+/** La réduction pour plafonnement budgétaire (€) du paiement de base d'une année : celle des réglages, à défaut celle d'office de l'année, sinon aucune (0). */
+export const plafonnementBudgetaireDpb = (infos: InfosExploitation | undefined, annee: number): number =>
+  infos?.ugbPrimes?.plafonnementsBudgetaires?.[String(annee)] ?? PLAFONNEMENT_BUDGETAIRE_DPB_PAR_ANNEE[annee] ?? 0;
 
 /** La réduction (€) que représente un stabilisateur (%) sur un paiement avant réduction : 365 € pour 97,0805 % de 12 500 €. */
 export const reductionDuStabilisateur = (brut: number, stabilisateur: number): number =>
@@ -196,11 +196,12 @@ export interface LignePrime {
   /** Le stabilisateur appliqué (% ; 100 : aucun, comme pour toute aide autre que le paiement de base) et le montant d'avant. */
   stabilisateur: number;
   montantAvantStabilisateur: number;
-  /** La réduction retenue (€, la plus élevée de celle du stabilisateur et de celle du plafonnement budgétaire), celle du stabilisateur seul, et celle du plafonnement budgétaire (en € et en %). */
+  /** La réduction retenue (€, la plus élevée de celle du stabilisateur et de celle du plafonnement budgétaire), celle du stabilisateur seul, et celle du plafonnement budgétaire (€). */
   reduction: number;
   reductionDuStabilisateur: number;
   reductionBudgetaire: number;
-  pourcentageReductionBudgetaire: number;
+  /** La réduction pour dépôt tardif (€), déjà déduite du montant. */
+  reductionTardive: number;
   montant: number;
 }
 
@@ -214,8 +215,8 @@ export function primesPrevisionnelles(
   quantites: QuantitesPrimes,
   /** Le stabilisateur (%) du paiement de base de l'année (voir stabilisateurDpb) : il réduit seulement ce paiement. */
   stabilisateurDuDpb: number = STABILISATEUR_NEUTRE,
-  /** La réduction pour plafonnement budgétaire (%) de l'année : si elle est plus élevée que celle du stabilisateur, c'est elle qui s'applique au paiement de base. */
-  reductionBudgetaireDuDpb = 0,
+  /** La réduction pour plafonnement budgétaire (€) de l'année : si elle est plus élevée que celle du stabilisateur, c'est elle qui s'applique au paiement de base. */
+  plafonnementDuDpb = 0,
 ): { lignes: LignePrime[]; total: number } {
   const quantiteDe = (base: ValeurDe<typeof BASE_PRIME>) =>
     base === BASE_PRIME.UGB ? quantites.ugb : base === BASE_PRIME.TETE ? quantites.tetes : quantites.hectares;
@@ -278,12 +279,14 @@ export function primesPrevisionnelles(
     // Une prime supplémentaire saisie (€) : elle s'ajoute au montant de l'aide, après les parts fixe et de zone.
     const montantBrut = montantFixe + montantZone;
     const stabilisateur = cle === 'dpb' ? stabilisateurDuDpb : STABILISATEUR_NEUTRE;
-    // Le paiement de base : la réduction la plus élevée s'applique, celle du stabilisateur ou celle du plafonnement budgétaire (deux pourcentages).
-    const pourcentageBudgetaire = cle === 'dpb' ? reductionBudgetaireDuDpb : 0;
+    // Le paiement de base : la réduction la plus élevée s'applique, celle du stabilisateur ou celle du plafonnement budgétaire ; l'autre reste sans effet.
     const reductionStabilisateur = (montantBrut * (100 - stabilisateur)) / 100;
-    const reductionBudgetaire = (montantBrut * pourcentageBudgetaire) / 100;
+    const reductionBudgetaire = cle === 'dpb' ? Math.min(montantBrut, Math.max(0, plafonnementDuDpb)) : 0;
     const reduction = Math.min(montantBrut, Math.max(reductionStabilisateur, reductionBudgetaire));
-    const montant = montantBrut - reduction;
+    const montantAvantTardif = montantBrut - reduction;
+    // La réduction pour dépôt tardif de la demande d'aides : un montant (€) saisi, déduit du montant de l'aide (sans passer sous zéro).
+    const reductionTardive = Math.min(montantAvantTardif, Math.max(0, reglageZone?.reductionTardive ?? 0));
+    const montant = montantAvantTardif - reductionTardive;
     return [
       {
         cle,
@@ -307,7 +310,7 @@ export function primesPrevisionnelles(
         reduction: Math.round(reduction * 100) / 100,
         reductionDuStabilisateur: Math.round(reductionStabilisateur * 100) / 100,
         reductionBudgetaire: Math.round(reductionBudgetaire * 100) / 100,
-        pourcentageReductionBudgetaire: pourcentageBudgetaire,
+        reductionTardive: Math.round(reductionTardive * 100) / 100,
         montant: Math.round(montant * 100) / 100,
       },
     ];

@@ -3,23 +3,19 @@ import { Pressable, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { appeler, exploitationDeLaConnexion, lireConnexion } from '@/features/sync/synchronisation';
+import { regrouperSaisies, type SaisieDuGroupe } from '@/features/administration/services/groupesDeSaisies';
 import { ROUTES } from '@/shared/constants/routes';
 import { colors } from '@/shared/theme/colors';
 
-/** Une saisie d'utilisateur en attente, telle que le serveur la renvoie (seul l'auteur sert ici). */
-interface AttenteResumee {
-  auteur: string;
-}
-
 /**
- * Sous les rappels de l'accueil, pour le modérateur : une ligne par utilisateur qui a des modifications à valider (« Modification de … à valider »).
- * Rien pour un utilisateur, ni quand il n'y a rien à valider. Un appui ouvre l'administration, où on les valide.
+ * Pour le modérateur et l'administrateur : une seule tuile « Modification à valider », avec le nombre de saisies des utilisateurs qui attendent.
+ * Rien pour un utilisateur, ni quand il n'y a rien à valider. Un appui ouvre les saisies à valider. Elle partage la ligne des rappels (voir l'accueil).
  */
 export function BlocAttentesAValider() {
   const router = useRouter();
-  const [parAuteur, setParAuteur] = useState<[string, number][]>([]);
+  const [nombre, setNombre] = useState(0);
 
-  // Rechargé à chaque retour sur l'accueil : une saisie validée ou refusée dans l'administration disparaît d'ici.
+  // Rechargé à chaque retour sur l'accueil : une saisie validée ou refusée disparaît d'ici.
   useFocusEffect(
     useCallback(() => {
       let actif = true;
@@ -32,11 +28,8 @@ export function BlocAttentesAValider() {
             parametres: `&etablissement=${await exploitationDeLaConnexion()}`,
           });
           if (!actif || reponse.statut !== 200) return;
-          const compte = new Map<string, number>();
-          for (const attente of (reponse.json.attentes ?? []) as AttenteResumee[]) {
-            compte.set(attente.auteur, (compte.get(attente.auteur) ?? 0) + 1);
-          }
-          setParAuteur([...compte.entries()]);
+          // Le nombre de cartes à valider (une commande finalisée, ses saisies réunies, compte pour une), comme dans l'écran.
+          setNombre(regrouperSaisies((reponse.json.attentes ?? []) as SaisieDuGroupe[]).length);
         })
         .catch(() => undefined);
       return () => {
@@ -45,25 +38,19 @@ export function BlocAttentesAValider() {
     }, []),
   );
 
-  if (parAuteur.length === 0) return null;
+  if (nombre === 0) return null;
   return (
-    <View style={{ gap: 8 }}>
-      {parAuteur.map(([auteur, nombre]) => (
-        <Pressable
-          key={auteur}
-          accessibilityRole="button"
-          onPress={() => router.push(ROUTES.SAISIES_A_VALIDER as never)}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.surface, borderRadius: 14, borderWidth: 1, borderColor: colors.border, padding: 14 }}
-        >
-          <Ionicons name="create-outline" size={22} color={colors.primary} />
-          <Text style={{ flex: 1, fontSize: 15, fontWeight: '600', color: colors.text }}>
-            {`Modification de ${auteur} à valider`}
-          </Text>
-          <View style={{ minWidth: 26, height: 26, borderRadius: 13, backgroundColor: colors.danger, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 }}>
-            <Text style={{ color: colors.blanc, fontWeight: '800', fontSize: 13 }}>{nombre}</Text>
-          </View>
-        </Pressable>
-      ))}
-    </View>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Modification à valider : ${nombre}`}
+      onPress={() => router.push(ROUTES.SAISIES_A_VALIDER as never)}
+      style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.surface, borderRadius: 14, borderWidth: 1, borderColor: colors.border, padding: 14 }}
+    >
+      <Ionicons name="create-outline" size={22} color={colors.primary} />
+      <Text style={{ flex: 1, fontSize: 15, fontWeight: '600', color: colors.text }}>Modification à valider</Text>
+      <View style={{ minWidth: 26, height: 26, borderRadius: 13, backgroundColor: colors.danger, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 }}>
+        <Text style={{ color: colors.blanc, fontWeight: '800', fontSize: 13 }}>{nombre}</Text>
+      </View>
+    </Pressable>
   );
 }

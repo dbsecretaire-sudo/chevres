@@ -118,7 +118,7 @@ export default function Conditionnement() {
       <ScrollView contentContainerStyle={commonStyles.listFab}>
         <LigneFiltres>
           <YearPicker annees={annees} value={annee} onChange={setAnnee} />
-          <ChoixEspeceStock especes={especes} valeur={filtreCourant} onChoisir={choisirFiltre} />
+          <ChoixEspeceStock especes={especes} valeur={filtreCourant} onChoisir={choisirFiltre} sansTout />
         </LigneFiltres>
         <Text style={commonStyles.note}>{T.aide}</Text>
         <Text style={commonStyles.note}>{T.aideAnnee}</Text>

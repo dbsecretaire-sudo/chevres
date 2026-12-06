@@ -30,25 +30,19 @@ export default function FermeLayout() {
       <Stack.Screen name="naissances" options={{ title: TEXTES.navigation.layout.naissances }} />
       <Stack.Screen name="historique" options={{ title: 'Décès' }} />
       <Stack.Screen name="repertoire-naissances" options={{ title: 'Répertoire des naissances' }} />
-      <Stack.Screen name="atelier/terrain" options={{ title: TEXTES.accueil.ferme.terrain.titres.troupeau }} />
-      <Stack.Screen name="atelier/scan-lot-simple" options={{ title: TEXTES.accueil.ferme.terrain.tuiles.scanLot }} />
-      <Stack.Screen name="atelier/lait-du-jour" options={{ title: TEXTES.stock.laitJour.ajouter }} />
-      <Stack.Screen name="atelier/stocks" options={{ title: TEXTES.comptabilite.accueil.inventaire.stocks }} />
-      <Stack.Screen name="atelier/recettes" options={{ title: TEXTES.production.recettes.page.titre }} />
-      <Stack.Screen name="atelier/lots-simple" options={{ title: TEXTES.production.lots.fromages }} />
-      <Stack.Screen name="commerce/commandes" options={{ title: TEXTES.commercial.commandes.titre }} />
+      <Stack.Screen name="documents/commandes" options={{ title: TEXTES.commercial.commandes.titre }} />
       <Stack.Screen
-        name="commerce/commandes/[id]"
+        name="documents/commandes/[id]"
         options={({ route }) => ({
           title: (route.params as { id?: string } | undefined)?.id
             ? TEXTES.commercial.commandes.titre
             : TEXTES.commercial.commande.titreNouvelle,
         })}
       />
-      <Stack.Screen name="commerce/commandes/nouvelle" options={{ title: TEXTES.commercial.commande.titreNouvelle }} />
-      <Stack.Screen name="commerce/viande" options={{ title: TEXTES.production.viande.titre }} />
-      <Stack.Screen name="commerce/viande/chevre/[id]" options={{ title: TEXTES.navigation.layout.ficheChevre }} />
-      <Stack.Screen name="commerce/viande/vente/[id]" options={{ title: TEXTES.commun.general.vente }} />
+      <Stack.Screen name="documents/commandes/nouvelle" options={{ title: TEXTES.commercial.commande.titreNouvelle }} />
+      <Stack.Screen name="documents/viande" options={{ title: TEXTES.production.viande.titre }} />
+      <Stack.Screen name="documents/viande/chevre/[id]" options={{ title: TEXTES.navigation.layout.ficheChevre }} />
+      <Stack.Screen name="documents/viande/vente/[id]" options={{ title: TEXTES.commun.general.vente }} />
       <Stack.Screen name="gestion/reglages" options={{ title: TEXTES.cheptel.reglages.titre }} />
       <Stack.Screen name="gestion/bilan" options={{ title: TEXTES.commun.general.bilanAnnuel }} />
       <Stack.Screen name="gestion/lots" options={{ title: TEXTES.cheptel.lots.titre }} />

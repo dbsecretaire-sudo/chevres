@@ -14,6 +14,8 @@ export interface Modification {
   contenu: unknown | null;
   /** Vrai : la saisie a été faite en mode normal, par un modérateur ou un administrateur ; elle attend la validation au lieu d'entrer tout de suite. */
   enAttente?: boolean;
+  /** L'action qui a écrit cette fiche (une commande finalisée, par exemple) : les saisies d'un même groupe ne font qu'une carte à valider. */
+  groupe?: string;
 }
 
 const estUneFiche = (element: unknown): element is { id: string } =>
@@ -46,10 +48,18 @@ export function modificationsDe(zone: string, avant: unknown, apres: unknown): M
   return modifications;
 }
 
-/** Une seule modification par fiche : la plus récente l'emporte. Sert à garder la file d'attente courte. */
+/**
+ * Une seule modification par fiche : la plus récente l'emporte. Sert à garder la file d'attente courte.
+ * Une saisie en attente de validation (mode normal) le reste : une modification plus récente de la même fiche, faite hors du mode normal, ne la fait
+ * pas entrer sans validation.
+ */
 export function fusionnerModifications(file: Modification[]): Modification[] {
   const parFiche = new Map<string, Modification>();
-  for (const modification of file) parFiche.set(`${modification.zone}\u0000${modification.identifiant}`, modification);
+  for (const modification of file) {
+    const cle = `${modification.zone}\u0000${modification.identifiant}`;
+    const precedente = parFiche.get(cle);
+    parFiche.set(cle, precedente?.enAttente && !modification.enAttente ? { ...modification, enAttente: true } : modification);
+  }
   return [...parFiche.values()];
 }
 

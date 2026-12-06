@@ -18,6 +18,12 @@ import {
   lireChoixPartenaires,
   type ChoixPartenaires,
 } from '@/features/exploitation/repository/partenaires';
+import {
+  listConventions,
+  listParcellesExploitant,
+  remplacerConventionsEtParcelles,
+} from '@/features/exploitation/repository/conventions';
+import type { ConventionFonciere, ParcelleCadastrale } from '@/features/exploitation/types';
 import { lireArchiveDossiers, remplacerArchiveDossiers } from '@/features/dossiers/repository';
 import type { ArchiveDossiers } from '@/features/dossiers/types';
 import { synchroniserPoseBoucles } from '@/features/stock/services/boucles';
@@ -93,6 +99,9 @@ interface FichierSauvegarde {
   identification?: DocumentIdentification[];
   /** Les catégories de tiers ajoutées aux partenaires ou retirées (absent des anciennes sauvegardes). */
   partenaires?: ChoixPartenaires;
+  /** Les conventions avec les propriétaires, et les parcelles qui appartiennent à l'exploitant (absentes des anciennes sauvegardes). */
+  conventions?: ConventionFonciere[];
+  parcellesExploitant?: ParcelleCadastrale[];
   /** Sous-dossiers et contenus de l'explorateur de dossiers (absent des anciennes sauvegardes). */
   dossiers?: ArchiveDossiers;
   /** Commandes des clients et tarifs par catégorie de client (absent des anciennes sauvegardes). */
@@ -151,6 +160,8 @@ async function construireSauvegarde(): Promise<FichierSauvegarde> {
   ]);
   const identification = await listDocumentsIdentification();
   const partenaires = await lireChoixPartenaires();
+  const conventions = await listConventions();
+  const parcellesExploitant = await listParcellesExploitant();
 
 
   const sauvegarde: FichierSauvegarde = {
@@ -161,6 +172,8 @@ async function construireSauvegarde(): Promise<FichierSauvegarde> {
     clients,
     identification,
     partenaires,
+    conventions,
+    parcellesExploitant,
     dossiers,
     commercial,
     bibliotheque: await lireBibliotheque(),
@@ -425,6 +438,14 @@ async function appliquerSauvegarde(sauvegarde: FichierSauvegarde): Promise<Resul
 
   if (sauvegarde.partenaires && typeof sauvegarde.partenaires === 'object') {
     await enregistrerChoixPartenaires(choixLu(sauvegarde.partenaires));
+  }
+
+  // Les conventions et les parcelles : une sauvegarde sans l'une des deux (ancien format) garde ce qu'il y a déjà.
+  if (Array.isArray(sauvegarde.conventions) || Array.isArray(sauvegarde.parcellesExploitant)) {
+    await remplacerConventionsEtParcelles(
+      Array.isArray(sauvegarde.conventions) ? sauvegarde.conventions : await listConventions(),
+      Array.isArray(sauvegarde.parcellesExploitant) ? sauvegarde.parcellesExploitant : await listParcellesExploitant(),
+    );
   }
 
   if (sauvegarde.dossiers && Array.isArray(sauvegarde.dossiers.sousDossiers)) {

@@ -1,16 +1,13 @@
 import { useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
-import { filtrerCheptel, chiffresCheptel, type FiltreCheptel } from '@/features/berger/services/cheptelSimple';
+import { filtrerTroupeau, type FiltreCheptel } from '@/features/berger/services/cheptelSimple';
 import { FiltresCheptel } from '@/features/cheptel/components/FiltresCheptel';
 import { BlocListe, separationBloc } from '@/shared/components/BlocListe';
 import { useListeCheptel } from '@/features/cheptel/hooks/useListeCheptel';
-import { chargerMisesBasDeLaSaison, listChevresVivantes } from '@/features/cheptel/repository/chevres';
-import type { MisesBasDeLaSaison } from '@/features/cheptel/services/misesBasSaison';
-import type { Chevre } from '@/features/cheptel/types';
+import { chargerDerniereMiseBasParMere } from '@/features/cheptel/repository/chevres';
 import { useEtablissement } from '@/features/etablissements/context/EtablissementContext';
-import { useAppSettings } from '@/features/settings/context/AppSettingsContext';
-import { SEXE } from '@/shared/constants/cheptel';
+import { DERNIER_MOIS_PREMIER_SEMESTRE, SEXE } from '@/shared/constants/cheptel';
 import { ROUTES } from '@/shared/constants/routes';
 import { useOuvrir } from '@/shared/navigation/useOuvrir';
 import { colors } from '@/shared/theme/colors';
@@ -30,6 +27,12 @@ const FILTRES: { cle: FiltreCheptel; libelle: string }[] = [
   { cle: 'chevrettes', libelle: T.cheptelFiltreChevrettes },
 ];
 
+/** La dernière mise bas d'une mère, en une ligne : « 2e semestre (2026) - 28/11/2026 ». */
+function libelleDerniereMiseBas(date: string): string {
+  const premier = Number(date.slice(5, 7)) <= DERNIER_MOIS_PREMIER_SEMESTRE;
+  return `${TEXTES.cheptel.bilanAnnuel.semestre(premier, Number(date.slice(0, 4)))} - ${formatDateFR(date)}`;
+}
+
 /**
  * La liste du troupeau, comme sur la maquette : le compteur (les vivantes et les nées de l'année) en vert, la recherche par boucle, les filtres en pastilles,
  * puis une ligne par animal, la boucle sur une étiquette jaune. Un appui ouvre la fiche de l'animal.
@@ -38,36 +41,36 @@ export function ListeTroupeau() {
   // L'espèce active : la liste se relit quand elle change.
   const { espece } = useEtablissement();
   const ouvrir = useOuvrir();
-  const [vivants, setVivants] = useState<Chevre[]>([]);
   // La recherche et les filtres avancés (statut, catégorie, tri), comme sur Windows ; les pastilles de la maquette s'y ajoutent.
   const liste = useListeCheptel();
   const [filtre, setFiltre] = useState<FiltreCheptel>('toutes');
-  // Les mises bas de la saison de l'année active, par mère : le 1er semestre (tardifs) de l'année d'avant et le 2e (cabris) de l'année.
-  const { settings } = useAppSettings();
-  const [saison, setSaison] = useState<Record<string, MisesBasDeLaSaison>>({});
+  // La date de la dernière mise bas de chaque mère (toutes années, petits morts ou vendus compris).
+  const [derniere, setDerniere] = useState<Record<string, string>>({});
   useFocusEffect(
     useCallback(() => {
-      listChevresVivantes()
-        .then(setVivants)
-        .catch(() => undefined);
-      chargerMisesBasDeLaSaison(settings.anneeActive)
-        .then(setSaison)
+      chargerDerniereMiseBasParMere()
+        .then(setDerniere)
         .catch(() => undefined);
       // eslint-disable-next-line react-hooks/exhaustive-deps -- l'espèce change ce que la liste renvoie : on relit alors le troupeau
-    }, [espece, settings.anneeActive]),
+    }, [espece]),
   );
 
   const aujourdhui = todayISO();
-  const animaux = useMemo(() => filtrerCheptel(liste.filtrees, filtre, '', aujourdhui), [liste.filtrees, filtre, aujourdhui]);
-  const chiffres = chiffresCheptel(vivants, new Date().getFullYear());
+  const animaux = useMemo(() => filtrerTroupeau(liste.filtrees, filtre, aujourdhui), [liste.filtrees, filtre, aujourdhui]);
+  // Le nombre d'animaux de chaque pastille, entre parenthèses (il suit les filtres avancés).
+  const nombreParFiltre = useMemo(
+    () =>
+      Object.fromEntries(
+        FILTRES.map((f) => [f.cle, filtrerTroupeau(liste.filtrees, f.cle, aujourdhui).length]),
+      ) as Record<FiltreCheptel, number>,
+    [liste.filtrees, aujourdhui],
+  );
 
   return (
     <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }} style={{ backgroundColor: colors.background }}>
-      <View style={{ backgroundColor: colors.primary, borderRadius: 16, padding: 14 }}>
-        <Text style={{ color: colors.blanc, fontSize: 18, fontWeight: '800' }}>{T.cheptelBandeau(chiffres.vivantes, chiffres.nees)}</Text>
-      </View>
-      {/* Le compteur suit les pastilles (femelles, mâles, chevrettes) : il compte les animaux affichés en dessous. */}
-      <FiltresCheptel e={liste} nombre={animaux.length} />
+      {/* La recherche, puis les pastilles : un espace serré entre les deux. */}
+      <View style={{ gap: 8 }}>
+      <FiltresCheptel e={liste} sansResultat />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {FILTRES.map((f) => {
           const actif = filtre === f.cle;
@@ -86,10 +89,13 @@ export function ListeTroupeau() {
                 backgroundColor: actif ? colors.primary : colors.surface,
               }}
             >
-              <Text style={{ fontWeight: '600', color: actif ? colors.blanc : colors.text }}>{f.libelle}</Text>
+              <Text style={{ fontWeight: '600', color: actif ? colors.blanc : colors.text }}>
+                {`${f.libelle} (${nombreParFiltre[f.cle]})`}
+              </Text>
             </Pressable>
           );
         })}
+      </View>
       </View>
       {/* Les animaux forment un seul bloc blanc, sans espace entre les lignes : un fin trait les sépare. */}
       <BlocListe>
@@ -104,23 +110,12 @@ export function ListeTroupeau() {
             <Text style={{ fontWeight: '800', color: colors.text }}>{a.numeroBoucle || '—'}</Text>
           </View>
           <View style={{ flex: 1 }}>
+            {/* Ligne 1 : le sexe et la date de naissance. Ligne 2 (une mère) : le semestre et la date de sa dernière mise bas. */}
             <Text style={{ color: colors.textMuted }}>
-              {`${LABEL_SEXE[a.sexe]}${a.dateNaissance ? ` · ${formatDateFR(a.dateNaissance)}` : ''}`}
+              {`${LABEL_SEXE[a.sexe]}${a.dateNaissance ? ` - ${formatDateFR(a.dateNaissance)}` : ''}`}
             </Text>
-            {/* Une mère : ses mises bas de la saison, par semestre (les tardifs de l'année d'avant, puis le 1er semestre de l'année). */}
-            {a.sexe === SEXE.FEMELLE && a.numeroBoucle && saison[a.numeroBoucle] ? (
-              <>
-                {saison[a.numeroBoucle].tardifs.length > 0 ? (
-                  <Text style={{ color: colors.textMuted, fontSize: 13 }}>
-                    {`${TEXTES.cheptel.bilanAnnuel.saisonTardifs(settings.anneeActive - 1)} : ${saison[a.numeroBoucle].tardifs.map((d) => formatDateFR(d)).join(' · ')}`}
-                  </Text>
-                ) : null}
-                {saison[a.numeroBoucle].premierSemestre.length > 0 ? (
-                  <Text style={{ color: colors.textMuted, fontSize: 13 }}>
-                    {`${TEXTES.cheptel.bilanAnnuel.saisonPremierSemestre(settings.anneeActive)} : ${saison[a.numeroBoucle].premierSemestre.map((d) => formatDateFR(d)).join(' · ')}`}
-                  </Text>
-                ) : null}
-              </>
+            {a.sexe === SEXE.FEMELLE && a.numeroBoucle && derniere[a.numeroBoucle] ? (
+              <Text style={{ color: colors.textMuted }}>{libelleDerniereMiseBas(derniere[a.numeroBoucle])}</Text>
             ) : null}
           </View>
         </Pressable>

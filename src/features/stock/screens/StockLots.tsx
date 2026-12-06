@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { Fragment, useCallback, useMemo, useState } from 'react';
 import { useNiveauxStock } from '@/features/stock/hooks/useNiveauxStock';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
@@ -13,11 +13,17 @@ import { MouvementStockModal } from '@/features/stock/components/MouvementStockM
 import { lireArchiveStock } from '@/features/stock/repository';
 import {
   ajouterArticle,
+  articlesDeLActivite,
   ajouterConsommablesManquants,
   ajouterMouvementManuel,
   type ArticleAffiche,
   articlesDuGenre,
   consommablesManquants,
+  activiteDeLArticle,
+  activiteReglable,
+  estDansActiviteAnnexe,
+  choixActiviteArticle,
+  definirActiviteArticle,
   definirDureesDeVie,
   definirPrixArticle,
   definirUniteArticle,
@@ -33,7 +39,6 @@ import { ModaleImageArticle } from '@/features/stock/components/ModaleImageArtic
 import type { ArchiveStock, GenreArticle } from '@/features/stock/types';
 import { useEtablissement } from '@/features/etablissements/context/EtablissementContext';
 import { useRole } from '@/features/roles/context/RoleContext';
-import { TYPE_ANIMAL_ETABLISSEMENT } from '@/shared/constants/etablissements';
 import { ROLE } from '@/shared/constants/roles';
 import { CLE_PRIX_OEUFS, GENRE_ARTICLE, NATURE_PAR_GENRE, NATURE_STOCK, ORIGINE_MOUVEMENT } from '@/shared/constants/stock';
 import { SelectField } from '@/shared/components/SelectField';
@@ -41,59 +46,31 @@ import { UNITES_STOCK, genreAvecUnite } from '@/features/stock/services/unites';
 import { colors } from '@/shared/theme/colors';
 import { TEXTES } from '@/shared/textes';
 import { formatMontant, todayISO } from '@/shared/utils/dates';
+
+import { ONGLET_OEUFS, ONGLETS, ongletVisible } from '@/features/stock/utils/ongletsStock';
 import { SECTIONS } from '@/features/stock/utils/categories';
 import { COMPTE_PAR_SECTION_INVENTAIRE } from '@/shared/constants/planComptable';
 
 const T = TEXTES.stock;
 
-/** L'onglet des œufs : ils n'ont pas d'article, seulement un prix (celui de l'inventaire). */
-const ONGLET_OEUFS = 'oeufs';
-
 /** L'unité proposée d'office à l'ajout d'un consommable : on le compte à la pièce. */
 const UNITE_PAR_DEFAUT = 'pièce';
 
-type Onglet = typeof ONGLET_OEUFS | GenreArticle;
-
 /**
- * Les onglets du stock : une pastille par catégorie, comme sur la maquette. `ajout` est le bouton d'ajout de la catégorie (absent quand on ne
- * l'ajoute pas à la main : les boucles entrent par un achat, les œufs n'ont pas d'article). `unite` est celle de la quantité (le kilo des aliments).
+ * Le contenu d'une catégorie du stock sur le téléphone, seul sur sa page (le choix de la catégorie est sur la page d'avant) : une carte par article
+ * avec son prix et son nombre en stock, un bouton pour ajouter.
  */
-const ONGLETS: { cle: Onglet; titre: string; ajout?: string; unite?: string }[] = [
-  { cle: GENRE_ARTICLE.FROMAGE, titre: 'Fromages', ajout: 'Ajouter un fromage' },
-  { cle: ONGLET_OEUFS, titre: 'Œufs' },
-  { cle: GENRE_ARTICLE.VIANDE, titre: 'Viande', ajout: 'Ajouter une viande' },
-  { cle: GENRE_ARTICLE.PLAT, titre: 'Plats', ajout: 'Ajouter un plat' },
-  { cle: GENRE_ARTICLE.SAVON, titre: 'Savons', ajout: 'Ajouter un savon' },
-  { cle: GENRE_ARTICLE.EMBALLAGE, titre: 'Emballages', ajout: 'Ajouter un emballage' },
-  { cle: GENRE_ARTICLE.ALIMENT, titre: 'Aliments', ajout: 'Ajouter un aliment', unite: 'kg' },
-  { cle: GENRE_ARTICLE.BOUCLE, titre: 'Boucles' },
-  { cle: GENRE_ARTICLE.ENTRETIEN, titre: 'Entretien', ajout: 'Ajouter un produit d’entretien' },
-  { cle: GENRE_ARTICLE.MATERIEL, titre: 'Matériel', ajout: 'Ajouter un matériel' },
-  { cle: GENRE_ARTICLE.BATIMENT, titre: 'Bâtiment', ajout: 'Ajouter un matériel de bâtiment' },
-  { cle: GENRE_ARTICLE.EQUIPEMENT, titre: 'Consommables', ajout: 'Ajouter un consommable' },
-];
-
-/** Les onglets de l'espèce active : les œufs sont ceux des poules, le savon est celui de la chèvre ; les plats et la viande valent pour toutes. */
-const ongletVisible = (cle: Onglet, espece: string): boolean => {
-  if (cle === ONGLET_OEUFS) return espece === TYPE_ANIMAL_ETABLISSEMENT.POULES;
-  if (cle === GENRE_ARTICLE.SAVON) return espece === TYPE_ANIMAL_ETABLISSEMENT.CHEVRES;
-  return true;
-};
-
-/**
- * Le stock sur le téléphone, comme sur la maquette : une pastille par catégorie du stock (fromages, viande, aliments, boucles…), une carte par
- * article avec son prix et son nombre en stock, un bouton pour ajouter, puis les rubriques avancées (structure des listes, historique, statistiques).
- */
-export default function StockLots() {
+export default function StockLots({ categorie = '', activite }: { categorie?: string; activite?: string }) {
   const { role } = useRole();
-  const { espece } = useEtablissement();
+  const { espece, especes } = useEtablissement();
   // Le mode normal regarde seulement : les rubriques avancées ne s'affichent pas.
   const simple = role === ROLE.BERGER;
   const [archive, setArchive] = useState<ArchiveStock | null>(null);
-  const [onglet, setOnglet] = useState<Onglet>(ONGLETS[0].cle);
   const [ajoutOuvert, setAjoutOuvert] = useState(false);
   const [prixOeufsOuvert, setPrixOeufsOuvert] = useState(false);
   const [uniteAjout, setUniteAjout] = useState<string>(UNITE_PAR_DEFAUT);
+  /** L'activité de l'article ajouté : l'espèce active d'office, « toutes les activités » (vide) si elle n'en fait pas partie. */
+  const [activiteAjout, setActiviteAjout] = useState('');
   // Le menu d'actions d'un article (un appui sur sa carte), puis la fenêtre choisie : modifier, historique, entrée ou sortie, supprimer.
   const [actionsDe, setActionsDe] = useState<ArticleAffiche | null>(null);
   const [renomme, setRenomme] = useState<ArticleAffiche | null>(null);
@@ -120,9 +97,11 @@ export default function StockLots() {
     a: ArticleAffiche,
     nom: string,
     prix?: number,
-    plus?: { dureesDeVie?: Record<string, number> },
+    plus?: { dureesDeVie?: Record<string, number>; activite?: string },
   ) => {
     if (nom) await renommerArticle(a.cle, nom);
+    // L'espèce d'un article ajouté, quand elle a changé (vide : toutes les activités).
+    if (plus?.activite !== undefined) await definirActiviteArticle(a.cle, plus.activite);
     await definirPrixArticle(a.cle, prix);
     if (a.cle.startsWith(`${GENRE_ARTICLE.FROMAGE}:`)) await definirDureesDeVie(a.cle, plus?.dureesDeVie ?? {});
     setRenomme(null);
@@ -158,49 +137,37 @@ export default function StockLots() {
   const estSupprimable = (cle: string): boolean => cle.split(':')[0] !== GENRE_ARTICLE.BOUCLE;
 
   const visibles = useMemo(() => ONGLETS.filter((o) => ongletVisible(o.cle, espece)), [espece]);
-  const ongletCourant = visibles.find((o) => o.cle === onglet) ?? visibles[0];
+  const ongletCourant = visibles.find((o) => o.cle === categorie) ?? visibles[0];
   const genre = ongletCourant.cle;
-  // Le compte PCG de chaque catégorie, affiché dans la liste déroulante (les œufs n'ont pas de liste d'inventaire, donc pas de compte).
-  const compteDe = (cle: string) => {
-    const section = SECTIONS.find((s) => s.genre === cle);
-    return section ? COMPTE_PAR_SECTION_INVENTAIRE[section.section] : undefined;
-  };
-  // La viande se regarde par espèce : celle de l'espèce active (les autres animaux n'apparaissent pas).
-  const articles = useMemo(
-    () =>
-      archive && genre !== ONGLET_OEUFS
-        ? articlesDuGenre(genre, archive, genre === GENRE_ARTICLE.VIANDE ? espece : undefined)
-        : [],
-    [archive, genre, espece],
-  );
+  // Les articles de la catégorie pour l'espèce active. Ceux rangés dans une activité annexe n'y sont pas : ils se voient dans « Activité annexe ».
+  // Sur une activité annexe, ce sont les articles de cette activité, toutes catégories confondues.
+  const articles = useMemo(() => {
+    if (!archive) return [];
+    if (activite) return articlesDeLActivite(archive, activite);
+    return genre !== ONGLET_OEUFS
+      ? articlesDuGenre(genre, archive, espece).filter((a) => !estDansActiviteAnnexe(archive, a.cle))
+      : [];
+  }, [archive, genre, espece, activite]);
   // Le même stock que la fiche de commande : les naissances et les ventes du cheptel font le stock des cabris, des chèvres vivantes et sur pied.
   const niveaux = useNiveauxStock();
   if (!archive) return null;
 
   // Un consommable se compte dans une unité choisie à l'ajout (« pièce » d'office).
   const avecUnite = genreAvecUnite(genre);
+  // L'unité d'un article : celle de sa catégorie (le kilo des aliments), là où une activité en réunit plusieurs.
+  const uniteDeLigne = (a: ArticleAffiche): string | undefined =>
+    activite ? ONGLETS.find((o) => o.cle === a.cle.split(':')[0])?.unite : ongletCourant.unite;
 
   const ajouter = async (nom: string) => {
     if (genre === ONGLET_OEUFS) return;
-    await ajouterArticle(genre, nom, undefined, undefined, avecUnite ? uniteAjout : undefined);
+    await ajouterArticle(genre, nom, activiteAjout || undefined, undefined, avecUnite ? uniteAjout : undefined);
     setAjoutOuvert(false);
     charger();
   };
 
   return (
     <ScrollView contentContainerStyle={styles.contenu} style={styles.fond}>
-      {/* Une liste déroulante : toutes les catégories tiennent, même sur un petit écran (les pastilles en ligne coupaient les dernières). */}
-      <SelectField<string>
-        label="Catégorie"
-        value={genre}
-        onChange={(cle) => setOnglet(cle as Onglet)}
-        options={visibles.map((o) => {
-          const compte = compteDe(o.cle);
-          return { value: o.cle, label: compte ? `${compte.numero} · ${o.titre}` : o.titre };
-        })}
-      />
-
-      {genre === ONGLET_OEUFS ? (
+      {genre === ONGLET_OEUFS && !activite ? (
         <>
           <View style={styles.carte}>
             <View style={styles.carteTexte}>
@@ -219,9 +186,24 @@ export default function StockLots() {
           <View style={styles.bloc}>
           {articles.map((a, i) => {
             const niveau = niveaux.get(a.cle) ?? 0;
+            // Sur une activité annexe, un titre de catégorie précède le premier article de chaque catégorie (les articles se mélangent sinon).
+            const genreLigne = a.cle.split(':')[0];
+            // Le titre porte le compte du plan comptable de la catégorie (701200 · Fromages), comme dans la liste des catégories.
+            const titreDeGroupe = (): string => {
+              const titre = ONGLETS.find((o) => o.cle === genreLigne)?.titre ?? '';
+              const section = SECTIONS.find((s) => s.genre === genreLigne);
+              const numero = section ? COMPTE_PAR_SECTION_INVENTAIRE[section.section].numero : undefined;
+              return numero ? `${numero} · ${titre}` : titre;
+            };
+            const entete =
+              activite && (i === 0 || articles[i - 1].cle.split(':')[0] !== genreLigne) ? (
+                <Text style={styles.titreGroupe}>{titreDeGroupe()}</Text>
+              ) : null;
+            // La ligne et l'image sont deux zones distinctes (pas d'imbrication) : un appui sur l'image ne déclenche jamais la ligne.
             return (
-              // La ligne et l'image sont deux zones distinctes (pas d'imbrication) : un appui sur l'image ne déclenche jamais la ligne.
-              <View key={a.cle} style={[styles.carte, styles.carteDansBloc, i > 0 && styles.carteSeparee]}>
+              <Fragment key={a.cle}>
+                {entete}
+              <View style={[styles.carte, styles.carteDansBloc, i > 0 && styles.carteSeparee]}>
                 {/* L'image de l'article (ou son dessin d'origine) : un appui sur l'image permet de la changer, là où on peut en choisir une. */}
                 {!simple ? (
                   <Pressable
@@ -249,22 +231,24 @@ export default function StockLots() {
                   <View style={styles.carteTexte}>
                     <Text style={styles.nom}>{a.libelle}</Text>
                     {a.prix ? (
-                      <Text style={styles.prix}>{`${formatMontant(a.prix)} ${ongletCourant.unite ? 'le kilo' : 'la pièce'}`}</Text>
+                      <Text style={styles.prix}>{`${formatMontant(a.prix)} ${uniteDeLigne(a) ? 'le kilo' : 'la pièce'}`}</Text>
                     ) : null}
                   </View>
                   <Text style={styles.quantite}>
-                    {ongletCourant.unite ? `${niveau} ${ongletCourant.unite}` : a.unite ? `${niveau} ${a.unite}` : `${niveau} en stock`}
+                    {uniteDeLigne(a) ? `${niveau} ${uniteDeLigne(a)}` : a.unite ? `${niveau} ${a.unite}` : `${niveau} en stock`}
                   </Text>
                 </Pressable>
               </View>
+              </Fragment>
             );
           })}
           </View>
-          {ongletCourant.ajout ? (
+          {ongletCourant.ajout && !activite ? (
             <Button
               label={ongletCourant.ajout}
               onPress={() => {
                 setUniteAjout(UNITE_PAR_DEFAUT);
+                setActiviteAjout(especes.includes(espece) ? espece : '');
                 setAjoutOuvert(true);
               }}
             />
@@ -273,7 +257,7 @@ export default function StockLots() {
       )}
 
       {/* Les consommables des listes de départ (farine, huiles, soude…) qu'on n'a pas encore dans le stock : leur unité se renseigne ensuite. */}
-      {genre === GENRE_ARTICLE.EQUIPEMENT && archive && consommablesManquants(archive).length > 0 ? (
+      {genre === GENRE_ARTICLE.EQUIPEMENT && !activite && archive && consommablesManquants(archive).length > 0 ? (
         <Button
           variant="secondary"
           label="Ajouter les consommables manquants"
@@ -293,14 +277,25 @@ export default function StockLots() {
         onValider={ajouter}
         onAnnuler={() => setAjoutOuvert(false)}
         enfants={
-          avecUnite ? (
-            <SelectField<string>
-              label={T.modal.unite}
-              value={uniteAjout}
-              onChange={setUniteAjout}
-              options={UNITES_STOCK.map((u) => ({ value: u.cle, label: u.libelle }))}
-            />
-          ) : null
+          <>
+            {/* Sous le nom : l'activité concernée (quand l'exploitation en élève plusieurs), puis l'unité d'un consommable. */}
+            {especes.length > 1 ? (
+              <SelectField<string>
+                label={T.ajouter.activite}
+                value={activiteAjout}
+                onChange={setActiviteAjout}
+                options={choixActiviteArticle(especes)}
+              />
+            ) : null}
+            {avecUnite ? (
+              <SelectField<string>
+                label={T.modal.unite}
+                value={uniteAjout}
+                onChange={setUniteAjout}
+                options={UNITES_STOCK.map((u) => ({ value: u.cle, label: u.libelle }))}
+              />
+            ) : null}
+          </>
         }
       />
 
@@ -339,6 +334,13 @@ export default function StockLots() {
         avecDlc={!!renomme && renomme.cle.startsWith(`${GENRE_ARTICLE.FROMAGE}:`)}
         dlcParVariante={!!renomme && renomme.cle.startsWith(`${GENRE_ARTICLE.FROMAGE}:`)}
         dureesDeVie={renomme && archive ? dureesDeVieDeLArticle(archive, renomme.cle) : undefined}
+        // L'activité concernée se règle pour un article ajouté, et pour un fromage, un emballage ou un matériel d'office (comme à l'ajout).
+        activites={renomme && activiteReglable(renomme.cle, !!renomme.id) ? choixActiviteArticle(especes) : undefined}
+        activite={
+          renomme && archive && activiteReglable(renomme.cle, !!renomme.id)
+            ? (activiteDeLArticle(archive, renomme.cle) ?? '')
+            : undefined
+        }
         onValider={(nom, prix, _litres, _image, plus) => renomme && enregistrerArticle(renomme, nom, prix, plus)}
         onAnnuler={() => setRenomme(null)}
       />
@@ -414,6 +416,16 @@ const styles = StyleSheet.create({
   entete: { backgroundColor: colors.badgeBg, borderRadius: 8, paddingVertical: 6, paddingHorizontal: 12 },
   enteteTexte: { fontWeight: '700', color: colors.primary },
   vide: { color: colors.textMuted, textAlign: 'center' },
+  // Le titre de la catégorie d'un article, dans une activité annexe qui les réunit.
+  titreGroupe: {
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 4,
+    color: colors.textMuted,
+    fontSize: 13,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+  },
   note: { color: colors.textMuted, fontSize: 13 },
   carte: {
     flexDirection: 'row',

@@ -10,6 +10,7 @@ import { SuggestionParcours } from '@/features/didacticiel/components/Suggestion
 import { Screen } from '@/shared/components/Screen';
 import { CadreDeJeu } from '@/features/stock/components/CadreDeJeu';
 import { Fab } from '@/shared/components/Fab';
+import { Button } from '@/shared/components/Button';
 import { LigneFiltres } from '@/features/etablissements/components/LigneFiltres';
 import { PucesDefilantes } from '@/shared/components/PucesDefilantes';
 import { LigneChevre } from '@/features/cheptel/components/LigneChevre';
@@ -166,7 +167,8 @@ function ViandeVendueComplete() {
     (['afacturer', 'facturee', 'avendre', 'vendue'] as string[]).includes(o ?? '')
       ? (o as OngletViande)
       : undefined;
-  const [onglet, setOnglet] = useState<OngletViande>(ongletValide(ongletDemande) ?? 'afacturer');
+  // Sans onglet demandé, la page s'ouvre sur le choix des deux catégories (null) : facturer, ou vendre sans facture.
+  const [onglet, setOnglet] = useState<OngletViande | null>(ongletValide(ongletDemande) ?? null);
   const [ongletVu, setOngletVu] = useState(ongletDemande);
   if (ongletDemande !== ongletVu) {
     setOngletVu(ongletDemande);
@@ -198,7 +200,9 @@ function ViandeVendueComplete() {
   const { lots, creer } = useLots();
   /** L'adresse de cet écran, avec son onglet et son sous-onglet : ce qu'on ouvre d'ici (vente, animal, lot) y revient à cet endroit précis. */
   const sousDeLaPage = onglet === 'vendue' ? sousOnglet : onglet === 'avendre' ? dispo : undefined;
-  const adresseDeLaPage = `${ROUTES.PRODUCTION_VIANDE}?onglet=${onglet}${sousDeLaPage ? `&sous=${sousDeLaPage}` : ''}`;
+  const adresseDeLaPage = onglet
+    ? `${ROUTES.PRODUCTION_VIANDE}?onglet=${onglet}${sousDeLaPage ? `&sous=${sousDeLaPage}` : ''}`
+    : ROUTES.PRODUCTION_VIANDE;
   /** Un lot (d'abattoir ou d'animaux vendus) ouvert d'ici : la flèche de retour revient à cet onglet de la viande. */
   const ouvrirLot = (id: string) => `${ROUTES.lotDeProduction(id)}&retour=${encodeURIComponent(adresseDeLaPage)}`;
   const parNaissance = (a: Chevre, b: Chevre) => b.dateNaissance.localeCompare(a.dateNaissance);
@@ -225,7 +229,14 @@ function ViandeVendueComplete() {
         a.reservation!.client.localeCompare(b.reservation!.client, 'fr', { sensitivity: 'base' }) ||
         parNaissance(a, b),
     );
-  const ongletActif: OngletViande = onglet;
+  const ongletActif = onglet;
+  /** La catégorie choisie (ou null : le choix des deux catégories est à l'écran). */
+  const categorieActive: 'facturer' | 'sansFacture' | null =
+    ongletActif === 'afacturer' || ongletActif === 'facturee'
+      ? 'facturer'
+      : ongletActif === 'avendre' || ongletActif === 'vendue'
+        ? 'sansFacture'
+        : null;
   // Le menu d'actions du premier animal à vendre, ouvert quand l'adresse le demande (le didacticiel le montre), dès que la liste est lue.
   const [menuOuvert, setMenuOuvert] = useState(false);
   if (menuDemande === 'premier' && !menuOuvert && ongletActif === 'avendre' && aVendreLibres.length > 0) {
@@ -417,34 +428,64 @@ function ViandeVendueComplete() {
             />
             <SelecteurEspece />
           </LigneFiltres>
-          <PucesDefilantes<OngletViande>
-            puces={[
-              {
-                valeur: 'afacturer',
-                label: T.onglets.aFacturer(groupesAFacturer.length),
-                aide: T.rienAFacturerNote,
-              },
-              { valeur: 'facturee', label: T.onglets.facturee(facturees.length) },
-              // Les animaux sans boucle vendus sans facture (à vendre, vendus morts ou vivants) ont leurs onglets d'office.
-              { valeur: 'avendre' as const, label: T.onglets.sansFactureAVendre(aVendre.length) },
-              { valeur: 'vendue' as const, label: T.onglets.sansFactureVendue(nbAnimaux(sansFacture)) },
-            ]}
-            valeur={ongletActif}
-            onChoisir={setOnglet}
-          />
-          {ongletActif === 'avendre' ? (
-            <PucesDefilantes<'disponibles' | 'reserves'>
+          {categorieActive ? (
+            <Button
+              label={T.categories.changer}
+              variant="secondary"
+              onPress={() => setOnglet(null)}
+              style={{ alignSelf: 'flex-start', marginBottom: 8 }}
+            />
+          ) : null}
+          {categorieActive === 'facturer' ? (
+            <PucesDefilantes<OngletViande>
               puces={[
                 {
-                  valeur: 'disponibles',
-                  label: T.sousOnglets.disponibles(aVendreLibres.length),
-                  aide: T.rienAVendreNote,
+                  valeur: 'afacturer',
+                  label: T.onglets.aFacturer(groupesAFacturer.length),
+                  aide: T.rienAFacturerNote,
                 },
-                { valeur: 'reserves', label: T.sousOnglets.reserves(aVendreReserves.length) },
+                { valeur: 'facturee', label: T.onglets.facturee(facturees.length) },
               ]}
-              valeur={dispo}
-              onChoisir={setDispo}
+              valeur={onglet ?? 'afacturer'}
+              onChoisir={setOnglet}
             />
+          ) : null}
+          {categorieActive === 'sansFacture' ? (
+            // Les animaux sans boucle vendus sans facture (à vendre, vendus morts ou vivants).
+            <PucesDefilantes<OngletViande>
+              puces={[
+                { valeur: 'avendre', label: T.onglets.sansFactureAVendre(aVendre.length) },
+                { valeur: 'vendue', label: T.onglets.sansFactureVendue(nbAnimaux(sansFacture)) },
+              ]}
+              valeur={onglet ?? 'avendre'}
+              onChoisir={setOnglet}
+            />
+          ) : null}
+          {ongletActif === 'avendre' ? (
+            // Les sous-onglets, et à leur droite (quand on voit les réservés) le lien vers les commandes qui les rangent.
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <View style={{ flex: 1 }}>
+                <PucesDefilantes<'disponibles' | 'reserves'>
+                  puces={[
+                    {
+                      valeur: 'disponibles',
+                      label: T.sousOnglets.disponibles(aVendreLibres.length),
+                      aide: T.rienAVendreNote,
+                    },
+                    { valeur: 'reserves', label: T.sousOnglets.reserves(aVendreReserves.length) },
+                  ]}
+                  valeur={dispo}
+                  onChoisir={setDispo}
+                />
+              </View>
+              {dispo === 'reserves' ? (
+                <Button
+                  variant="secondary"
+                  label={T.sousOnglets.voirLesCommandes(aVendreReserves.length)}
+                  onPress={() => router.push(ROUTES.COMMERCIAL_COMMANDES as never)}
+                />
+              ) : null}
+            </View>
           ) : null}
           {ongletActif === 'vendue' ? (
             <>
@@ -463,7 +504,23 @@ function ViandeVendueComplete() {
           ) : null}
         </View>
         {/* La viande des animaux déjà à l'abattoir qui n'est pas encore vendue : un appui ouvre la facture, sur ce jour d'abattage. */}
-        {ongletActif === 'afacturer' ? (
+        {ongletActif === null ? (
+          // Le premier choix : la viande à facturer, ou les animaux vendus sans facture. Un appui ouvre la catégorie, sur son premier état.
+          <BlocLignes>
+            <ListRow
+              title={T.categories.facturer}
+              subtitle={T.categories.facturerNote(groupesAFacturer.length, facturees.length)}
+              icone="receipt-outline"
+              onPress={() => setOnglet('afacturer')}
+            />
+            <ListRow
+              title={T.categories.sansFacture}
+              subtitle={T.categories.sansFactureNote(aVendre.length, nbAnimaux(sansFacture))}
+              icone="cash-outline"
+              onPress={() => setOnglet('avendre')}
+            />
+          </BlocLignes>
+        ) : ongletActif === 'afacturer' ? (
           // Un seul bloc blanc : les jours d'abattage se suivent sans espace, séparés par un trait.
           groupesAFacturer.length === 0 ? (
             <EmptyState title={T.rienAFacturer} subtitle={T.rienAFacturerNote} />

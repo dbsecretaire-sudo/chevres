@@ -81,7 +81,7 @@ const PARENTS: [RegExp, (m: RegExpExecArray, p: ParametresDePage) => string][] =
   [/^\/comptabilite\/(clients|fournisseurs|contacts|comptes-pcg)\/(?!index$)[^/]+$/, (m) => `/comptabilite/${m[1]}`],
   // Les écrans du menu Argent (banque, plan comptable, fiscalité, ventes, commandes, circuits, garage) reviennent à Argent.
   [/^\/comptabilite\/(plan-comptable|tresorerie|fiscalite)$/, () => ROUTES.rubrique('argent')],
-  [/^\/(commercial\/(commandes|circuits)|ferme\/commerce\/commandes)$/, () => ROUTES.rubrique('argent')],
+  [/^\/(commercial\/(commandes|circuits)|ferme\/documents\/commandes)$/, () => ROUTES.rubrique('argent')],
   [/^\/plus\/ventes$/, () => ROUTES.rubrique('argent')],
   // Un contrat d'assurance revient à la page de l'assurance (les contrats de tous les assureurs).
   [/^\/comptabilite\/contacts\/contrat$/, () => ROUTES.lieu('assurance')],
@@ -150,7 +150,7 @@ const PARENTS: [RegExp, (m: RegExpExecArray, p: ParametresDePage) => string][] =
   [/^\/ferme\/atelier\/(analyses-produit|analyse-produit)$/, () => ROUTES.PRODUCTION_REGISTRE_ANALYSES],
   [/^\/ferme\/atelier\/(fabrication|statistiques)$/, () => ROUTES.PRODUCTION_FROMAGES],
   [/^\/ferme\/atelier\/rappel$/, () => ROUTES.PRODUCTION_RAPPELS_LOTS],
-  [/^\/ferme\/commerce\/commandes\/(nouvelle|[^/]+)$/, () => ROUTES.COMMERCIAL_COMMANDES],
+  [/^\/ferme\/documents\/commandes\/(nouvelle|[^/]+)$/, () => ROUTES.COMMERCIAL_COMMANDES],
   [/^\/plus\/(visite|accueil-public)$/, () => ROUTES.COMMERCIAL_AGRITOURISME],
   [/^\/plus\/formule$/, () => ROUTES.COMMERCIAL_FORMULES],
   // Un contrôle revient à sa liste (celle des contrôles des animaux ou de surface, ou celle des terrains), une visite à la liste des visites.

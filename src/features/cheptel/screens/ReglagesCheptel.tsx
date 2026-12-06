@@ -25,7 +25,7 @@ import {
   infosPourAnnee,
   plafondsDeLAide,
   primesPrevisionnelles,
-  reductionBudgetaireDpb,
+  plafonnementBudgetaireDpb,
   reductionDuStabilisateur,
   stabilisateurDpb,
 } from '@/features/cheptel/services/ugb';
@@ -67,6 +67,8 @@ interface SaisieAide {
   plafond: string;
   minimum: string;
   plafondTaux: string;
+  /** La réduction (%) pour dépôt tardif de la demande d'aides, en texte (vide : aucune). */
+  reductionTardive: string;
   /** La part fixe par hectare (l'ICHN : en plus du montant de la zone). */
   partFixe: string;
   /** L'ICHN sur deux niveaux de montagne : le montant (€/ha) du second niveau et ses hectares, en texte (vides : aucun). */
@@ -83,7 +85,7 @@ interface Saisie {
   associes: string;
   /** Le stabilisateur (%) du paiement de base de l'année, en texte (vide : aucun). */
   stabilisateur: string;
-  /** La réduction pour plafonnement budgétaire (%) de l'année, en texte (vide : aucune). */
+  /** La réduction pour plafonnement budgétaire (€) de l'année, en texte (vide : aucune). */
   reductionBudgetaire: string;
   coefficients: Record<string, { adulte: string; petit: string }>;
   primes: Record<string, SaisieAide>;
@@ -111,6 +113,7 @@ const plafondsEnTexte = (infos: InfosExploitation | undefined, cle: string) => {
     plafond: plafondEnTexte(p.plafond),
     minimum: plafondEnTexte(p.minimum),
     plafondTaux: plafondEnTexte(p.plafondTaux),
+    reductionTardive: enTexte(infos?.ugbPrimes?.primes?.[cle]?.reductionTardive || undefined),
     partFixe: plafondEnTexte(p.partFixe),
     tranchesZone: p.tranchesZone.map((t) => ({
       jusqua: enTexte(t.jusqua),
@@ -130,6 +133,7 @@ const plafondsEnNombres = (p: SaisieAide) => ({
   plafond: nombreOuRien(p.plafond) ?? 0,
   minimum: nombreOuRien(p.minimum) ?? 0,
   plafondTaux: nombreOuRien(p.plafondTaux) ?? 0,
+  reductionTardive: nombreOuRien(p.reductionTardive) ?? 0,
   partFixe: nombreOuRien(p.partFixe) ?? 0,
   tranchesZone: p.tranchesZone.map((t) => ({
     jusqua: nombreOuRien(t.jusqua) ?? 0,
@@ -161,7 +165,7 @@ function ContenuCheptel({ annee, espece }: { annee: number; espece: string }) {
   const depart = (): Saisie => ({
     associes: enTexte(infosAides?.ugbPrimes?.associes ?? 1),
     stabilisateur: enTexte(stabilisateurDpb(infos, annee)),
-    reductionBudgetaire: enTexte(reductionBudgetaireDpb(infos, annee) || undefined),
+    reductionBudgetaire: enTexte(plafonnementBudgetaireDpb(infos, annee) || undefined),
     coefficients: Object.fromEntries(
       especes.map((e) => {
         const choisis = infos?.ugbPrimes?.coefficients?.[e];
@@ -237,8 +241,8 @@ function ContenuCheptel({ annee, espece }: { annee: number; espece: string }) {
             ...infos?.ugbPrimes?.stabilisateurs,
             [String(annee)]: nombreOuRien(saisie.stabilisateur) ?? STABILISATEUR_NEUTRE,
           },
-          reductionsBudgetaires: {
-            ...infos?.ugbPrimes?.reductionsBudgetaires,
+          plafonnementsBudgetaires: {
+            ...infos?.ugbPrimes?.plafonnementsBudgetaires,
             [String(annee)]: nombreOuRien(saisie.reductionBudgetaire) ?? 0,
           },
           parAnnee: {
@@ -303,11 +307,11 @@ function ContenuCheptel({ annee, espece }: { annee: number; espece: string }) {
           nombreOuRien(saisie.stabilisateur) ?? STABILISATEUR_NEUTRE,
         );
 
-  /** Ce que retirerait la réduction pour plafonnement budgétaire saisie (un pourcentage du paiement avant réduction). */
+  /** Ce que retire la réduction pour plafonnement budgétaire saisie (un montant, plafonné au paiement avant réduction). */
   const reductionBudgetaireSaisie =
     dpbAvantReduction === undefined
       ? undefined
-      : Math.round(((dpbAvantReduction * (nombreOuRien(saisie.reductionBudgetaire) ?? 0)) / 100) * 100) / 100;
+      : Math.min(dpbAvantReduction, nombreOuRien(saisie.reductionBudgetaire) ?? 0);
   const montantOuTiret = (montant: number | undefined) =>
     montant === undefined ? '—' : formatMontant(montant);
 
@@ -447,6 +451,7 @@ function ContenuCheptel({ annee, espece }: { annee: number; espece: string }) {
                       onChangeText={(v) =>
                         /^\d*[.,]?\d*$/.test(v) && setSaisie((x) => ({ ...x, stabilisateur: v }))
                       }
+                      style={{ color: colors.danger }}
                       keyboardType="decimal-pad"
                       placeholder="100"
                       explication={T.stabilisateurAide}
@@ -458,6 +463,7 @@ function ContenuCheptel({ annee, espece }: { annee: number; espece: string }) {
                       onChangeText={(v) =>
                         /^\d*[.,]?\d*$/.test(v) && setSaisie((x) => ({ ...x, reductionBudgetaire: v }))
                       }
+                      style={{ color: colors.danger }}
                       keyboardType="decimal-pad"
                       placeholder="0"
                       explication={T.reductionBudgetaireAide}
@@ -500,6 +506,18 @@ function ContenuCheptel({ annee, espece }: { annee: number; espece: string }) {
                 {champPlafond(T.plafondTaux, aideSaisie.plafondTaux, (plafondTaux) =>
                   majAide(cle, personnalisee, { plafondTaux }),
                 )}
+                {/* La réduction pour dépôt tardif de la demande : un pourcentage du montant, déduit (en rouge, comme les autres réductions). */}
+                <FormField
+                  label={T.reductionTardive}
+                  value={aideSaisie.reductionTardive}
+                  onChangeText={(v) =>
+                    /^\d*[.,]?\d*$/.test(v) && majAide(cle, personnalisee, { reductionTardive: v })
+                  }
+                  keyboardType="decimal-pad"
+                  placeholder={T.sansReduction}
+                  style={{ color: colors.danger }}
+                  explication={T.reductionTardiveAide}
+                />
                 {/* Une aide dégressive (l'ICHN) : la part payée par tranche d'hectares. */}
                 {!personnalisee && REGLES_PRIMES[cle as keyof typeof REGLES_PRIMES]?.tranchesZone ? (
                   <View style={commonStyles.gap6}>
@@ -616,6 +634,7 @@ function ContenuCheptel({ annee, espece }: { annee: number; espece: string }) {
           plafond: '',
           minimum: '',
           plafondTaux: '',
+          reductionTardive: '',
           partFixe: '',
           tranchesZone: [],
         };
@@ -653,6 +672,7 @@ function ContenuCheptel({ annee, espece }: { annee: number; espece: string }) {
                 plafond: '',
                 minimum: '',
                 plafondTaux: '',
+                reductionTardive: '',
                 partFixe: '',
                 tauxParZone: {},
                 majoration: '',

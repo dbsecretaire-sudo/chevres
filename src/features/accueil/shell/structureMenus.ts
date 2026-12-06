@@ -144,23 +144,8 @@ export function menusDeLaFenetre(): DefinitionMenu[] {
   const menus = menusParNom();
   const sections = (rubrique: string) =>
     RUBRIQUES[rubrique].sections.flatMap((s) => [separateur(s.titre), ...s.lignes.map((l) => ({ label: l.libelle, route: l.route }))]);
-  // Les documents, par usage : ceux qu'on présente, ceux qu'on imprime, ceux qu'on envoie.
-  const documents: Entree[] = [
-    separateur('À présenter'),
-    { label: 'Registre des analyses', route: ROUTES.PRODUCTION_REGISTRE_ANALYSES },
-    { label: 'Rappels de lots', route: ROUTES.PRODUCTION_RAPPELS_LOTS },
-    { label: 'Cadre réglementaire', route: ROUTES.CADRE_REGLEMENTAIRE_ATELIER },
-    { label: 'Dossier PAC', route: ROUTES.CHEPTEL_DOSSIER_PAC },
-    { label: 'Documents de circulation', route: ROUTES.CHEPTEL_DOCUMENTS_CIRCULATION },
-    { label: 'Documents d’identification', route: ROUTES.DOCUMENTS_IDENTIFICATION },
-    separateur('À imprimer'),
-    { label: 'Étiquettes', route: ROUTES.PRODUCTION_ETIQUETTES_SIMPLE },
-    { label: 'Accueil du public', route: ROUTES.COMMERCIAL_ACCUEIL_PUBLIC },
-    { label: 'Organismes', route: ROUTES.lieu('organismes') },
-    separateur('À envoyer'),
-    { label: 'Export pour le comptable', route: ROUTES.EXPORT_DONNEES },
-    { label: 'Sauvegarde', route: ROUTES.SAUVEGARDE_LOCALE },
-  ];
+  // Les documents : les mêmes groupes que la page Documents du téléphone (une section, un groupe du menu).
+  const documents: Entree[] = sections('documents');
   // La Ferme : le troupeau, l'atelier, le commerce et les documents.
   const ferme: DefinitionMenu = {
     label: 'Ferme',
@@ -293,7 +278,7 @@ const THEMES_DU_POSTE: readonly { label: string; route?: string; entrees?: Entre
     label: 'Commercial',
     entrees: [
       { partie: 'Ventes' },
-      '/ferme/commerce/commandes/nouvelle',
+      '/ferme/documents/commandes/nouvelle',
       ['/plus/ventes?perimetre=atelier', 'Ventes de l’atelier'],
       ['/plus/ventes?perimetre=agritourisme', 'Ventes de l’agritourisme'],
       { partie: 'Agritourisme' },

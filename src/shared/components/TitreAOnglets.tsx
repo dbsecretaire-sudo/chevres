@@ -1,9 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors } from '@/shared/theme/colors';
 
-/** Le texte de l'onglet actif (26 points) est presque deux fois plus grand que celui des autres (14) : son onglet a un coefficient de largeur à la mesure. */
-const COEFFICIENT_ACTIF = 1.9;
-
 interface OngletTitre {
   libelle: string;
   /** Absent pour la page courante : elle ne se touche pas. */
@@ -26,10 +23,9 @@ export function TitreAOnglets({ onglets, courant }: { onglets: OngletTitre[]; co
             onPress={onglet.onPress}
             accessibilityRole="tab"
             accessibilityState={{ selected: actif }}
-            // La largeur suit la longueur du nom ; l'onglet actif, écrit plus gros, en prend davantage.
+            // Chaque onglet a la même largeur : à deux onglets, chacun prend la moitié de la rangée.
             style={({ pressed }) => [
               styles.onglet,
-              { flex: onglet.libelle.length * (actif ? COEFFICIENT_ACTIF : 1) },
               i > 0 && styles.separe,
               actif && styles.actif,
               pressed && !actif && styles.appuye,
@@ -58,7 +54,7 @@ const styles = StyleSheet.create({
   separe: { borderLeftWidth: 1, borderLeftColor: colors.primary },
   actif: { backgroundColor: colors.surface },
   appuye: { opacity: 0.7 },
-  texte: { fontSize: 14, fontWeight: '700', color: colors.primary },
-  // La page courante a le style du titre des pages (voir EnTeteApplication : 26, très gras).
-  texteActif: { fontSize: 26, fontWeight: '800', color: colors.text },
+  texte: { fontSize: 15, fontWeight: '700', color: colors.primary },
+  // La page courante se distingue par sa couleur seule : même taille et même graisse que les autres onglets.
+  texteActif: { color: colors.text },
 });

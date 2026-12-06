@@ -6,6 +6,13 @@ import { activiteVente, partsDeFacture } from '@/features/comptabilite/utils/act
 import { especeCourante } from '@/shared/dictionnaire/animaux';
 import { CATEGORIE_ANIMAL, SEXE } from '@/shared/constants/cheptel';
 import { TYPE_FACTURE } from '@/shared/constants/comptabilite';
+import { todayISO } from '@/shared/utils/dates';
+
+/** L'année où commence la saison en cours (du 1er juillet au 30 juin) : 2026 pour le 2 décembre 2026, 2025 pour le 2 mars 2026. */
+export function saisonEnCours(aujourdhui: string = todayISO()): number {
+  const [annee, mois] = aujourdhui.split('-').map(Number);
+  return mois >= 7 ? annee : annee - 1;
+}
 
 export interface StatsAccueil {
   totalVivantes: number;
@@ -14,6 +21,10 @@ export interface StatsAccueil {
   boucs: number;
   cabrits: number;
   cabritsAnnee: number;
+  /** Les cabris nés pendant la saison (du 1er juillet de l'année au 30 juin de l'année suivante), comptés comme ceux de l'année. */
+  cabritsSaison: number;
+  /** L'année où commence la saison en cours (2026 pour la saison 2026-2027). */
+  saisonDebut: number;
   ventesTotal: number;
   soldeFactures: number;
   kgParAnimalAlimentation?: number;
@@ -58,6 +69,13 @@ export function calculerStatsAccueil({
   const cabritsAnnee = vivantes.filter(
     (c) => c.mereNumeroBoucle && c.dateNaissance.startsWith(String(annee)),
   ).length;
+  // La saison en cours (d'après la date du jour, pas l'année choisie) : du 1er juillet N au 30 juin N+1.
+  const saisonDebut = saisonEnCours();
+  const debutSaison = `${saisonDebut}-07-01`;
+  const finSaison = `${saisonDebut + 1}-06-30`;
+  const cabritsSaison = vivantes.filter(
+    (c) => c.mereNumeroBoucle && c.dateNaissance >= debutSaison && c.dateNaissance <= finSaison,
+  ).length;
 
   const ventesTotal = ventes.reduce((sum, v) => sum + (v.prix ?? 0), 0);
 
@@ -77,6 +95,8 @@ export function calculerStatsAccueil({
     boucs: nombre(CATEGORIE_ANIMAL.BOUC),
     cabrits: nombre(CATEGORIE_ANIMAL.CABRIT),
     cabritsAnnee,
+    cabritsSaison,
+    saisonDebut,
     ventesTotal,
     soldeFactures: ventesTotal + totalFactures(TYPE_FACTURE.EMISE) - totalFactures(TYPE_FACTURE.RECUE),
     kgParAnimalAlimentation: alimentation.kgParAnimal,

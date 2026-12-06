@@ -102,6 +102,23 @@ describe('le moteur de synchronisation', () => {
     expect(JSON.parse((await AsyncStorage.getItem('troupeau:v1:animaux')) as string)).toEqual([{ id: 'a', n: 'mon changement' }]);
   });
 
+  it('les primes : la version du serveur l’emporte sur une copie de l’appareil pas encore envoyée, qui sort de la file', async () => {
+    await seConnecterSimule();
+    const primes = 'troupeau:v1:primes-previsionnelles';
+    await ecrireDonnee(primes, { dpb: 1 });
+    fetchSimule.mockResolvedValueOnce(
+      reponse(200, {
+        modifications: [{ rang: 2, zone: primes, identifiant: '_', contenu: { dpb: 2 } }],
+        curseur: 2,
+        encore: false,
+      }),
+    );
+
+    await recevoirChangements();
+    expect(JSON.parse((await AsyncStorage.getItem(primes)) as string)).toEqual({ dpb: 2 });
+    expect((await lireAttente()).filter((m) => m.zone === primes)).toEqual([]);
+  });
+
   it('la réception continue tant que le serveur signale qu’il reste des changements', async () => {
     await seConnecterSimule();
     fetchSimule

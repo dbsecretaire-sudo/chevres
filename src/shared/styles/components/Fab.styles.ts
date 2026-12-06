@@ -1,5 +1,4 @@
 import { StyleSheet } from 'react-native';
-import { colors } from '@/shared/theme/colors';
 
 export const styles = StyleSheet.create({
   fab: {
@@ -10,10 +9,7 @@ export const styles = StyleSheet.create({
     borderRadius: 29,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: colors.noir,
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.25,
-    shadowRadius: 5,
+    boxShadow: '0px 3px 5px rgba(0, 0, 0, 0.25)',
     elevation: 6,
   },
   droite: { right: 20 },

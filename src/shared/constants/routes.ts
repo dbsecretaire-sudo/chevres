@@ -39,9 +39,11 @@ export const ROUTES = {
   /** La base « ferme » : sa page de menu, et ses sous-routes (atelier, commerce, gestion, documents). */
   FERME: '/ferme',
   FERME_ATELIER_STOCKS: '/ferme/atelier/stocks',
-  /** Les pages du Commerce et des Documents (rubriques en tuiles), ouvertes par le titre à onglets de la ferme. */
-  FERME_COMMERCE: '/ferme/commerce',
+  /** Le Commerce : c'est le groupe « Commerce » des Documents, ouvert à l'arrivée. */
+  FERME_COMMERCE: '/ferme/documents?ouvert=Commerce',
   FERME_DOCUMENTS: '/ferme/documents',
+  /** Le compte de la ferme : son identifiant, son rôle, ses exploitations (ouvert depuis le menu de l'avatar). */
+  COMPTE: '/compte',
   /** Le Dossier PAC ouvert depuis les Documents de la Ferme : sa propre adresse, pour revenir aux Documents. */
   FERME_DOCUMENTS_DOSSIER_PAC: '/ferme/documents/dossier-pac',
   /** La Ferme (son accueil, « Ferme » de la barre du bas) : son adresse est /ferme. */
@@ -65,6 +67,8 @@ export const ROUTES = {
   CHEPTEL_BIBLIOTHEQUE: '/cheptel/bibliotheque',
   /** Les documents de circulation à déposer (ventes et dépenses d'animaux vivants) ; `documentsCirculationDepuis` l'ouvre, avec éventuellement l'écriture à mettre en évidence. */
   CHEPTEL_DOCUMENTS_CIRCULATION: '/cheptel/documents-circulation',
+  /** La fenêtre du répertoire des boucles : une ligne par année depuis l'installation, et une pour avant l'installation. */
+  CHEPTEL_REPERTOIRE_BOUCLES: '/cheptel/repertoire-boucles',
   documentsCirculationDepuis: (retour: string, ecriture?: string) =>
     `/cheptel/documents-circulation?retour=${encodeURIComponent(retour)}${ecriture ? `&ecriture=${encodeURIComponent(ecriture)}` : ''}` as const,
   bibliothequeDepuis: (retour: string) => `/cheptel/bibliotheque?retour=${encodeURIComponent(retour)}` as const,
@@ -218,7 +222,7 @@ export const ROUTES = {
   /** Imprimer des étiquettes en très grands boutons (le produit, sa fabrication, combien). */
   PRODUCTION_ETIQUETTES_SIMPLE: '/ferme/documents/imprimer/etiquettes',
   /** Les ventes, en tuiles : on choisit le produit vendu (dont la viande à vendre et la viande à facturer). */
-  PRODUCTION_VENTES_SIMPLE: '/ferme/commerce/vente',
+  PRODUCTION_VENTES_SIMPLE: '/ferme/documents/vente',
   /** Le cadre réglementaire de la fromagerie en tuiles : une démarche par tuile, ouverte en pleine page. */
   PRODUCTION_CADRE_SIMPLE: '/ferme/atelier/cadre-simple',
   /** Scanner un lot : ce qu'on sait du lot dont on lit le numéro. */
@@ -230,7 +234,7 @@ export const ROUTES = {
   productionFabricationSimple: (produit: string) => `/ferme/atelier/fabrication-simple?produit=${produit}` as const,
   productionRappel: (produit: string) => `/ferme/atelier/rappel?produit=${produit}` as const,
   PRODUCTION_RAPPELS_LOTS: '/ferme/atelier/rappels-lots',
-  PRODUCTION_VIANDE: '/ferme/commerce/viande',
+  PRODUCTION_VIANDE: '/ferme/documents/viande',
   /** Les œufs vendus (les poules). */
   PRODUCTION_OEUFS: '/ferme/atelier/oeufs',
   PRODUCTION_STATISTIQUES: '/ferme/atelier/statistiques',
@@ -241,13 +245,15 @@ export const ROUTES = {
   /** Les ventes ouvertes sur une vue : « encaisser » (les paiements en attente) ou « relancer » (les clients à relancer). */
   commercialVentes: (vue: 'encaisser' | 'relancer') => `/plus/ventes?vue=${vue}` as const,
   COMMERCIAL_TARIFS: '/commercial/tarifs',
-  COMMERCIAL_COMMANDES: '/ferme/commerce/commandes',
+  COMMERCIAL_COMMANDES: '/ferme/documents/commandes',
   /** Les groupes à venir (les visites prévues, par groupe) : la page « Groupes » des Visites. */
   COMMERCIAL_GROUPES: '/plus/groupes',
   COMMERCIAL_CIRCUITS: '/commercial/circuits',
   /** Les pages simples de l'accueil du public (tuiles) : nouvelle visite, visites, formules, obligations. */
   COMMERCIAL_VISITE_SIMPLE: '/plus/visite-simple',
   COMMERCIAL_VISITES_SIMPLE: '/plus/visites-simple',
+  /** La page Agritourisme (les tuiles des visites : nouvelle visite, aujourd'hui, encaisser, formules, groupes, accueil du public). */
+  VISITES: '/visites',
   COMMERCIAL_FORMULES_SIMPLE: '/plus/formules-simple',
   COMMERCIAL_ACCUEIL_PUBLIC_SIMPLE: '/plus/accueil-public-simple',
   /** L'agritourisme : les visites, une visite (nouvelle ou celle dont on donne l'identifiant), les formules. */
@@ -267,8 +273,8 @@ export const ROUTES = {
   COMMERCIAL_FORMULE: '/plus/formule',
   formuleAgritourisme: (id: string) => `/plus/formules/${id}` as const,
   /** Une nouvelle commande, ou celle dont on donne l'identifiant. */
-  COMMERCIAL_COMMANDE: '/ferme/commerce/commandes/nouvelle',
-  commande: (id: string) => `/ferme/commerce/commandes/${id}` as const,
+  COMMERCIAL_COMMANDE: '/ferme/documents/commandes/nouvelle',
+  commande: (id: string) => `/ferme/documents/commandes/${id}` as const,
 
   COMPTABILITE: '/comptabilite',
   /** La liste des écritures (la page d'accueil de la comptabilité est le menu `COMPTABILITE`). */
@@ -321,7 +327,7 @@ export const ROUTES = {
 
   ficheChevre: (id: string) => `/cheptel/${id}` as const,
   /** La fiche d'une chèvre ouverte depuis la Viande : elle garde l'adresse de la Viande. */
-  viandeChevre: (id: string) => `/ferme/commerce/viande/chevre/${id}` as const,
+  viandeChevre: (id: string) => `/ferme/documents/viande/chevre/${id}` as const,
   /** La fiche d'un animal ouverte depuis une liste (les naissances, l'historique, la viande…) : la flèche de retour y ramène. */
   ficheChevreDepuis: (id: string, retour: string) => `/cheptel/${id}?retour=${encodeURIComponent(retour)}` as const,
   ficheFacture: (id: string) => `/comptabilite/facture/${id}` as const,
@@ -329,7 +335,7 @@ export const ROUTES = {
   ficheFactureDepuis: (id: string, retour: string) => `/comptabilite/facture/${id}?retour=${encodeURIComponent(retour)}` as const,
   ficheVente: (id: string) => `/comptabilite/vente/${id}` as const,
   /** La fiche d'une vente de la Viande : elle garde l'adresse de la Viande. */
-  viandeVente: (id: string) => `/ferme/commerce/viande/vente/${id}` as const,
+  viandeVente: (id: string) => `/ferme/documents/viande/vente/${id}` as const,
   /** La facture de vente regroupée (ses produits partagent ce numéro de facture). */
   factureDeVente: (numero: string) => `/comptabilite/facture-vente?numero=${encodeURIComponent(numero)}` as const,
   /** La fiche d'une vente ouverte d'un écran précis : sa flèche de retour y ramène (Production › Viande, par exemple). */
@@ -391,6 +397,10 @@ export const ROUTES = {
   /** L'historique du stock, ouvert sur un animal (ou sur tous quand `espece` est absent). */
   stockHistorique: (espece?: string) =>
     `/comptabilite/stock-historique${espece ? `?espece=${espece}` : ''}` as const,
+  /** Le contenu d'une catégorie du stock (ses articles), ouvert depuis le choix de la catégorie. */
+  STOCK_CATEGORIE: (categorie: string) => `/comptabilite/stock-categorie?categorie=${categorie}` as const,
+  /** Les articles rangés dans une activité annexe (fromage, charcuterie, plat préparé, savon, agritourisme). */
+  STOCK_ACTIVITE_ANNEXE: (activite: string) => `/comptabilite/stock-activite?activite=${activite}` as const,
   giteJour: (date: string) => `/clients/gite/jour/${date}` as const,
   sejourNouveau: (chambre: number, date: string) =>
     `/clients/gite/sejour/nouveau?chambre=${chambre}&date=${date}` as const,

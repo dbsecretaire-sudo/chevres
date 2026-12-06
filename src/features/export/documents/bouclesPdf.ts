@@ -1,22 +1,37 @@
 import type { Chevre } from '@/features/cheptel/types';
 import { avecIndicatif } from '@/features/export/services/lignesExport';
 import { echapper, ecrireEtPartagerPdf } from '@/features/export/services/htmlPdf';
-import { getSettings, identificationCheptel, indicatifMarquagePar } from '@/features/settings/settings';
 import {
+  getSettings,
+  identificationCheptel,
+  indicatifMarquagePar,
+  synchroBouclesActive,
+} from '@/features/settings/settings';
+import {
+  bouclesDeLEspece,
+  bouclesDeLInventaire,
+  bouclesSelonLeCheptel,
   estArticleBoucleRouge,
   estArticleRebouclage,
   estBoucleDeRemplacement,
   libelleDeLaSorte,
+  lignesDeRemplacement,
   nePasPoser,
+  synchroniserPoseBoucles,
   texteDeLaRemarque,
   texteDeLaSortie,
+  trierBoucles,
   trierParLotAchat,
 } from '@/features/stock/services/boucles';
 import type { ListeBoucles } from '@/features/stock/hooks/useListeBoucles';
+import { lireArchiveStock } from '@/features/stock/repository';
 import type { BoucleStock } from '@/features/stock/types';
+import { STATUT_CHEVRE } from '@/shared/constants/cheptel';
 import { FORMAT_EXPORT, NOM_FICHIER_EXPORT_BOUCLES } from '@/shared/constants/export';
-import { ARTICLE_BOUCLE, ETAT_BOUCLE, GENRE_ARTICLE } from '@/shared/constants/stock';
+import { ARTICLE_BOUCLE, ETAT_BOUCLE, GENRE_ARTICLE, TRI_BOUCLE } from '@/shared/constants/stock';
+import { CATEGORIE_STOCKAGE } from '@/shared/constants/stockage';
 import { especeCourante } from '@/shared/dictionnaire/animaux';
+import { loadAllYears } from '@/shared/storage/localStore';
 import { TEXTES } from '@/shared/textes';
 import { formatDateShortFR, todayISO } from '@/shared/utils/dates';
 
@@ -58,12 +73,16 @@ export interface ListeImprimee {
   sorte: string;
   filtre: string;
   lignes: LigneListe[];
+  /** La date d'édition de cette liste, en clair (sa date d'achat) ; à défaut, celle du document. */
+  edition?: string;
 }
 
 /** « FR 21228200888 » : l'indicatif et le numéro se lisent d'un trait ; les deux premières lettres (le pays) sont en gras à part. */
 const identificationHtml = (identification: string): string => {
   const m = /^([A-Za-z]{2})\s*(.*)$/.exec(identification.trim());
-  return m ? `<b class="pays">${echapper(m[1].toUpperCase())}</b>&nbsp;&nbsp;${echapper(m[2])}` : echapper(identification);
+  return m
+    ? `<b class="pays">${echapper(m[1].toUpperCase())}</b>&nbsp;&nbsp;${echapper(m[2])}`
+    : echapper(identification);
 };
 
 /** La ligne imprimée d'une boucle : l'animal qui la porte donne l'année de naissance, sa sortie et la remarque vont en commentaires. */
@@ -126,7 +145,11 @@ export function ligneRouge(
  * Le type d'un repère perdu d'après l'inventaire : « E » (électronique) quand son numéro est celui d'un tiptag, « P » (plastique) quand
  * c'est celui d'une boucle ; vide quand l'inventaire ne le connaît pas.
  */
-export function typeDuRepere(numero: string, tiptags: ReadonlySet<string>, boucles: ReadonlySet<string>): string {
+export function typeDuRepere(
+  numero: string,
+  tiptags: ReadonlySet<string>,
+  boucles: ReadonlySet<string>,
+): string {
   const n = numero.trim();
   return tiptags.has(n) ? 'E' : boucles.has(n) ? 'P' : '';
 }
@@ -224,7 +247,7 @@ function pageHtml(
   <div class="haut">
     <h1>${echapper(liste.titre.debut)}${liste.titre.fin ? ` <span class="fin">${echapper(liste.titre.fin)}</span>` : ''}</h1>
     <div class="edition">${echapper(P.edition(edition))}</div>
-    <div class="sorte">${echapper(liste.sorte)} · ${echapper(liste.filtre)}</div>
+    <div class="sorte">${echapper(liste.sorte)}</div>
   </div>
   <div class="entete">
     <div class="identite">
@@ -259,11 +282,16 @@ const ligneRougeHtml = (l: LigneRouge | undefined, indice: number): string =>
       </tr>`;
 
 /** L'en-tête d'une page : le titre, l'édition, la sorte, puis le nom, l'adresse et le n° de cheptel. */
-const enteteHtml = (liste: ListeImprimee, identite: IdentiteListe, edition: string, classeTitre = ''): string => `
+const enteteHtml = (
+  liste: ListeImprimee,
+  identite: IdentiteListe,
+  edition: string,
+  classeTitre = '',
+): string => `
   <div class="haut">
     <h1${classeTitre ? ` class="${classeTitre}"` : ''}>${echapper(liste.titre.debut)}${liste.titre.fin ? ` <span class="fin">${echapper(liste.titre.fin)}</span>` : ''}</h1>
     <div class="edition">${echapper(P.edition(edition))}</div>
-    <div class="sorte">${echapper(liste.sorte)} · ${echapper(liste.filtre)}</div>
+    <div class="sorte">${echapper(liste.sorte)}</div>
   </div>
   <div class="entete">
     <div class="identite">
@@ -306,9 +334,10 @@ const pageBlancheHtml = '<section class="page-repere"><div class="feuille"></div
  */
 export function pagesDuDocument(listes: ListeImprimee[], identite: IdentiteListe, edition: string): string[] {
   return listes.flatMap((l, i) => {
+    const date = l.edition ?? edition;
     const pages = l.rouges
-      ? pagesDesReperes(l.rouges).map((page) => pageRougesHtml(l, page, identite, edition))
-      : pagesDesReperes(l.lignes).map((page) => pageHtml(l, page, identite, edition));
+      ? pagesDesReperes(l.rouges).map((page) => pageRougesHtml(l, page, identite, date))
+      : pagesDesReperes(l.lignes).map((page) => pageHtml(l, page, identite, date));
     return i < listes.length - 1 && pages.length % 2 === 1 ? [...pages, pageBlancheHtml] : pages;
   });
 }
@@ -329,12 +358,27 @@ ${pagesDuDocument(listes, identite, edition).join('\n')}
 
 /** Imprime les listes de boucles telles que les filtres les montrent, présentées comme la « liste des repères » officielle. */
 /** L'ordre des sections à l'impression : les boucles, les tiptag, le rebouclage, puis les repères provisoires rouges. */
-const RANG_DES_SORTES = [ARTICLE_BOUCLE.BOUCLES, ARTICLE_BOUCLE.TIPTAG, ARTICLE_BOUCLE.REBOUCLAGE, ARTICLE_BOUCLE.ROUGES].map(
-  (code) => `${GENRE_ARTICLE.BOUCLE}:${code}`,
-);
+const RANG_DES_SORTES = [
+  ARTICLE_BOUCLE.BOUCLES,
+  ARTICLE_BOUCLE.TIPTAG,
+  ARTICLE_BOUCLE.REBOUCLAGE,
+  ARTICLE_BOUCLE.ROUGES,
+].map((code) => `${GENRE_ARTICLE.BOUCLE}:${code}`);
 
-export async function exporterBouclesPdf(listesDeLEcran: ListeBoucles[]): Promise<void> {
-  const rang = (l: ListeBoucles) => {
+/** Ce qu'il faut d'une liste de boucles pour l'imprimer : l'écran des contrôles en a davantage (filtres, tri), mais l'impression n'en a pas besoin. */
+export type ListeAImprimer = Pick<
+  ListeBoucles,
+  'article' | 'etat' | 'lignes' | 'toutes' | 'animaux' | 'morts' | 'sorties'
+> & {
+  /** La date d'édition de cette liste (la date d'achat de ses boucles) ; à défaut, celle d'aujourd'hui. */
+  dateEdition?: string;
+};
+
+export async function exporterBouclesPdf(
+  listesDeLEcran: ListeAImprimer[],
+  nom: string = NOM_FICHIER_EXPORT_BOUCLES,
+): Promise<void> {
+  const rang = (l: ListeAImprimer) => {
     const i = RANG_DES_SORTES.indexOf(l.article ?? '');
     return i < 0 ? RANG_DES_SORTES.length : i;
   };
@@ -352,11 +396,13 @@ export async function exporterBouclesPdf(listesDeLEcran: ListeBoucles[]): Promis
     cheptel: identificationCheptel(infos, espece).numeroCheptel?.trim() ?? '',
   };
   const installation = infos?.dateInstallation;
-  const ligneDe = (liste: ListeBoucles, b: BoucleStock) =>
+  const ligneDe = (liste: ListeAImprimer, b: BoucleStock) =>
     ligneDeLaListe(
       b,
       b.chevreId ? liste.animaux.get(b.chevreId) : undefined,
-      b.chevreId && liste.morts.has(b.chevreId) ? (liste.sorties.get(b.chevreId) ?? { statut: '' }) : undefined,
+      b.chevreId && liste.morts.has(b.chevreId)
+        ? (liste.sorties.get(b.chevreId) ?? { statut: '' })
+        : undefined,
       indicatif,
     );
   // Le type d'un repère perdu (E ou P) : d'après les listes de tiptag et de boucles de l'inventaire.
@@ -364,11 +410,13 @@ export async function exporterBouclesPdf(listesDeLEcran: ListeBoucles[]): Promis
     new Set(listes.filter((l) => l.article === article).flatMap((l) => l.toutes.map((b) => b.numero.trim())));
   const tiptags = numerosDe(`${GENRE_ARTICLE.BOUCLE}:${ARTICLE_BOUCLE.TIPTAG}`);
   const plastiques = numerosDe(`${GENRE_ARTICLE.BOUCLE}:${ARTICLE_BOUCLE.BOUCLES}`);
-  const rougeDe = (liste: ListeBoucles, b: BoucleStock) =>
+  const rougeDe = (liste: ListeAImprimer, b: BoucleStock) =>
     ligneRouge(
       b,
       b.chevreId ? liste.animaux.get(b.chevreId) : undefined,
-      b.chevreId && liste.morts.has(b.chevreId) ? (liste.sorties.get(b.chevreId) ?? { statut: '' }) : undefined,
+      b.chevreId && liste.morts.has(b.chevreId)
+        ? (liste.sorties.get(b.chevreId) ?? { statut: '' })
+        : undefined,
       indicatif,
       typeDuRepere(b.numero, tiptags, plastiques),
     );
@@ -379,6 +427,7 @@ export async function exporterBouclesPdf(listesDeLEcran: ListeBoucles[]): Promis
     const base = {
       titre: rouge ? { debut: P.titreRouges, fin: '' } : titreDeLEtat(liste.etat),
       sorte: libelleDeLaSorte(liste.article),
+      edition: liste.dateEdition ? formatDateShortFR(liste.dateEdition) : undefined,
     };
     const filtre = T.etat[liste.etat];
     /** Une liste imprimée avec ces boucles : le formulaire des repères provisoires rouges, ou celui des repères. */
@@ -392,13 +441,155 @@ export async function exporterBouclesPdf(listesDeLEcran: ListeBoucles[]): Promis
     const date = formatDateShortFR(installation);
     return [
       ...(avant.length > 0 ? [imprimee(avant, `${filtre} · ${P.avantInstallation(date)}`)] : []),
-      ...(apres.length > 0 || avant.length === 0 ? [imprimee(apres, `${filtre} · ${P.depuisInstallation(date)}`)] : []),
+      ...(apres.length > 0 || avant.length === 0
+        ? [imprimee(apres, `${filtre} · ${P.depuisInstallation(date)}`)]
+        : []),
     ];
   });
   await ecrireEtPartagerPdf(
     bouclesHtml(imprimees, identite, formatDateShortFR(todayISO())),
-    `${NOM_FICHIER_EXPORT_BOUCLES}.${FORMAT_EXPORT.PDF}`,
+    `${nom}.${FORMAT_EXPORT.PDF}`,
     P.titre,
     { sansMarges: true },
+  );
+}
+
+/**
+ * Le répertoire de boucles du troupeau (boucles, boucles rouges, rebouclage, tiptag), sans filtre et trié par numéro : le même calcul que la liste de
+ * l'écran des contrôles, fait ici hors écran pour le dossier PAC. Il s'archive dans les documents générés (sur le bureau et le téléphone).
+ */
+/**
+ * Une période du répertoire : une année (les boucles achetées cette année-là), ou les boucles achetées avant l'installation de l'exploitation.
+ * Sans période : toutes les boucles.
+ */
+export type PeriodeRepertoire = { annee: number } | { avantInstallation: true };
+
+/** Le nom du fichier d'un répertoire (sans extension) : celui de la période, ou du répertoire complet. */
+export function nomFichierRepertoire(periode?: PeriodeRepertoire): string {
+  if (!periode) return NOM_FICHIER_EXPORT_BOUCLES;
+  return 'annee' in periode
+    ? `${NOM_FICHIER_EXPORT_BOUCLES}_${periode.annee}`
+    : `${NOM_FICHIER_EXPORT_BOUCLES}_avant_installation`;
+}
+
+/** Les sorties du répertoire, dans l'ordre d'impression, avec leur nom court (« boucles, tiptag, rebouclage, rouge »). */
+const SORTES_DU_REPERTOIRE: readonly { article: string; court: string }[] = [
+  { article: `${GENRE_ARTICLE.BOUCLE}:${ARTICLE_BOUCLE.BOUCLES}`, court: 'Boucles' },
+  { article: `${GENRE_ARTICLE.BOUCLE}:${ARTICLE_BOUCLE.TIPTAG}`, court: 'Tiptag' },
+  { article: `${GENRE_ARTICLE.BOUCLE}:${ARTICLE_BOUCLE.REBOUCLAGE}`, court: 'Rebouclage' },
+  { article: `${GENRE_ARTICLE.BOUCLE}:${ARTICLE_BOUCLE.ROUGES}`, court: 'Rouge' },
+];
+
+/** Ce que lit un répertoire : les boucles de l'espèce telles que le cheptel les donne, et les sorties des animaux. */
+async function lireLesBoucles() {
+  const [settings, stock, animaux] = await Promise.all([
+    getSettings(),
+    lireArchiveStock(),
+    loadAllYears(CATEGORIE_STOCKAGE.CHEPTEL),
+  ]);
+  const boucles = bouclesDeLEspece(stock.boucles);
+  const partis = animaux.filter((a) => a.statut !== STATUT_CHEVRE.VIVANTE);
+  return {
+    mouvements: stock.mouvements,
+    bouclesAvecDates: synchroBouclesActive(settings.exploitation)
+      ? bouclesSelonLeCheptel(boucles, animaux)
+      : boucles,
+    installation: settings.exploitation?.dateInstallation,
+    morts: new Set(partis.map((a) => a.id)),
+    sorties: new Map(partis.map((a) => [a.id, { statut: a.statut, date: a.dateStatut }])),
+    parId: new Map(animaux.map((a) => [a.id, a])),
+  };
+}
+
+type LectureDesBoucles = Awaited<ReturnType<typeof lireLesBoucles>>;
+
+/** Les boucles d'une sorte, toutes périodes confondues. Une boucle de remplacement (rouge, rebouclage) : une ligne par boucle, posée ou en stock. */
+function bouclesDeLaSorte(lecture: LectureDesBoucles, article: string): BoucleStock[] {
+  const source = estBoucleDeRemplacement(article)
+    ? [
+        ...lecture.bouclesAvecDates.filter((b) => b.article !== article),
+        ...lignesDeRemplacement(article, lecture.bouclesAvecDates, lecture.mouvements),
+      ]
+    : lecture.bouclesAvecDates;
+  return bouclesDeLInventaire({ boucles: source }, ETAT_BOUCLE.TOUT, article);
+}
+
+/**
+ * Le filtre d'une période : une boucle entre d'après sa date d'achat (une boucle sans date d'achat n'a pas d'année : elle n'entre que dans le
+ * répertoire complet). Sans période : toutes les boucles.
+ */
+function dansLaPeriode(periode: PeriodeRepertoire | undefined, installation: string | undefined) {
+  return (b: BoucleStock): boolean => {
+    if (!periode) return true;
+    if (!b.dateAchat) return false;
+    if ('annee' in periode) return Number(b.dateAchat.slice(0, 4)) === periode.annee;
+    return !!installation && b.dateAchat < installation;
+  };
+}
+
+/** Ce qu'une période du répertoire contient : ses sortes de boucles, et les dates d'achat de ses boucles (la plus ancienne d'abord). */
+export interface ResumePeriode {
+  sortes: string[];
+  achats: string[];
+}
+
+/** Le résumé de chaque période, dans l'ordre demandé : une sorte n'y figure que si elle y a des boucles. Ne génère rien. */
+export async function resumeDesPeriodes(periodes: PeriodeRepertoire[]): Promise<ResumePeriode[]> {
+  const lecture = await lireLesBoucles();
+  const sortes = SORTES_DU_REPERTOIRE.map((s) => ({
+    court: s.court,
+    boucles: bouclesDeLaSorte(lecture, s.article),
+  }));
+  return periodes.map((periode) => {
+    const dedans = dansLaPeriode(periode, lecture.installation);
+    const parSorte = sortes.map(({ court, boucles }) => ({ court, deLaPeriode: boucles.filter(dedans) }));
+    return {
+      sortes: parSorte.filter((s) => s.deLaPeriode.length > 0).map((s) => s.court),
+      achats: [...new Set(parSorte.flatMap((s) => s.deLaPeriode.map((b) => b.dateAchat ?? '')))]
+        .filter(Boolean)
+        .sort(),
+    };
+  });
+}
+
+export async function genererRepertoireBoucles(periode?: PeriodeRepertoire): Promise<void> {
+  // Les poses se remettent d'après les fiches du cheptel avant de lire les boucles, comme à l'écran.
+  await synchroniserPoseBoucles();
+  const lecture = await lireLesBoucles();
+  const dedans = dansLaPeriode(periode, lecture.installation);
+  const nomDuRepertoire = nomFichierRepertoire(periode);
+  /**
+   * Les listes d'une sorte de boucles : une liste par date d'achat (les boucles commandées en plusieurs fois s'impriment chacune avec la date
+   * de sa commande), la plus récente d'abord.
+   */
+  const listesDe = (article: string): ListeAImprimer[] => {
+    const remplacement = estBoucleDeRemplacement(article);
+    const toutes = bouclesDeLaSorte(lecture, article).filter(dedans);
+    const dates = [...new Set(toutes.map((b) => b.dateAchat ?? ''))].sort().reverse();
+    // Une sorte sans aucune boucle dans la période n'a pas de liste : elle ne s'imprime pas.
+    return dates.map((date) => {
+      const classees = trierBoucles(
+        toutes.filter((b) => (b.dateAchat ?? '') === date),
+        TRI_BOUCLE.NUMERO,
+        true,
+      );
+      return {
+        article,
+        etat: ETAT_BOUCLE.TOUT,
+        toutes,
+        dateEdition: date || undefined,
+        // Une boucle de remplacement (rouge, rebouclage) s'achète en quantité : celles en stock, à numéro vide, à la fin.
+        lignes: remplacement
+          ? [...classees.filter((b) => b.numero), ...classees.filter((b) => !b.numero)]
+          : classees,
+        animaux: lecture.parId,
+        morts: lecture.morts,
+        sorties: lecture.sorties,
+      };
+    });
+  };
+  await exporterBouclesPdf(
+    SORTES_DU_REPERTOIRE.flatMap((s) => listesDe(s.article)),
+    nomDuRepertoire,
   );
 }

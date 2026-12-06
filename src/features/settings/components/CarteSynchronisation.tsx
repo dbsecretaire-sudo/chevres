@@ -11,8 +11,17 @@ import { TEXTES } from '@/shared/textes';
 
 const T = TEXTES.synchronisation;
 
+/** Un bouton plus petit, pour la version compacte (la page « Mon compte »). */
+const PETIT = { paddingVertical: 8, paddingHorizontal: 12 } as const;
+const PETIT_TEXTE = { fontSize: 14 } as const;
+
+interface Props {
+  /** La version compacte (« Mon compte ») : sans le texte d'introduction, les boutons à droite du texte, et sans « Se déconnecter ». */
+  compacte?: boolean;
+}
+
 /** La connexion au serveur de la ferme, et l'envoi ou la réception des données. */
-export function CarteSynchronisation() {
+export function CarteSynchronisation({ compacte = false }: Props = {}) {
   const { settings } = useAppSettings();
   const sync = useSynchronisation();
   const [identifiant, setIdentifiant] = useState('');
@@ -27,7 +36,7 @@ export function CarteSynchronisation() {
   return (
     <Card>
       <Text style={commonStyles.cardTitle}>{T.titre}</Text>
-      <Text style={commonStyles.muted}>{T.aide}</Text>
+      {compacte ? null : <Text style={commonStyles.muted}>{T.aide}</Text>}
 
       {!sync.connexion ? (
         <View style={commonStyles.gap10}>
@@ -53,24 +62,28 @@ export function CarteSynchronisation() {
           />
         </View>
       ) : (
-        <View style={commonStyles.gap10}>
-          <Text style={commonStyles.line}>{T.connecteEn(sync.connexion.identifiant)}</Text>
-          <Text style={commonStyles.muted}>{T.enAttente(sync.enAttente)}</Text>
-          <Text style={commonStyles.muted}>
-            {settings.derniereSynchronisation
-              ? T.derniere(new Date(settings.derniereSynchronisation).toLocaleString(LOCALE))
-              : T.jamais}
-          </Text>
-          <View style={commonStyles.row}>
+        <View style={compacte ? { flexDirection: 'row', alignItems: 'center', gap: 10 } : commonStyles.gap10}>
+          <View style={compacte ? { flex: 1, gap: 4 } : commonStyles.gap10}>
+            {compacte ? null : <Text style={commonStyles.line}>{T.connecteEn(sync.connexion.identifiant)}</Text>}
+            <Text style={commonStyles.muted}>{T.enAttente(sync.enAttente)}</Text>
+            <Text style={commonStyles.muted}>
+              {settings.derniereSynchronisation
+                ? T.derniere(new Date(settings.derniereSynchronisation).toLocaleString(LOCALE))
+                : T.jamais}
+            </Text>
+          </View>
+          <View style={compacte ? { flexDirection: 'row', gap: 6 } : commonStyles.row}>
             <Button
-              style={commonStyles.flex1}
+              style={compacte ? PETIT : commonStyles.flex1}
+              styleTexte={compacte ? PETIT_TEXTE : undefined}
               label={sync.occupe === 'envoi' ? T.envoiEnCours : T.envoyer}
               onPress={sync.envoyer}
               loading={sync.occupe === 'envoi'}
               disabled={occupe}
             />
             <Button
-              style={commonStyles.flex1}
+              style={compacte ? PETIT : commonStyles.flex1}
+              styleTexte={compacte ? PETIT_TEXTE : undefined}
               variant="secondary"
               label={T.recevoir}
               onPress={sync.recevoir}
@@ -78,7 +91,9 @@ export function CarteSynchronisation() {
               disabled={occupe}
             />
           </View>
-          <Button variant="secondary" label={T.seDeconnecter} onPress={sync.deconnecter} disabled={occupe} />
+          {compacte ? null : (
+            <Button variant="secondary" label={T.seDeconnecter} onPress={sync.deconnecter} disabled={occupe} />
+          )}
         </View>
       )}
     </Card>

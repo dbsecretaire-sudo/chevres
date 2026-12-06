@@ -17,9 +17,11 @@ import {
   ARTICLE_MATERIEL,
   CATEGORIE_INVENTAIRE,
   CATEGORIE_PAR_GENRE,
+  ACTIVITES_ANNEXES,
   CONDITIONNEMENT_PAR_DEFAUT,
   FILTRE_STOCK_TOUT,
   GENRE_ARTICLE,
+  LABEL_ACTIVITE_ANNEXE,
   CLE_PRIX_LAIT,
   CLE_PRIX_OEUFS,
   PRIX_OEUF_DEFAUT,
@@ -27,6 +29,7 @@ import {
   ROLE_VIANDE,
 } from '@/shared/constants/stock';
 import {
+  LABEL_ACTIVITE_COMPTABLE,
   LABEL_BOUCLE,
   LABEL_EMBALLAGE,
   LABEL_MATERIEL,
@@ -108,6 +111,73 @@ function lignesDeViandeDOffice(especes: readonly EspeceAnimale[], archive: Archi
 /** Ce que le filtre du stock choisit : toutes les activités, ou une espèce de l'exploitation. */
 export type FiltreStock = typeof FILTRE_STOCK_TOUT | EspeceAnimale;
 
+/** Ce qui est réglé sur un article pour son activité concernée : « » (toutes), une espèce, ou une activité annexe. Absent : pas de réglage. */
+export function activiteDeLArticle(archive: Pick<ArchiveStock, 'articles' | 'activites'>, cle: string): string | undefined {
+  if (archive.activites && cle in archive.activites) return archive.activites[cle];
+  return archive.articles.find((a) => cleArticle(a.genre, a.id) === cle)?.activite;
+}
+
+/** Vrai quand l'article est rangé dans une activité annexe : il se montre alors dans « Activité annexe », plus dans sa catégorie. */
+export function estDansActiviteAnnexe(archive: Pick<ArchiveStock, 'articles' | 'activites'>, cle: string): boolean {
+  const activite = activiteDeLArticle(archive, cle);
+  return activite !== undefined && (Object.values(ACTIVITES_ANNEXES) as string[]).includes(activite);
+}
+
+/**
+ * Vrai quand un article se montre pour le filtre. Sans réglage, c'est `parDefaut` (le type de l'article). Une activité annexe, « toutes les
+ * activités » ou le filtre « Tout » le montrent toujours ; une espèce ne le montre que dans sa vue.
+ */
+function visibleSelonActivite(reglee: string | undefined, filtre: FiltreStock, parDefaut: boolean): boolean {
+  if (reglee === undefined) return parDefaut;
+  if (filtre === FILTRE_STOCK_TOUT || reglee === '') return true;
+  if ((Object.values(ACTIVITES_ANNEXES) as string[]).includes(reglee)) return true;
+  return reglee === filtre;
+}
+
+/** Les choix de l'activité concernée d'un article : toutes les activités, chaque espèce de l'exploitation, puis les activités annexes. */
+export function choixActiviteArticle(especes: readonly string[]): { value: string; label: string }[] {
+  return [
+    { value: '', label: TEXTES.stock.ajouter.toutesActivites },
+    ...especes.map((e) => ({ value: e, label: LABEL_ACTIVITE_COMPTABLE[e] ?? e })),
+    ...Object.values(ACTIVITES_ANNEXES).map((v) => ({ value: v, label: LABEL_ACTIVITE_ANNEXE[v] })),
+  ];
+}
+
+/** Les genres d'office dont l'activité concernée se règle (les aliments et les viandes suivent leur espèce, par leur type). */
+const GENRES_ACTIVITE_OFFICE: string[] = [
+  GENRE_ARTICLE.FROMAGE,
+  GENRE_ARTICLE.EMBALLAGE,
+  GENRE_ARTICLE.MATERIEL,
+  GENRE_ARTICLE.BOUCLE,
+];
+
+/** Vrai quand l'activité concernée d'un article se règle : un article ajouté, ou un article d'office de fromage, emballage, matériel ou boucle. */
+export function activiteReglable(cle: string, estAjoute: boolean): boolean {
+  return estAjoute || GENRES_ACTIVITE_OFFICE.includes(cle.split(':')[0]);
+}
+
+/** Toutes les catégories d'articles de l'inventaire (sans les œufs, qui n'ont pas d'article). */
+const GENRES_DE_L_INVENTAIRE: GenreArticle[] = [
+  GENRE_ARTICLE.FROMAGE,
+  GENRE_ARTICLE.VIANDE,
+  GENRE_ARTICLE.PLAT,
+  GENRE_ARTICLE.SAVON,
+  GENRE_ARTICLE.EMBALLAGE,
+  GENRE_ARTICLE.ALIMENT,
+  GENRE_ARTICLE.BOUCLE,
+  GENRE_ARTICLE.ENTRETIEN,
+  GENRE_ARTICLE.MATERIEL,
+  GENRE_ARTICLE.BATIMENT,
+  GENRE_ARTICLE.EQUIPEMENT,
+];
+
+/** Les articles de toutes les catégories rangés dans une activité (un article ajouté ou d'office, avec son réglage). */
+export function articlesDeLActivite(archive: ArchiveStock, activite: string): ArticleAffiche[] {
+  return GENRES_DE_L_INVENTAIRE.flatMap((genre) =>
+    articlesDuGenre(genre, archive).filter((a) => activiteDeLArticle(archive, a.cle) === activite),
+  );
+}
+
 /**
  * Les articles d'un genre pour une activité : ceux d'office (les aliments de l'espèce ; les fromages, emballages et
  * matériel pour les chèvres et les brebis), puis ceux que l'utilisateur a ajoutés pour elle ou pour toutes les activités.
@@ -163,21 +233,24 @@ export function articlesDuGenre(
                     cle: cleArticle(genre, code),
                     libelle: archive.noms[cleArticle(genre, code)] ?? LABEL_MATERIEL[code],
                   }));
-  // Les articles d'office des fromages, emballages et matériel ne sont pas ceux d'un élevage qui ne fait pas de fromage.
+  // Les articles d'office des fromages, emballages et matériel suivent l'activité réglée sur chacun ; sans réglage, ceux d'un élevage qui fait du fromage.
+  // Les boucles, sans réglage, restent pour toutes les espèces.
   const dOfficeVisibles =
-    genre === GENRE_ARTICLE.ALIMENT ||
-    genre === GENRE_ARTICLE.VIANDE ||
-    genre === GENRE_ARTICLE.BOUCLE ||
-    toutes ||
-    laiterieActive(filtre)
+    genre === GENRE_ARTICLE.ALIMENT || genre === GENRE_ARTICLE.VIANDE
       ? parDefaut
-      : [];
+      : parDefaut.filter((a) =>
+          visibleSelonActivite(
+            activiteDeLArticle(archive, a.cle),
+            filtre,
+            genre === GENRE_ARTICLE.BOUCLE || toutes || laiterieActive(filtre),
+          ),
+        );
   const ajoutes = archive.articles
     .filter(
       (a) =>
         a.genre === genre &&
         (!listeId || a.listeId === listeId) &&
-        (toutes || !a.activite || a.activite === filtre),
+        visibleSelonActivite(activiteDeLArticle(archive, cleArticle(a.genre, a.id)), filtre, true),
     )
     .map((a) => ({ cle: cleArticle(genre, a.id), libelle: a.nom, id: a.id }));
   // Un article d'office que l'utilisateur a supprimé n'est plus proposé.
@@ -683,6 +756,22 @@ export async function renommerArticle(cle: string, nom: string): Promise<void> {
   } else {
     await remplacerArchiveStock({ ...archive, noms: { ...archive.noms, [cle]: nom.trim() } });
   }
+}
+
+/**
+ * Fixe l'activité concernée d'un article : « » pour toutes les activités, une espèce, ou une activité annexe. Un article ajouté garde aussi
+ * ce réglage sur sa fiche.
+ */
+export async function definirActiviteArticle(cle: string, activite: string): Promise<void> {
+  const archive = await lireArchiveStock();
+  const estAjoute = archive.articles.some((a) => cleArticle(a.genre, a.id) === cle);
+  await remplacerArchiveStock({
+    ...archive,
+    activites: { ...archive.activites, [cle]: activite },
+    articles: estAjoute
+      ? archive.articles.map((a) => (cleArticle(a.genre, a.id) === cle ? { ...a, activite: activite || undefined } : a))
+      : archive.articles,
+  });
 }
 
 /** Fixe l'unité de la quantité d'un article (« kg », « pièce »…) ; sans unité, elle est retirée et la quantité reste nue. */

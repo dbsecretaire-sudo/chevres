@@ -1,7 +1,9 @@
-import { useState, type ReactNode } from 'react';
-import { Alert, Modal, ScrollView, Text, TextInput, View } from 'react-native';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Alert, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { Button } from '@/shared/components/Button';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { TEXTES } from '@/shared/textes';
 import { listTousLesAnimauxDeLEspece } from '@/features/cheptel/repository/chevres';
 import { STATUT_CHEVRE } from '@/shared/constants/cheptel';
 import { ROUTES } from '@/shared/constants/routes';
@@ -22,6 +24,7 @@ import { RUBRIQUES } from '@/features/accueil/rubriques/rubriquesDuPlus';
 import { BlocLignes } from '@/shared/components/BlocListe';
 import { ListRow } from '@/shared/components/ListRow';
 import { useOuvrir } from '@/shared/navigation/useOuvrir';
+import { ecouterRetourAuxTuiles } from '@/shared/navigation/retourAuxTuiles';
 import { styles } from '@/shared/styles/accueil/EcranTerrain.styles';
 import { AccentColorProvider } from '@/shared/theme/AccentColorContext';
 import { colors } from '@/shared/theme/colors';
@@ -65,6 +68,8 @@ export function GrilleTerrain({
   const [numeroSaisi, setNumeroSaisi] = useState('');
   // Les Chèvres : « Gestion » et « Soin / traitement » déroulent, en bas de la page, leurs menus ; un seul reste déroulé à la fois.
   const [deroule, setDeroule] = useState<'gestion' | 'sante' | 'lots' | null>(null);
+  // Un appui sur l'onglet de cette page (le bandeau du bas) referme la page ouverte : on revient aux tuiles.
+  useEffect(() => ecouterRetourAuxTuiles(() => setDeroule(null)), []);
   const basculer = (cle: 'gestion' | 'sante' | 'lots') => setDeroule((d) => (d === cle ? null : cle));
   const surTuile = (t: TuileTerrain) => {
     if (t.cle === 'gestion') return basculer('gestion');
@@ -145,9 +150,9 @@ export function GrilleTerrain({
       </BlocLignes>
     </GroupeAccueil>
   );
-  // Les menus de la Santé, dépliables un par un, comme les rubriques de la Santé.
+  // Les menus de la Santé, dépliables un par un (plusieurs à la fois : on peut tout dérouler), comme les rubriques de la Santé.
   const santeDeroulee = (
-    <MenusRepliables>
+    <MenusRepliables plusieurs>
       <SectionsRubrique sections={RUBRIQUES.sante.sections} retour={ROUTES.rubrique('sante')} />
     </MenusRepliables>
   );
@@ -167,6 +172,18 @@ export function GrilleTerrain({
       : zone === 'atelier'
         ? deroule === 'lots' ? lotsDeroulee : null
         : gestion;
+  // Un groupe ouvert (Gestion, Soin / traitement, Lots) devient une page à part : seules ses lignes restent, avec une flèche pour revenir aux tuiles.
+  const pageDuGroupe = (zone === 'troupeau' || zone === 'atelier') && deroule !== null && gestionAffichee !== null;
+  const flecheRetour = (
+    <Pressable
+      onPress={() => setDeroule(null)}
+      hitSlop={8}
+      accessibilityLabel={TEXTES.commun.general.retour}
+      style={{ alignSelf: 'flex-start', marginBottom: 12 }}
+    >
+      <Ionicons name="arrow-back" size={28} color={colors.primary} />
+    </Pressable>
+  );
   return (
     <AccentColorProvider color={colors.primary} softColor={colors.badgeBg}>
       {/* Ce qui demande une action (alertes de santé, rappels) passe au-dessus des tuiles. Avec « remplir », les tuiles prennent la place restante, sans défiler. */}
@@ -176,6 +193,7 @@ export function GrilleTerrain({
           {/* La grille prend la place restante, et défile si les tuiles n'y tiennent pas : aucune tuile n'est cachée sous la barre du bas. */}
           <View style={{ flex: 1 }} onLayout={(e) => setHauteur(e.nativeEvent.layout.height)}>
             <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
+              {pageDuGroupe ? flecheRetour : (
               <GrilleDeTuiles
                 tuiles={grandesTuiles}
                 principale={TUILE_PRINCIPALE[zone]}
@@ -184,6 +202,7 @@ export function GrilleTerrain({
                 variante={grandes ? 'simple' : 'avance'}
                 grandes={grandes}
               />
+              )}
               {gestionAffichee}
             </ScrollView>
           </View>
@@ -191,6 +210,7 @@ export function GrilleTerrain({
       ) : (
         <ScrollView style={commonStyles.screenBg} contentContainerStyle={styles.contenu}>
           {enTete}
+          {pageDuGroupe ? flecheRetour : (
           <GrilleDeTuiles
             tuiles={grandesTuiles}
             principale={TUILE_PRINCIPALE[zone]}
@@ -198,6 +218,7 @@ export function GrilleTerrain({
             variante={grandes ? 'simple' : 'avance'}
             grandes={grandes}
           />
+          )}
           {gestionAffichee}
         </ScrollView>
       )}

@@ -1,7 +1,7 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { TAILLE_MAX_PIECE } from '@/features/fichiers/services/piecesFile';
 import type { PieceJointe } from '@/features/fichiers/types';
-import { appeler, ConnexionExpiree, exploitationDeLaConnexion, jetonDeConnexion } from '@/features/sync/synchronisation';
+import { appeler, ConnexionExpiree, exploitationDeLaConnexion, jetonDeConnexion } from '@/features/sync/connexion';
 import { MIME_FICHIER, MIME_PAR_EXTENSION } from '@/shared/constants/fichiers';
 import { todayISO } from '@/shared/utils/dates';
 import { generateId } from '@/shared/utils/id';

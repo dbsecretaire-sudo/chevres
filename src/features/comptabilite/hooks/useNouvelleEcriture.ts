@@ -1,8 +1,4 @@
-import {
-  useEffect,
-  useRef,
-  useState,
-} from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRetour } from '@/shared/navigation/origineRetour';
 import { useConfirmerSortie } from '@/shared/hooks/useConfirmerSortie';
 import { useAppSettings } from '@/features/settings/context/AppSettingsContext';
@@ -18,14 +14,9 @@ import {
 } from '@/features/commercial/services/commandes';
 import { STATUT_COMMANDE } from '@/shared/constants/commercial';
 import { lireArchiveStock } from '@/features/stock/repository';
-import {
-  roleDeLaLigneDeLaVente,
-  roleDeLaViande,
-} from '@/features/stock/services/stock';
+import { roleDeLaLigneDeLaVente, roleDeLaViande } from '@/features/stock/services/stock';
 import { erreurAchatBoucles } from '@/features/stock/services/boucles';
-import {
-  listTousLesAnimauxDeLEspece,
-} from '@/features/cheptel/repository/chevres';
+import { listTousLesAnimauxDeLEspece } from '@/features/cheptel/repository/chevres';
 import {
   PREFIXE_CATEGORIE_AJOUTEE,
   categoriesAjoutees,
@@ -54,7 +45,7 @@ import {
   venteDeclareeParDefaut,
 } from '@/features/clients/services/categorie';
 import { construireEcriture, type ErreurSaisie } from '@/features/comptabilite/forms/construireEcriture';
-import { lierLaFactureAuLot } from '@/features/lots-animaux/services/departDAnimaux';
+import { lierLaFactureAuLot, poserLePoidsDuLot } from '@/features/lots-animaux/services/departDAnimaux';
 import { useLignesDepense } from '@/features/comptabilite/hooks/nouvelleEcriture/useLignesDepense';
 import { useDonneesDeReference } from '@/features/comptabilite/hooks/nouvelleEcriture/useDonneesDeReference';
 import {
@@ -79,11 +70,7 @@ import type {
   UniteVente,
 } from '@/features/comptabilite/types';
 import { useAnneeImposee } from '@/features/settings/hooks/useAnneeImposee';
-import {
-  estDateISO,
-  memeJourDansLAnnee,
-  todayISO,
-} from '@/shared/utils/dates';
+import { estDateISO, memeJourDansLAnnee, todayISO } from '@/shared/utils/dates';
 import { typesAlimentEspece } from '@/features/comptabilite/utils/alimentation';
 import {
   categoriesGroupe,
@@ -98,7 +85,6 @@ import {
 import { ACTIVITE_COMMUNE } from '@/shared/constants/etablissements';
 import { especeCourante } from '@/shared/dictionnaire/animaux';
 import { parseDecimal, totalMontants } from '@/shared/utils/nombres';
-import { nomComplet } from '@/shared/utils/personne';
 import {
   CATEGORIE_DEPENSE,
   CATEGORIE_RECETTE,
@@ -107,7 +93,6 @@ import {
   POURCENTAGE_MIN,
   TAUX_TVA_ACHAT_DEFAUT,
   TAUX_TVA_CARBURANT,
-  ORGANISME_PAYEUR_AIDE,
   TYPE_AIDE,
   TYPE_ALIMENT,
   TYPE_FACTURE,
@@ -154,7 +139,8 @@ interface ProduitEnAttente {
 const cleElement = (el: ElementACommande): string =>
   el.type === 'ligne' ? `ligne:${el.ligne.id}` : `animaux:${el.ids.join(';')}`;
 /** Le nom d'un produit de la facture, tel qu'il s'affiche dans la liste. */
-const libelleDuProduit = (v: VenteSaisie): string => [libelleCategorieVente(v), v.precision].filter(Boolean).join(' · ');
+const libelleDuProduit = (v: VenteSaisie): string =>
+  [libelleCategorieVente(v), v.precision].filter(Boolean).join(' · ');
 
 /** État, valeurs calculées et actions du formulaire « Nouvelle écriture » (débit/crédit). */
 export function useNouvelleEcriture(
@@ -253,7 +239,10 @@ export function useNouvelleEcriture(
   /** Les produits de la facture déjà saisis (« + ») : ils s'enregistrent tous ensemble au « Enregistrer », sur la même facture. */
   const [produitsEnAttente, setProduitsEnAttente] = useState<ProduitEnAttente[]>([]);
   /** Le produit de la liste rouvert pour être modifié : il reprend sa place à « Valider », ou à « Annuler ». */
-  const [produitEnEdition, setProduitEnEdition] = useState<{ index: number; produit: ProduitEnAttente } | null>(null);
+  const [produitEnEdition, setProduitEnEdition] = useState<{
+    index: number;
+    produit: ProduitEnAttente;
+  } | null>(null);
   /** L'ordre des éléments du bon à l'ouverture, et l'élément affiché dans la saisie (sinon, le premier de ceux qui restent). */
   const [ordreDuBon, setOrdreDuBon] = useState<string[]>([]);
   const [enCoursCle, setEnCoursCle] = useState<string | null>(null);
@@ -294,7 +283,10 @@ export function useNouvelleEcriture(
     if (lotInitial) setLotId(lotInitial);
   }
   /** Le départ choisi (un bon de livraison ou une vente d'animaux vivants), et vrai quand son document de circulation manque (il se dépose avant toute écriture). */
-  const lotChoisi = [...(settings.exploitation?.lots ?? []), ...(settings.exploitation?.ventesVivants ?? [])].find((l) => l.id === lotId);
+  const lotChoisi = [
+    ...(settings.exploitation?.lots ?? []),
+    ...(settings.exploitation?.ventesVivants ?? []),
+  ].find((l) => l.id === lotId);
   const lotSansDocument = !!lotChoisi && !lotChoisi.documentCirculation;
   const [tauxTvaAchat, setTauxTvaAchat] = useState(String(TAUX_TVA_ACHAT_DEFAUT));
   const [compteDepenseAutre, setCompteDepenseAutre] = useState(
@@ -320,10 +312,17 @@ export function useNouvelleEcriture(
   const [categorieRecette, setCategorieRecette] = useState<CategorieRecette>(
     categorieInitiale ?? premiereCategorieRecette(activiteInitiale),
   );
-  const codeFromageDepart = departLots?.produit?.startsWith('fromage:') ? departLots.produit.split(':')[1] : undefined;
-  const fromageConnu = !!codeFromageDepart && (Object.values(TYPE_FROMAGE) as string[]).includes(codeFromageDepart);
+  const codeFromageDepart = departLots?.produit?.startsWith('fromage:')
+    ? departLots.produit.split(':')[1]
+    : undefined;
+  const fromageConnu =
+    !!codeFromageDepart && (Object.values(TYPE_FROMAGE) as string[]).includes(codeFromageDepart);
   const [typeFromage, setTypeFromage] = useState<TypeFromage>(
-    fromageConnu ? (codeFromageDepart as TypeFromage) : codeFromageDepart ? TYPE_FROMAGE.AUTRE : TYPE_FROMAGE.FRAIS,
+    fromageConnu
+      ? (codeFromageDepart as TypeFromage)
+      : codeFromageDepart
+        ? TYPE_FROMAGE.AUTRE
+        : TYPE_FROMAGE.FRAIS,
   );
   const [typeFromageLibre, setTypeFromageLibre] = useState(
     codeFromageDepart && !fromageConnu ? (departLots?.libelle ?? '') : '',
@@ -343,7 +342,9 @@ export function useNouvelleEcriture(
   /** Une vente de viande : les frais d'abattoir refacturés au client (texte saisi) et leur taux de TVA (vide : celui de la vente). */
   const [fraisAbattoir, setFraisAbattoir] = useState('');
   const [tauxTvaFrais, setTauxTvaFrais] = useState('');
-  const [precision, setPrecision] = useState(departLots?.produit?.startsWith('viande:') ? (departLots.libelle ?? '') : '');
+  const [precision, setPrecision] = useState(
+    departLots?.produit?.startsWith('viande:') ? (departLots.libelle ?? '') : '',
+  );
   /** Un prix personnalisé (exceptionnel) pour les produits de cette facture : l'option reste cochée d'une ligne à l'autre, le prix se saisit pour chaque produit. */
   const [prixPersonnalise, setPrixPersonnalise] = useState(false);
   /** Des animaux vivants vendus au poids vif (réforme) : le prix au kilo se saisit ; sinon, à la tête. */
@@ -367,8 +368,6 @@ export function useNouvelleEcriture(
     String(tauxTvaParDefaut(categorieInitiale ?? premiereCategorieRecette(especeCourante()))),
   );
   const [clientId, setClientId] = useState(clientInitial ?? '');
-
-
 
   // --- Valeurs calculées ---
   const clientSelectionne = clients.find((c) => c.id === clientId);
@@ -460,14 +459,16 @@ export function useNouvelleEcriture(
     categorieDepense === CATEGORIE_DEPENSE.AUTRE &&
     estChambreAgriculture(fournisseurSelectionne);
   /** La catégorie du fournisseur choisi : elle dit si la case « Offert par le fournisseur » s'affiche. */
-  const categorieDuFournisseur = fournisseurSelectionne ? categorieFournisseurDe(fournisseurSelectionne.categorie) : undefined;
+  const categorieDuFournisseur = fournisseurSelectionne
+    ? categorieFournisseurDe(fournisseurSelectionne.categorie)
+    : undefined;
   /**
    * Les volets que propose le contact choisi : ceux cochés sur sa fiche, selon le sens de l'écriture (la vente groupée est une recette, les autres des dépenses).
    * Sans volet coché : une écriture simple (cotisation, facture), sans champ.
    */
-  const voletsProposes = (type === TYPE_FACTURE.RECUE ? fournisseurSelectionne?.volets : clientSelectionne?.volets)?.filter(
-    (v) => (v === VOLET_COOPERATIVE.VENTE_GROUPEE) === (type === TYPE_FACTURE.EMISE),
-  );
+  const voletsProposes = (
+    type === TYPE_FACTURE.RECUE ? fournisseurSelectionne?.volets : clientSelectionne?.volets
+  )?.filter((v) => (v === VOLET_COOPERATIVE.VENTE_GROUPEE) === (type === TYPE_FACTURE.EMISE));
   /** Le volet de l'écriture : celui choisi, ou l'unique volet du contact ; « aucun » : l'utilisateur a choisi de ne pas en mettre. */
   const voletCooperative =
     voletChoisi === VOLET_AUCUN ? '' : voletChoisi || (voletsProposes?.length === 1 ? voletsProposes[0] : '');
@@ -508,17 +509,9 @@ export function useNouvelleEcriture(
     }
   };
 
-  /** L'organisme payeur de ce type d'aide (ASP, ODARC…), s'il est parmi les contacts : il se propose d'office. */
-  const payeurDeLAide = (v: TypeAide) => {
-    const sigle = ORGANISME_PAYEUR_AIDE[v];
-    return sigle ? clients.find((c) => nomComplet(c).toUpperCase().split(/\s+/).includes(sigle)) : undefined;
-  };
-
   const changerTypeAide = (v: TypeAide) => {
     setTypeAide(v);
     setTauxImpositionLibre(String(v === TYPE_AIDE.AUTRE ? POURCENTAGE_MIN : tauxImpositionDeLAide(v)));
-    const payeur = payeurDeLAide(v);
-    if (payeur) choisirClient(payeur.id);
   };
 
   const changerCategorieRecette = (v: CategorieRecette) => {
@@ -530,11 +523,6 @@ export function useNouvelleEcriture(
       setPrecision('');
       setAnimaux([]);
       setJeune(undefined);
-    }
-    // Une aide se paie par son organisme : celui de son type se propose d'office, s'il n'y a pas encore de client.
-    if (v === CATEGORIE_RECETTE.AIDE && !clientId) {
-      const payeur = payeurDeLAide(typeAide);
-      if (payeur) choisirClient(payeur.id);
     }
     if (estCategorieVente(v)) {
       setTauxTvaVente(String(tauxTvaDeLaVente(v)));
@@ -602,7 +590,9 @@ export function useNouvelleEcriture(
   /** La ligne de commande à reprendre après « Enregistrer et en ajouter une autre ». */
   const suiteDeLaCommande = useRef<ElementACommande | null>(null);
   /** Les animaux d'un bon dont le détail de la vente est deviné d'après leur âge : il suit la date de la facture tant qu'on ne le change pas. */
-  const animauxAuto = useRef<{ animaux: Chevre[]; etat?: 'vivants' | 'morts'; archive: ArchiveStock } | null>(null);
+  const animauxAuto = useRef<{ animaux: Chevre[]; etat?: 'vivants' | 'morts'; archive: ArchiveStock } | null>(
+    null,
+  );
 
   const repartir = (garderNumero = false) => {
     animauxAuto.current = null;
@@ -631,7 +621,11 @@ export function useNouvelleEcriture(
     setPrixPersonnalise(true);
     setPrixDeCommande(String(ligne.prixUnitaire).replace('.', ','));
     // Le total TTC de la ligne (quantité × prix de la commande) : la vente le reprend tout de suite, sans attendre l'affichage du formulaire.
-    setMontant(String(Math.round(totalLigne({ quantite: ligne.quantite, prixUnitaire: ligne.prixUnitaire }) * 100) / 100).replace('.', ','));
+    setMontant(
+      String(
+        Math.round(totalLigne({ quantite: ligne.quantite, prixUnitaire: ligne.prixUnitaire }) * 100) / 100,
+      ).replace('.', ','),
+    );
     // Un animal vendu au kilo (cabri, animal sur pied, vivant) : la catégorie Viande, et sa quantité est un poids total en kilos — pas un
     // nombre d'animaux. Le nombre d'animaux se choisit ensuite, à la vente.
     if (estLigneDeViande(ligne.article) && roleDeLaViande(ligne.article) !== undefined) {
@@ -682,13 +676,17 @@ export function useNouvelleEcriture(
     // Le détail de la vente d'après l'âge à la date de la facture : « Cabris » pour des petits, sinon la ligne des adultes (vivants s'ils
     // sont remis vivants, sinon sur pied).
     animauxAuto.current = { animaux: choisis, etat: element.etat, archive };
-    const { libelle, petits } = detailDesAnimaux(choisis, element.etat, estDateISO(date) ? date : todayISO(), archive);
+    const { libelle, petits } = detailDesAnimaux(
+      choisis,
+      element.etat,
+      estDateISO(date) ? date : todayISO(),
+      archive,
+    );
     if (libelle) setPrecision(libelle);
     // Le nombre d'animaux, et petits ou adultes ; leur poids est repris par le formulaire (voir ChampsVenteViande).
     setQuantite(String(element.ids.length));
     setJeune(petits);
   };
-
 
   /** La date de la facture change : le détail deviné (cabris ou chèvre) suit, tant qu'on ne l'a pas choisi soi-même. */
   const changerDate = (nouvelle: string) => {
@@ -762,19 +760,42 @@ export function useNouvelleEcriture(
    * Enregistre les produits d'une facture : chaque vente (avec sa sortie du cheptel), puis le bon de commande une seule fois, avec
    * toutes ses ventes et les lignes ou animaux qu'elles règlent.
    */
+  /**
+   * Le poids de la facture (viande) devient le poids de tout le lot du jour d'abattage : le lot de ce jour (sa date d'abattoir, ou celle
+   * de la vente à défaut). Plusieurs produits du même jour s'additionnent.
+   */
+  const reporterLesPoidsSurLesLots = async (ventesEnregistrees: Awaited<ReturnType<typeof enregistrerLaVente>>[]) => {
+    const parJour = new Map<string, number>();
+    for (const v of ventesEnregistrees) {
+      if (v.categorie !== CATEGORIE_VENTE.VIANDE || !(v.poidsKg && v.poidsKg > 0)) continue;
+      const jour = v.dateAbattoir || v.date;
+      parJour.set(jour, (parJour.get(jour) ?? 0) + v.poidsKg);
+    }
+    if (parJour.size === 0) return;
+    let lots = settings.exploitation?.lots ?? [];
+    for (const [jour, poids] of parJour) lots = poserLePoidsDuLot(lots, jour, Math.round(poids * 100) / 100);
+    await patchSettings({ exploitation: { ...settings.exploitation, lots } });
+  };
+
   const enregistrerLesProduits = async (liste: ProduitEnAttente[]) => {
     const ventes: Awaited<ReturnType<typeof enregistrerLaVente>>[] = [];
     // Encaissé ou à encaisser : le choix de la facture vaut pour chacun de ses produits.
-    const paiement = { payee: enAttente ? false : undefined, echeance: enAttente && echeance ? echeance : undefined };
+    const paiement = {
+      payee: enAttente ? false : undefined,
+      echeance: enAttente && echeance ? echeance : undefined,
+    };
     // Une facture sans numéro : ses produits se regroupent par leur document (un identifiant automatique et invisible). Avec un numéro,
     // c'est le numéro qui les regroupe.
-    const groupe = numeroFacture.trim() ? undefined : (groupeFacture ?? (liste.length > 1 ? generateId() : undefined));
+    const groupe = numeroFacture.trim()
+      ? undefined
+      : (groupeFacture ?? (liste.length > 1 ? generateId() : undefined));
     for (const p of liste) {
       if (!p.vente) continue;
       const enregistree = await enregistrerLaVente({ ...p.vente, ...paiement, groupe }, commande?.id);
       await sortirLesAnimauxDeLaVente(enregistree);
       ventes.push(enregistree);
     }
+    await reporterLesPoidsSurLesLots(ventes);
     if (commande && ventes.length > 0) {
       const pris = liste.flatMap((p) => (p.element ? [p.element] : []));
       const lignesPrises = pris.flatMap((el) => (el.type === 'ligne' ? [el.ligne.id] : []));
@@ -788,7 +809,9 @@ export function useNouvelleEcriture(
       };
       const complete = elementsAFacturer(mise, restantsAnimaux).length === 0;
       await enregistrerCommande(
-        complete ? { ...mise, statut: STATUT_COMMANDE.LIVREE, dateLivraison: ventes[ventes.length - 1].date } : mise,
+        complete
+          ? { ...mise, statut: STATUT_COMMANDE.LIVREE, dateLivraison: ventes[ventes.length - 1].date }
+          : mise,
       );
     }
   };
@@ -827,7 +850,10 @@ export function useNouvelleEcriture(
     if (!dernier || lignes.length === 0) return;
     const facture: FactureSaisie = {
       ...dernier,
-      description: lignes.map((l) => l.libelle).filter(Boolean).join(' · '),
+      description: lignes
+        .map((l) => l.libelle)
+        .filter(Boolean)
+        .join(' · '),
       montant: lignes.reduce((t, l) => t + l.montant, 0),
       lignesRecette: lignes,
     };
@@ -885,6 +911,17 @@ export function useNouvelleEcriture(
     setPrixPersonnalise(false);
   };
 
+  /** Retire un produit de la liste de la facture. Un produit venu d'un bon de commande retourne parmi ceux à saisir. */
+  const supprimerProduit = (index: number) => {
+    const produit = produitsEnAttente[index];
+    if (!produit) return;
+    setProduitsEnAttente(produitsEnAttente.filter((_, i) => i !== index));
+    if (produitEnEdition && produitEnEdition.index > index) {
+      setProduitEnEdition({ ...produitEnEdition, index: produitEnEdition.index - 1 });
+    }
+    if (commande && produit.element) setFileDeLaCommande(remettreDansLOrdre(produit.element));
+  };
+
   /** « Annuler » dans la fenêtre d'un produit : une modification remet le produit à sa place ; une nouvelle saisie est abandonnée. */
   const annulerSaisie = () => {
     if (produitEnEdition) {
@@ -919,13 +956,20 @@ export function useNouvelleEcriture(
         return;
       }
       // Des produits dans la liste et aucune saisie en cours : on enregistre la liste telle quelle, sur la même facture.
+      // Une fois un produit rangé, la saisie se remet d'elle-même : le jour d'abattage reprend ses animaux et sa quantité, le montant se
+      // recalcule, et le prix personnalisé ou les fromages restent d'un produit à l'autre. Rien de tout cela n'est une saisie.
+      // Seul un poids saisi (ou des fromages, ou un prix libre hors viande et fromage) compte alors.
+      const viande = categorieRecette === CATEGORIE_RECETTE.VIANDE;
+      const fromage = categorieRecette === CATEGORIE_RECETTE.FROMAGE;
       const saisieEnCours =
-        montant.trim() !== '' ||
-        quantite.trim() !== '' ||
-        poidsKg.trim() !== '' ||
-        precision.trim() !== '' ||
-        fromages.length > 0 ||
-        animaux.length > 0;
+        produitsEnAttente.length === 0
+          ? montant.trim() !== '' ||
+            poidsKg.trim() !== '' ||
+            fromages.length > 0 ||
+            quantite.trim() !== '' ||
+            precision.trim() !== '' ||
+            animaux.length > 0
+          : parseDecimal(poidsKg) > 0 || (fromage && fromages.length > 0) || (!viande && !fromage && prixPersonnalise && montant.trim() !== '');
       if (!ajouter && produitsEnAttente.length > 0 && !saisieEnCours) {
         await enregistrerLaListe(produitsEnAttente);
         setProduitsEnAttente([]);
@@ -934,8 +978,10 @@ export function useNouvelleEcriture(
         return;
       }
       // Les contrôles de ce que la saisie désigne : animaux et poids d'une vente, lots, animaux achetés ou envoyés d'une dépense.
-      const achatAnimaux = type === TYPE_FACTURE.RECUE && categorieDepense === CATEGORIE_DEPENSE.ANIMAUX_VIVANTS;
-      const envoiAnimaux = type === TYPE_FACTURE.RECUE && categorieDepense === CATEGORIE_DEPENSE.ANIMAUX_VIVANTS_VENTE;
+      const achatAnimaux =
+        type === TYPE_FACTURE.RECUE && categorieDepense === CATEGORIE_DEPENSE.ANIMAUX_VIVANTS;
+      const envoiAnimaux =
+        type === TYPE_FACTURE.RECUE && categorieDepense === CATEGORIE_DEPENSE.ANIMAUX_VIVANTS_VENTE;
       const erreurDeSaisie = await controlerAvantEnregistrement({
         type,
         categorieRecette,
@@ -963,7 +1009,10 @@ export function useNouvelleEcriture(
       // Pour l'état des animaux : le rôle de la ligne choisie (cabris, sur pied, vivant), et un client de catégorie Abattoir.
       const roleDuDetail =
         categorieRecette === CATEGORIE_RECETTE.VIANDE
-          ? roleDeLaLigneDeLaVente({ categorie: CATEGORIE_VENTE.VIANDE, precision, activite }, await lireArchiveStock())
+          ? roleDeLaLigneDeLaVente(
+              { categorie: CATEGORIE_VENTE.VIANDE, precision, activite },
+              await lireArchiveStock(),
+            )
           : undefined;
       const resultat = construireEcriture({
         roleDuDetail,
@@ -1049,7 +1098,11 @@ export function useNouvelleEcriture(
           // Une vente de facture : le produit rejoint la liste (« + »), ou la facture s'enregistre avec tous ses produits.
           // Un bon de commande : le produit règle l'élément affiché, et le suivant s'affiche.
           const element = commande ? elementCourant() : undefined;
-          const produit: ProduitEnAttente = { vente: venteSaisie, libelle: libelleDuProduit(venteSaisie), element };
+          const produit: ProduitEnAttente = {
+            vente: venteSaisie,
+            libelle: libelleDuProduit(venteSaisie),
+            element,
+          };
           if (ajouter && produitsEnAttente.some((p) => p.facture)) {
             setErreur({ titre: TEXTES.comptabilite.nouvelleEcriture.melangeVentesPrestations });
             return;
@@ -1112,6 +1165,7 @@ export function useNouvelleEcriture(
         }
         // Les animaux vendus quittent le cheptel (abattoir, morte ou vendue, selon la vente).
         await sortirLesAnimauxDeLaVente(vente);
+        await reporterLesPoidsSurLesLots([vente]);
       } else if (listeProduits) {
         // Une prestation (ou une autre recette) : sa ligne rejoint la liste ; la facture s'enregistre avec toutes ses lignes.
         if (!resultat.facture.description.trim()) {
@@ -1237,6 +1291,7 @@ export function useNouvelleEcriture(
       return derniereAjoutReussie.current;
     },
     modifierProduit,
+    supprimerProduit,
     choisirAFaire,
     annulerSaisie,
     enEdition: produitEnEdition !== null,
@@ -1336,7 +1391,9 @@ export function useNouvelleEcriture(
      */
     optionsGroupesRecette: [
       ...groupesRecetteActivite(activite)
-        .filter((g) => groupeRecetteAutorise(clientSelectionne, g) && (avecFacture || groupeAccepteSansFacture(g)))
+        .filter(
+          (g) => groupeRecetteAutorise(clientSelectionne, g) && (avecFacture || groupeAccepteSansFacture(g)),
+        )
         .map((g) => ({
           value: g as string,
           label: LABEL_GROUPE_RECETTE[g],

@@ -93,7 +93,7 @@ export function appliquerEspece(definition: DefinitionEspece): void {
     petitFemelle: petitChange ? majuscule(definition.petit) : base.petitFemelle,
     petitMale: petitChange ? majuscule(definition.petit) : base.petitMale,
     troupeau: office ? base.troupeau : `Troupeau ${definition.nom}`,
-    surPied: office ? base.surPied : `${majuscule(singulier(definition.nom))} sur pied`,
+    surPied: office ? base.surPied : `${majuscule(singulier(definition.nom))} dépecée`,
     vivant: office ? base.vivant : `${majuscule(singulier(definition.nom))} vivant`,
   };
   PARAMETRES_ESPECE[id] = {

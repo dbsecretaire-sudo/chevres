@@ -100,23 +100,25 @@ export default function AccueilComptabilite() {
   return (
     <Screen>
       <SelecteurEspece />
-      {/* Les écritures et l'inventaire : chacun une tuile qui ouvre directement sa page, deux par ligne. */}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
-        {ecritures.map((l) => (
-          <AncreVisite key={l.cle} id={`rubrique:${l.route}`} style={{ width: '48%' }}>
-            <TuileMaquette
-              variante="avance"
-              large
-              libelle={l.titre}
-              detail={l.aide}
-              icone={(couleur) => <Ionicons name={l.icone} size={32} color={couleur} />}
-              onPress={() => ouvrir(l.route)}
-            />
-          </AncreVisite>
-        ))}
-      </View>
-      {/* Chaque groupe est un titre et ses tuiles, en deux colonnes (comme la page Visites) ; la fiscalité est une tuile directe, dans la même grille. */}
+      {/* Chaque groupe est un titre et ses tuiles, en deux colonnes (comme la page Visites) ; la fiscalité est une tuile directe, dans la même grille.
+          Les écritures et l'inventaire, au-dessus, disparaissent quand un titre est ouvert (il reste alors seul à l'écran). */}
       <TuilesDeGroupes
+        enTete={
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+            {ecritures.map((l) => (
+              <AncreVisite key={l.cle} id={`rubrique:${l.route}`} style={{ width: '48%' }}>
+                <TuileMaquette
+                  variante="avance"
+                  large
+                  libelle={l.titre}
+                  detail={l.aide}
+                  icone={(couleur) => <Ionicons name={l.icone} size={32} color={couleur} />}
+                  onPress={() => ouvrir(l.route)}
+                />
+              </AncreVisite>
+            ))}
+          </View>
+        }
         groupes={groupes
           .filter((g) => g.lignes.length > 0)
           .map((groupe) => ({

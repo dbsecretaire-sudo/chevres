@@ -414,7 +414,7 @@ export function etapesDeLaVisite(): EtapeVisite[] {
       id: 'production.viande.page',
       route: ROUTES.PRODUCTION_VIANDE,
       titre: 'Réserver et facturer la viande',
-      texte: '« À facturer » : un bon de livraison (créé à la livraison des animaux, avec son document de circulation) se facture d’un bloc, avec la facture de l’abattoir qui s’y rattache. « À vendre » : les animaux sans boucle, qu’on peut réserver pour un contact avant de les facturer ; « Facturée » et « Vendue » gardent l’historique. Les animaux sont ceux de l’inventaire : chaque vente les en sort.',
+      texte: 'Deux catégories. « Viande à facturer » : un bon de livraison (créé à la livraison des animaux, avec son document de circulation) se facture d’un bloc, avec la facture de l’abattoir qui s’y rattache ; « À facturer » et « Facturée » se choisissent en haut. « Animaux vendus sans facture » : les animaux sans boucle, qu’on peut réserver pour un contact avant de les vendre ; « À vendre » et « Vendue » se choisissent en haut. Les animaux sont ceux de l’inventaire : chaque vente les en sort.',
     },
     revenir('production.viande', ROUTES.PRODUCTION_VIANDE, 'production', 'Production'),
     toucher(

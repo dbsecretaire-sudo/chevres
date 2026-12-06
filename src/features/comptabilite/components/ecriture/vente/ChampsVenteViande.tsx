@@ -205,7 +205,8 @@ export function ChampsVenteViande({ e }: Props) {
     // Un animal vivant ne passe ni sur la balance ni par l'abattoir : son poids n'est pas repris des fiches.
     if (vivantLigne) return;
     const total = poidsTotal(choisis);
-    if (total === undefined) return;
+    // Un poids nul (0 kg sur les fiches) ne remplit pas le poids : il ferait croire à une saisie, et la vente demande un vrai poids.
+    if (total === undefined || total <= 0) return;
     const texte = String(total).replace('.', ',');
     e.setPoidsKg(texte);
     totalAuKilo(texte);

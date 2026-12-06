@@ -17,8 +17,27 @@ export const suiviMouvementsTextes = {
     bordereaux: { titre: 'Bordereaux de perte', aide: 'Un bordereau par jour où des animaux sont morts.' },
     recensement: { aide: (annee: number) => `Effectifs au 1er janvier ${annee + 1} et naissances de ${annee}.` },
     estive: { aide: 'La déclaration de transhumance, à remplir.' },
+    repertoireBoucles: {
+      titre: 'Répertoire des boucles',
+      aide: 'La liste des boucles d’identification de l’espèce : boucles, boucles rouges, rebouclage et tiptag.',
+      generer: 'Générer le répertoire de boucles',
+    },
+    registreCheptel: {
+      titre: 'Registre du cheptel',
+      aide: 'Les animaux vivants et bouclés de l’espèce, par année de désignation.',
+      generer: 'Générer le registre du cheptel',
+    },
     voirDetail: (annee: number) => `Comment le recensement ${annee} est calculé`,
     masquerDetail: 'Masquer le détail',
+  },
+  /** Les deux gestes d'une ligne : voir le dernier document généré (l'œil), ou en générer un nouveau (le plus). */
+  gestes: {
+    titre: 'Documents',
+    voir: 'Voir le dernier document',
+    nouveau: 'Générer un nouveau document',
+    jamais: 'Rien n’est encore généré.',
+    genere: (date: string, versions: number) =>
+      versions > 1 ? `Dernier le ${date} · ${versions} versions gardées` : `Généré le ${date}`,
   },
   aucunePerte: 'Aucune chèvre morte sur cette période : aucun bordereau de perte à remplir.',
   aideBordereaux:

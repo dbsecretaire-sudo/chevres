@@ -35,7 +35,7 @@ interface EtablissementContextValue {
   peutChangerEtablissement: boolean;
   /** Vrai pour l'administrateur seul : lui crée, modifie et supprime les établissements (ils sont ceux du serveur). */
   peutGerer: boolean;
-  /** L'écran où l'on voulait arriver en ouvrant l'établissement (la cloche « À traiter », un nouvel établissement) : donné une seule fois, une fois le mode choisi. */
+  /** L'écran où l'on voulait arriver en ouvrant l'établissement (la cloche « À traiter », un nouvel établissement) : donné une seule fois, à l'ouverture de l'établissement. */
   prendreLaDestination: () => string | undefined;
   /** Espèces de l'établissement actif (une seule la plupart du temps). */
   especes: EspeceAnimale[];
@@ -56,7 +56,7 @@ export function EtablissementProvider({ children }: PropsWithChildren) {
   const [espece, setEspece] = useState<EspeceAnimale>(especeCourante());
   // Le rôle du compte connecté (absent hors connexion) : il décide de ce qu'on peut changer ici.
   const [roleCompte, setRoleCompte] = useState<string | undefined>(undefined);
-  // L'application s'ouvre toujours sur le choix de l'établissement ; le mode (normal ou avancé) se demande ensuite, pour l'établissement choisi.
+  // L'application s'ouvre toujours sur le choix de l'établissement ; le mode (normal ou avancé) se règle ensuite, par défaut selon le compte (voir RoleProvider).
   const [selecteurOuvert, setSelecteurOuvert] = useState(true);
   const destinationEnAttente = useRef<(() => string) | undefined>(undefined);
   const peutChangerEtablissement = roleCompte !== 'moderateur' && roleCompte !== 'utilisateur';

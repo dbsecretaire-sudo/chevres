@@ -11,7 +11,7 @@ import {
   coefficientsUgb,
   effectifDeclare,
   infosPourAnnee,
-  reductionBudgetaireDpb,
+  plafonnementBudgetaireDpb,
   stabilisateurDpb,
   primesPrevisionnelles,
   ugbDe,
@@ -89,7 +89,7 @@ export default function BilanAnnuel() {
     infosPourAnnee(infos, annee, espece),
     { ugb, tetes: effectifCalcul.sevres, hectares, hectaresParZone },
     stabilisateurDpb(infos, annee),
-    reductionBudgetaireDpb(infos, annee),
+    plafonnementBudgetaireDpb(infos, annee),
   );
 
   /** Les primes calculées, avec ce qui en a été perçu sur la saison : une alerte sur celles qui diffèrent. */

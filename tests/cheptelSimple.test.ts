@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chiffresCheptel, estChevrette, filtrerCheptel } from '@/features/berger/services/cheptelSimple';
+import { chiffresCheptel, estChevrette, filtrerCheptel, filtrerTroupeau } from '@/features/berger/services/cheptelSimple';
 import type { Chevre } from '@/features/cheptel/types';
 
 const animal = (numeroBoucle: string, sexe: 'F' | 'M', dateNaissance: string) =>
@@ -28,6 +28,23 @@ describe('la liste du cheptel', () => {
 
   it('la recherche cherche dans les boucles, et range par numéro', () => {
     expect(filtrerCheptel(troupeau, 'toutes', '46', '2026-10-25').map((a) => a.numeroBoucle)).toEqual(['00463', '00467']);
+  });
+
+  it('le troupeau : femelles et mâles de plus de six mois, chevrettes (femelles et mâles) de moins de six mois', () => {
+    const mixte = [
+      animal('1', 'F', '2026-03-01'), // plus de 6 mois : femelle
+      animal('2', 'F', '2026-06-01'), // moins de 6 mois : chevrette
+      animal('3', 'M', '2026-06-01'), // moins de 6 mois : chevrette
+      animal('4', 'M', '2026-03-01'), // plus de 6 mois : mâle
+      animal('5', 'F', '2024-10-01'), // adulte
+      animal('6', 'M', ''), // âge inconnu : seulement « Toutes »
+    ];
+    const boucles = (filtre: Parameters<typeof filtrerTroupeau>[1]) =>
+      filtrerTroupeau(mixte, filtre, '2026-10-25').map((a) => a.numeroBoucle);
+    expect(boucles('toutes')).toHaveLength(6);
+    expect(boucles('femelles')).toEqual(['1', '5']);
+    expect(boucles('males')).toEqual(['4']);
+    expect(boucles('chevrettes')).toEqual(['2', '3']);
   });
 
   it('les chiffres d’en-tête comptent les vivants et les nées de l’année', () => {

@@ -1046,6 +1046,16 @@ export const TEXTES_PRODUCTION = {
       venteEnregistree: 'Vente enregistrée',
       venteDetail: (client: string, prix: string, paye: boolean) => [client, prix, paye ? 'payée' : 'pas encore payée'].filter(Boolean).join(' · '),
     },
+    /** Le premier choix de la page : deux catégories, chacune avec ses deux états (en haut, une fois choisie). */
+    categories: {
+      facturer: 'Viande à facturer',
+      facturerNote: (jours: number, factures: number) =>
+        `${jours} jour${jours > 1 ? 's' : ''} d’abattage à facturer · ${factures} facturée${factures > 1 ? 's' : ''}`,
+      sansFacture: 'Animaux vendus sans facture',
+      sansFactureNote: (aVendre: number, vendus: number) =>
+        `${aVendre} à vendre · ${vendus} vendu${vendus > 1 ? 's' : ''}`,
+      changer: 'Changer de catégorie',
+    },
     onglets: {
       aFacturer: (n: number) => (n > 0 ? `À facturer (${n})` : 'À facturer'),
       facturee: (n: number) => (n > 0 ? `Facturée (${n})` : 'Facturée'),
@@ -1059,6 +1069,8 @@ export const TEXTES_PRODUCTION = {
       vivants: (n: number) => `Vivants (${n})`,
       disponibles: (n: number) => `Disponibles (${n})`,
       reserves: (n: number) => `Réservés (${n})`,
+      /** Le bouton des réservations : il ouvre les commandes (où elles sont rangées par client). */
+      voirLesCommandes: (n: number) => (n > 1 ? `${n} commandes` : n === 1 ? '1 commande' : 'Aucune commande'),
     },
     vendreSansFacture: 'Vendre sans facture',
     rienAFacturer: 'Aucune viande à facturer.',

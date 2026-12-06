@@ -5,13 +5,16 @@ import { Ionicons } from '@expo/vector-icons';
 import { useGlobalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BarreHauteFerme } from '@/features/accueil/ferme/BarreHauteFerme';
+import { MonCompte, libelleBasculeDeMode } from '@/features/compte/components/MonCompte';
 import { useDispositionComptable } from '@/shared/hooks/useDispositionComptable';
 import { filDeLaPage, pageDuMenuRetenue, retenirPageDuMenu } from '@/shared/navigation/filAriane';
 import { useLibelleDuFil } from '@/shared/navigation/titreDeLaPage';
 import { usePositionDansLesMenus } from '@/features/accueil/shell/usePositionDansLesMenus';
 import { parentDeLaPage } from '@/features/accueil/navigation/parentDeLaPage';
 import { useRetour } from '@/shared/navigation/origineRetour';
+import { useRetourAuxTuilesDe } from '@/shared/navigation/retourAuxTuiles';
 import { useRole } from '@/features/roles/context/RoleContext';
+import { useEtablissement } from '@/features/etablissements/context/EtablissementContext';
 import { TitreAOnglets } from '@/shared/components/TitreAOnglets';
 import { ONGLETS_FERME, ongletDeLAdresse } from '@/shared/navigation/ongletsFerme';
 import { ROLE } from '@/shared/constants/roles';
@@ -31,6 +34,8 @@ export interface PropsEnTeteApplication {
     headerStyle?: unknown;
     headerLeft?: (parametres: ParametresBouton) => ReactNode;
     headerRight?: (parametres: ParametresBouton) => ReactNode;
+    /** Vrai : le bouton de droite se pose sur la page nu, sans la pastille de la couleur de l'en-tête (un bouton déjà stylé). */
+    headerRightSansPastille?: boolean;
     /** Faux : l'écran n'a pas de flèche de retour (une étape d'une saisie, qui revient par son bouton Précédent). */
     headerBackVisible?: boolean;
   };
@@ -49,10 +54,13 @@ export interface PropsEnTeteApplication {
 export function EnTeteApplication({ options, back, navigation, route }: PropsEnTeteApplication) {
   // La disposition « comptable » a sa barre d'outils au-dessus de tout : l'en-tête ne garde que la flèche, le titre et les boutons de l'écran, sur toute la largeur.
   const comptable = useDispositionComptable();
-  const { role } = useRole();
+  const { role, basculerDeMode } = useRole();
+  const { peutChangerEtablissement, ouvrirSelecteur } = useEtablissement();
   const router = useRouter();
   // Le fil d'Ariane (« Atelier > Gestion > Réserver > Nouvelle commande ») : chaque étape ramène à sa page.
   const { menus, courante, adresse } = usePositionDansLesMenus();
+  // Le retour du titre ouvert de cette page (un groupe de tuiles déroulé), s'il y en a un.
+  const retourDuTitre = useRetourAuxTuilesDe(adresse);
   useEffect(() => retenirPageDuMenu(courante), [courante]);
   // L'en-tête n'a plus de barre d'état sous lui : il commence sous l'encoche.
   const { top } = useSafeAreaInsets();
@@ -69,7 +77,11 @@ export function EnTeteApplication({ options, back, navigation, route }: PropsEnT
   // Le fil d'Ariane ne reste que pour le poste de comptabilité et Windows : sur le téléphone, le titre de la page suffit.
   const filAffiche = comptable || afficheBureau() ? fil : [];
   // Le Précédent : la page d'où l'on vient, lue dans une seule règle (parentDeLaPage). Une page racine n'en a pas.
-  const { lieu, retour: retourDeLAppelant, famille } = useGlobalSearchParams<{ lieu?: string; retour?: string; famille?: string }>();
+  const {
+    lieu,
+    retour: retourDeLAppelant,
+    famille,
+  } = useGlobalSearchParams<{ lieu?: string; retour?: string; famille?: string }>();
   const parent = parentDeLaPage(adresse, lieu, famille);
   // Une page ouverte d'un bouton (la viande, depuis Chèvres) revient d'où l'on a cliqué ; sinon, le Précédent de la page.
   // Une page ouverte depuis une autre (le lot, depuis une vente) revient à celle qui l'a appelée : son adresse est dans `retour`.
@@ -82,13 +94,24 @@ export function EnTeteApplication({ options, back, navigation, route }: PropsEnT
   const couleur = (StyleSheet.flatten(options.headerStyle as StyleProp<ViewStyle>)?.backgroundColor ??
     colors.primary) as string;
   // Le mode normal n'a pas la navigation du mode avancé (capsule, fil d'Ariane) : la page seule, avec un « Retour » en bas.
+  // Le mode simple a son propre en-tête (EnteteBerger), qui porte l'avatar du compte.
   if (role === ROLE.BERGER) return null;
   return (
     <View style={styles.fond}>
       {comptable ? null : (
         <View style={[styles.haut, { paddingTop: 12 + top }]}>
           <View style={colonneCentree}>
-            <BarreHauteFerme />
+            {/* L'avatar du compte est à droite de la capsule, sur chaque page. */}
+            <View style={styles.ligneHaute}>
+              <View style={styles.capsule}>
+                <BarreHauteFerme />
+              </View>
+              <MonCompte
+                onChangerDeMode={basculerDeMode}
+                libelleChangerDeMode={libelleBasculeDeMode(role)}
+                onChangerDEtablissement={peutChangerEtablissement ? ouvrirSelecteur : undefined}
+              />
+            </View>
           </View>
         </View>
       )}
@@ -100,8 +123,31 @@ export function EnTeteApplication({ options, back, navigation, route }: PropsEnT
           <View style={[styles.titreLibre, comptable && styles.titreComptable]}>
             {/* Sur le téléphone : une flèche ronde pour revenir, comme sur les maquettes. */}
             {/* La Ferme, l'Atelier, le Commerce et les Documents se parcourent par leurs onglets : pas de flèche de retour. */}
-            {!comptable && !afficheBureau() && !ongletFerme && parent !== undefined && options.headerBackVisible !== false ? (
-              <Pressable onPress={retourDuTelephone} accessibilityRole="button" accessibilityLabel="Retour" style={styles.retour}>
+            {!comptable &&
+            !afficheBureau() &&
+            !ongletFerme &&
+            parent !== undefined &&
+            options.headerBackVisible !== false ? (
+              <Pressable
+                onPress={retourDuTelephone}
+                accessibilityRole="button"
+                accessibilityLabel="Retour"
+                style={styles.retour}
+              >
+                <Ionicons name="chevron-back" size={22} color={colors.text} />
+              </Pressable>
+            ) : null}
+            {/* Un titre ouvert (Comptabilité › Pilotage) : sa flèche se pose à gauche du titre, comme le retour, et referme le titre. */}
+            {retourDuTitre &&
+            !comptable &&
+            !afficheBureau() &&
+            !(!ongletFerme && parent !== undefined && options.headerBackVisible !== false) ? (
+              <Pressable
+                onPress={retourDuTitre}
+                accessibilityRole="button"
+                accessibilityLabel="Retour"
+                style={styles.retour}
+              >
                 <Ionicons name="chevron-back" size={22} color={colors.text} />
               </Pressable>
             ) : null}
@@ -112,18 +158,29 @@ export function EnTeteApplication({ options, back, navigation, route }: PropsEnT
                   courant={ongletFerme.libelle}
                   onglets={ONGLETS_FERME.map((o) => ({
                     libelle: o.libelle,
-                    onPress: o.adresse === adresse ? undefined : () => router.push(o.adresse as never),
+                    onPress: o === ongletFerme ? undefined : () => router.push(o.adresse as never),
                   }))}
                 />
               </View>
             ) : (
-              <Text style={[styles.titre, { color: comptable || afficheBureau() ? couleur : colors.text }, !comptable && styles.titrePhone]} numberOfLines={comptable ? 2 : 3}>
+              <Text
+                style={[
+                  styles.titre,
+                  { color: comptable || afficheBureau() ? couleur : colors.text },
+                  !comptable && styles.titrePhone,
+                ]}
+                numberOfLines={comptable ? 2 : 3}
+              >
                 {filAffiche.length > 1
                   ? filAffiche.map((maillon, i) => (
                       <Text key={`${i}-${maillon.libelle}`}>
                         {i > 0 ? <Text style={styles.separateur}>{' > '}</Text> : null}
                         {maillon.route ? (
-                          <Text style={styles.etape} onPress={() => router.push(maillon.route as never)} accessibilityRole="link">
+                          <Text
+                            style={styles.etape}
+                            onPress={() => router.push(maillon.route as never)}
+                            accessibilityRole="link"
+                          >
                             {maillon.libelle}
                           </Text>
                         ) : (
@@ -134,7 +191,13 @@ export function EnTeteApplication({ options, back, navigation, route }: PropsEnT
                   : titre}
               </Text>
             )}
-            {droite ? <View style={[styles.pastilleBouton, { backgroundColor: couleur }]}>{droite}</View> : null}
+            {droite ? (
+              options.headerRightSansPastille ? (
+                <View style={styles.pastilleBouton}>{droite}</View>
+              ) : (
+                <View style={[styles.pastilleBouton, { backgroundColor: couleur }]}>{droite}</View>
+              )
+            ) : null}
           </View>
         </View>
       ) : null}
@@ -145,6 +208,8 @@ export function EnTeteApplication({ options, back, navigation, route }: PropsEnT
 const styles = StyleSheet.create({
   fond: { backgroundColor: colors.background },
   haut: { paddingHorizontal: 12, paddingBottom: 8 },
+  ligneHaute: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  capsule: { flex: 1 },
   // Arrondie et détachée comme le bandeau du dessus : deux barres de même forme, jamais une pastille posée sur un bandeau droit.
   barre: {
     flexDirection: 'row',

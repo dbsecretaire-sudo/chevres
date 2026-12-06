@@ -75,6 +75,8 @@ export function lireValeurLocale(cle: string): Promise<unknown> {
  * Une valeur inchangée n'ajoute rien à la file.
  */
 export function ecrireDonnee(cle: string, valeur: unknown): Promise<void> {
+  // Le groupe est pris au moment de l'écriture, pas au moment où la file la traite.
+  const groupe = groupeCourant;
   return enSerie(async () => {
     const avant = await lireJson<unknown>(cle);
     if (valeur === undefined) await AsyncStorage.removeItem(cle);
@@ -83,9 +85,28 @@ export function ecrireDonnee(cle: string, valeur: unknown): Promise<void> {
     const modifications = modificationsDe(cle, avant, valeur);
     if (modifications.length === 0) return;
     // En mode normal, la saisie attend la validation (un modérateur ou un administrateur la valide ou la refuse, comme pour un utilisateur).
-    const aMettre = modeSimpleActif() ? modifications.map((modification) => ({ ...modification, enAttente: true })) : modifications;
+    const aMettre = modeSimpleActif()
+      ? modifications.map((modification) => ({ ...modification, enAttente: true, ...(groupe ? { groupe } : {}) }))
+      : modifications;
     await ecrireAttenteSansVerrou(fusionnerModifications([...(await lireAttente()), ...aMettre]));
   });
+}
+
+/** Le groupe dans lequel les écritures se font en ce moment (voir dansUnGroupe). */
+let groupeCourant: string | undefined;
+
+/**
+ * Fait une action (une commande finalisée : ventes, animaux, stock, commande) dont toutes les écritures en mode normal forment un seul
+ * groupe : à valider, elles ne font qu'une carte. Les écritures faites pendant l'action portent le groupe, puis le groupe précédent reprend.
+ */
+export async function dansUnGroupe<T>(groupe: string, action: () => Promise<T>): Promise<T> {
+  const precedent = groupeCourant;
+  groupeCourant = groupe;
+  try {
+    return await action();
+  } finally {
+    groupeCourant = precedent;
+  }
 }
 
 /**

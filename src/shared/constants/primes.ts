@@ -127,8 +127,8 @@ export const MONTANT_ICHN_PAR_ZONE: Record<string, number> = {
 };
 
 /**
- * La réduction pour plafonnement budgétaire du paiement de base (%) par année : elle ne s'applique que lorsque le total des DPB demandés
- * dépasse le budget prévu, d'un pourcentage fixé chaque année (une année absente n'en a pas). 2025 : 3,8774 %, soit 386,65 € sur
- * 9 971,88 € d'après le relevé de situation du 17/06/2026. Elle se modifie année par année dans Cheptel › Réglages.
+ * La réduction pour plafonnement budgétaire (€) du paiement de base par année : elle ne s'applique que lorsque le total des DPB demandés
+ * dépasse le budget prévu (une année absente n'en a pas). 2025 : 386,65 €, d'après la ligne « Réduction pour plafonnement budgétaire »
+ * du relevé de situation du 17/06/2026 (sur 9 971,88 € avant réduction). Elle se modifie année par année dans Cheptel › Réglages.
  */
-export const REDUCTION_BUDGETAIRE_DPB_PAR_ANNEE: Record<number, number> = { 2025: 3.8774 };
+export const PLAFONNEMENT_BUDGETAIRE_DPB_PAR_ANNEE: Record<number, number> = { 2025: 386.65 };

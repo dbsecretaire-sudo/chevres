@@ -3,13 +3,21 @@ import { archiverDocument } from '@/features/bibliotheque/services/archive';
 import * as Print from 'expo-print';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
+import type { jsPDF as JsPdf } from 'jspdf';
 import { getSettings, identificationCheptel, type InfosExploitation } from '@/features/settings/settings';
 import { especesActives, type EspeceAnimale } from '@/shared/dictionnaire/animaux';
 import { LABEL_ACTIVITE_COMPTABLE } from '@/shared/textes/libelles';
 import { HAUTEUR_PAGE_A4, LARGEUR_PAGE_A4, MIME_PDF, UTI_PDF } from '@/shared/constants/export';
 import { colors } from '@/shared/theme/colors';
 import { formatDateFR, todayISO } from '@/shared/utils/dates';
+import { estBureau } from '@/shared/utils/plateforme';
 import { TEXTES } from '@/shared/textes';
+
+/**
+ * Sur le navigateur (la PWA), il n'y a ni système de fichiers ni menu de partage : le PDF s'ouvre dans un nouvel onglet, ou s'imprime.
+ * La version Windows (bureau) garde son chemin, comme le téléphone.
+ */
+const surLeNavigateur = (): boolean => Platform.OS === 'web' && !estBureau();
 
 export function echapper(v: unknown): string {
   return String(v ?? '')
@@ -250,13 +258,153 @@ const stylePageSansMargesAndroid = (paysage: boolean | undefined) =>
   `@page { size: A4${paysage ? ' landscape' : ''}; margin: 0 } :root { --k: ${ECHELLE_PAGE_ANDROID} }`;
 
 /** Écrit un PDF déjà fabriqué (en base64, par exemple un formulaire officiel rempli) sous `nomFichier` et ouvre le menu de partage. */
-export async function ecrirePdfBase64EtPartager(base64: string, nomFichier: string, titre: string): Promise<void> {
+export async function ecrirePdfBase64EtPartager(
+  base64: string,
+  nomFichier: string,
+  titre: string,
+): Promise<void> {
+  if (surLeNavigateur()) {
+    // Rangé sur le serveur, sous les documents générés : rien ne s'ouvre ni ne s'imprime.
+    await archiverDocument(`data:${MIME_PDF};base64,${base64}`, nomFichier, titre, { pasDeSilence: true });
+    return;
+  }
   const destination = `${FileSystem.cacheDirectory}${nomFichier}`;
   await FileSystem.writeAsStringAsync(destination, base64, { encoding: FileSystem.EncodingType.Base64 });
   await archiverDocument(destination, nomFichier, titre);
   if (await Sharing.isAvailableAsync()) {
     await Sharing.shareAsync(destination, { mimeType: MIME_PDF, dialogTitle: titre, UTI: UTI_PDF });
   }
+}
+
+/** Les blocs qui sont une page d'un document (une section de page, une feuille) : chacun tient sur une feuille A4. */
+const SELECTEUR_PAGES = '.page, .page-repere, .page-pac, .feuille';
+
+/** Met une page dessinée sur la feuille A4, à l'échelle, centrée (sans la déformer). */
+function ajouterImageAjustee(
+  pdf: JsPdf,
+  canevas: HTMLCanvasElement,
+  largeurPdf: number,
+  hauteurPdf: number,
+): void {
+  const rapport = canevas.width / canevas.height;
+  let largeur = largeurPdf;
+  let hauteur = largeur / rapport;
+  if (hauteur > hauteurPdf) {
+    hauteur = hauteurPdf;
+    largeur = hauteur * rapport;
+  }
+  pdf.addImage(
+    canevas.toDataURL('image/jpeg', 0.75),
+    'JPEG',
+    (largeurPdf - largeur) / 2,
+    (hauteurPdf - hauteur) / 2,
+    largeur,
+    hauteur,
+  );
+}
+
+/**
+ * Sur le navigateur, `expo-print` ne sait ni écrire un PDF ni imprimer du HTML (il imprime la page de l'application). Le document est donc
+ * dessiné dans un cadre caché, découpé en feuilles A4 (une image par feuille) et assemblé en PDF ici même. Rend le PDF en base64.
+ * html2canvas et jsPDF ne se chargent qu'à ce moment-là.
+ */
+async function pdfDuHtmlSurLeWeb(source: string, paysage: boolean, sansMarges: boolean): Promise<string> {
+  // Un document « sans marges » (un formulaire dessiné pour une page de 595 × 842 points) s'agrandit comme sur Android et le bureau, pour
+  // remplir la feuille : sinon il occupe les trois quarts de la largeur.
+  const html = sansMarges
+    ? source.replace('</head>', `<style>:root { --k: ${ECHELLE_PAGE_ANDROID} }</style></head>`)
+    : source;
+  const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import('html2canvas'), import('jspdf')]);
+  // Une feuille A4 à 96 points par pouce : 794 × 1123 pixels en portrait, 1123 × 794 en paysage.
+  const largeur = paysage ? 1123 : 794;
+  const hauteurFeuille = paysage ? 794 : 1123;
+  const cadre = document.createElement('iframe');
+  cadre.style.position = 'fixed';
+  cadre.style.left = '-10000px';
+  cadre.style.top = '0';
+  cadre.style.width = `${largeur}px`;
+  cadre.style.height = `${hauteurFeuille}px`;
+  cadre.style.border = '0';
+  try {
+    await new Promise<void>((resoudre) => {
+      cadre.onload = () => resoudre();
+      cadre.srcdoc = html;
+      document.body.appendChild(cadre);
+    });
+    const corps = cadre.contentDocument?.body;
+    if (!corps) throw new Error('Le document ne peut pas être fabriqué sur cet appareil.');
+    // Le cadre prend toute la hauteur du document. Un seul canevas pour tout le document dépasse ce que le navigateur sait dessiner.
+    const hauteur = Math.max(corps.scrollHeight, hauteurFeuille);
+    cadre.style.height = `${hauteur}px`;
+    const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: paysage ? 'landscape' : 'portrait' });
+    const largeurPdf = pdf.internal.pageSize.getWidth();
+    const hauteurPdf = pdf.internal.pageSize.getHeight();
+    // Les pages du document (ses sections de page) se dessinent une à une : chacune tient sur une feuille, sans ligne coupée en deux.
+    const pages = Array.from(corps.querySelectorAll<HTMLElement>(SELECTEUR_PAGES)).filter(
+      (el) => !el.parentElement?.closest(SELECTEUR_PAGES),
+    );
+    if (pages.length > 0) {
+      for (let p = 0; p < pages.length; p++) {
+        signalerProgression({ fait: p, total: pages.length });
+        const canevas = await html2canvas(pages[p], {
+          scale: 1.25,
+          useCORS: true,
+          backgroundColor: '#ffffff',
+          windowWidth: largeur,
+          width: largeur,
+          height: Math.max(pages[p].scrollHeight, 1),
+        });
+        if (p > 0) pdf.addPage();
+        ajouterImageAjustee(pdf, canevas, largeurPdf, hauteurPdf);
+      }
+    } else {
+      // Sans sections de page : le document se découpe par hauteur de feuille.
+      const feuilles = Math.ceil(hauteur / hauteurFeuille);
+      for (let feuille = 0; feuille < feuilles; feuille++) {
+        signalerProgression({ fait: feuille, total: feuilles });
+        const canevas = await html2canvas(corps, {
+          x: 0,
+          y: feuille * hauteurFeuille,
+          width: largeur,
+          height: hauteurFeuille,
+          windowWidth: largeur,
+          windowHeight: hauteur,
+          scale: 1.25,
+          useCORS: true,
+          backgroundColor: '#ffffff',
+        });
+        if (feuille > 0) pdf.addPage();
+        pdf.addImage(canevas.toDataURL('image/jpeg', 0.75), 'JPEG', 0, 0, largeurPdf, hauteurPdf);
+      }
+    }
+    return pdf.output('datauristring').split(',')[1];
+  } finally {
+    cadre.remove();
+    signalerProgression(null);
+  }
+}
+
+/** L'avancement d'une fabrication de PDF sur le web : les feuilles déjà dessinées, sur le total. */
+export interface ProgressionPdf {
+  fait: number;
+  total: number;
+}
+
+let progressionCourante: ProgressionPdf | null = null;
+const ecouteursProgression = new Set<(progression: ProgressionPdf | null) => void>();
+
+function signalerProgression(progression: ProgressionPdf | null): void {
+  progressionCourante = progression;
+  ecouteursProgression.forEach((ecouteur) => ecouteur(progression));
+}
+
+/** Écoute l'avancement des PDF qu'on fabrique sur le web (null quand il n'y en a plus). Rend la fonction qui arrête l'écoute. */
+export function ecouterProgressionPdf(ecouteur: (progression: ProgressionPdf | null) => void): () => void {
+  ecouteur(progressionCourante);
+  ecouteursProgression.add(ecouteur);
+  return () => {
+    ecouteursProgression.delete(ecouteur);
+  };
 }
 
 /** Génère le PDF depuis le HTML, le copie sous `nomFichier` et ouvre le menu de partage. */
@@ -271,6 +419,13 @@ export async function ecrireEtPartagerPdf(
   const html = titrePerso
     ? source.replace('<body>', `<body>\n  <div class="titre-perso">${echapper(titrePerso)}</div>`)
     : source;
+  // Sur le navigateur, pas de fichier à partager : la boîte d'impression s'ouvre à la place.
+  if (surLeNavigateur()) {
+    // Le PDF est fabriqué et rangé sur le serveur, sous les documents générés (l'œil l'ouvre ensuite) : rien ne s'imprime.
+    const base64 = await pdfDuHtmlSurLeWeb(html, !!options.paysage, !!options.sansMarges);
+    await archiverDocument(`data:${MIME_PDF};base64,${base64}`, nomFichier, titre, { pasDeSilence: true });
+    return;
+  }
   const { uri } = await Print.printToFileAsync({
     html:
       options.sansMarges && Platform.OS === 'android'

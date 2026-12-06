@@ -14,7 +14,7 @@ export default defineConfig({
       },
       { find: /^expo-crypto$/, replacement: path.resolve(__dirname, 'tests/stubs/expoCrypto.ts') },
       {
-        find: /^expo-(file-system(\/legacy)?|sharing|print|document-picker)$/,
+        find: /^expo-(file-system(\/legacy)?|sharing|print|document-picker|application)$/,
         replacement: path.resolve(__dirname, 'tests/stubs/vide.ts'),
       },
       { find: /^react-native$/, replacement: path.resolve(__dirname, 'tests/stubs/reactNative.ts') },

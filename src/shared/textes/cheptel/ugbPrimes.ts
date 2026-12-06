@@ -22,15 +22,14 @@ export const ugbPrimesTextes = {
     },
     { image: 'lettreDdt' },
   ],
-  reductionBudgetaire: 'Réduction pour plafonnement budgétaire (%)',
+  reductionBudgetaire: 'Réduction pour plafonnement budgétaire (€)',
   calculeSurStabilisateur: 'Réduction du stabilisateur (calculée)',
   calculeSurPlafonnement: 'Réduction du plafonnement budgétaire (calculée)',
   reductionRetenue: 'Réduction retenue (la plus élevée des deux)',
   reductionBudgetaireAide: [
     {
       texte: [
-        'Le taux de réduction pour plafonnement budgétaire du paiement de base (article D. 614-67 du code rural et de la pêche maritime) est fixé chaque année par arrêté : au titre de la campagne 2025, 3,8774 % (arrêté du 5 juin 2026, article 3). C’est le pourcentage de la ligne « Réduction pour plafonnement budgétaire » de votre relevé de situation (386,65 € sur 9 971,88 € avant réduction). Il est distinct du stabilisateur : les deux s’enregistrent, et c’est le plus élevé des deux pourcentages de réduction qui s’applique (le stabilisateur de 97,0805 % réduit de 2,9195 %) ; l’autre reste enregistré, sans effet. Vide ou 0 : aucune réduction pour plafonnement cette année. Texte de référence : ',
-        { libelle: 'Légifrance', lien: 'plafonnementBudgetaire' },
+        'Le montant de la ligne « Réduction pour plafonnement budgétaire » de votre relevé de situation : 386,65 € pour 2025, sur 9 971,88 € avant réduction (relevé du 17/06/2026). Il est distinct du stabilisateur : les deux s’enregistrent, et c’est la plus élevée des deux réductions qui s’applique ; l’autre reste enregistrée, sans effet. Vide ou 0 : aucune réduction pour plafonnement cette année.',
       ],
     },
   ],
@@ -44,6 +43,10 @@ export const ugbPrimesTextes = {
   plafond: 'Plafond',
   minimum: 'Seuil minimum',
   plafondTaux: 'Montant unitaire maximum (€)',
+  reductionTardive: 'Réduction pour dépôt tardif (€)',
+  sansReduction: 'Vide : aucune',
+  reductionTardiveAide:
+    'La demande d’aides déposée en retard fait l’objet d’une réduction : saisissez son montant (€), tel qu’il figure sur la ligne « Réduction pour dépôt tardif de la demande d’aides » de votre relevé. Elle se déduit du montant de l’aide.',
   sansPlafond: 'Vide : sans plafond',
   tranchesTitre: 'Montant de la zone : dégressivité par tranches',
   partFixe: 'Part fixe (€ par hectare)',

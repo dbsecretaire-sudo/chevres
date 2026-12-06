@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -20,10 +20,11 @@ import {
 } from '@/features/berger/services/saisies';
 import { SoinSimple } from '@/features/berger/screens/SoinSimple';
 import { MouvementSimple } from '@/features/berger/screens/MouvementSimple';
+import { AchatSimple } from '@/features/berger/screens/AchatSimple';
+import { CommandesSimple } from '@/features/berger/screens/CommandesSimple';
 import { CheptelSimple } from '@/features/berger/screens/CheptelSimple';
 import { FicheAnimalSimple } from '@/features/berger/screens/FicheAnimalSimple';
 import { annulerSoin } from '@/features/berger/services/soin';
-import { useRole } from '@/features/roles/context/RoleContext';
 import { useSynchronisation } from '@/features/sync/useSynchronisation';
 import { ROUTES } from '@/shared/constants/routes';
 import { TourismeSimple } from '@/features/commercial/simple/TourismeSimple';
@@ -41,7 +42,7 @@ const T = TEXTES.roles.berger;
 /** Le temps, après un changement d'écran, pendant lequel les appuis sont ignorés (en millisecondes). */
 const DELAI_APRES_UN_CHANGEMENT = 400;
 
-type But = 'naissance' | 'mort' | 'soin' | 'mouvement' | 'fiche';
+type But = 'naissance' | 'mort' | 'soin';
 
 /** Ce que le berger fait : choisir une zone, une saisie, scanner la boucle, (pour une naissance) dire combien de petits, puis voir que c'est enregistré — avec de quoi l'annuler. */
 type Etape =
@@ -54,6 +55,9 @@ type Etape =
   | { nom: 'petits'; mere: Chevre }
   | { nom: 'soin'; animal: Chevre }
   | { nom: 'mouvement'; animal: Chevre }
+  | { nom: 'depart'; animal: Chevre }
+  | { nom: 'achat' }
+  | { nom: 'commandes' }
   | { nom: 'cheptel' }
   | { nom: 'fiche'; animal: Chevre }
   | { nom: 'fait'; titre: string; detail: string; annuler: () => Promise<void> }
@@ -65,12 +69,13 @@ type Etape =
  * combien de petits, nés aujourd'hui) et « Enregistrer une mort » (on scanne la boucle, morte aujourd'hui). La secrétaire complète le reste à la maison : les fiches sont marquées « à compléter ».
  */
 export default function EcranBerger() {
-  const { choisir } = useRole();
   const sync = useSynchronisation();
   const router = useRouter();
   /** Les saisies du mode normal pas encore envoyées : écrites sous « Envoyer ». */
   const aEnvoyer = useAEnvoyer();
   const [etape, setEtape] = useState<Etape>({ nom: 'accueil' });
+  /** Le retour interne des commandes (sa flèche revient à l'étape d'avant) : false à la liste, qui quitte les commandes. */
+  const retourCommandes = useRef<() => boolean>(() => false);
   const [numero, setNumero] = useState('');
   /** Les petits d'une naissance : combien de femelles et combien de mâles (de 0 à 6 chacun). */
   const [femelles, setFemelles] = useState(0);
@@ -93,21 +98,10 @@ export default function EcranBerger() {
     await sync.envoyer();
   };
 
-  /** La boucle est connue (scannée ou saisie) : on retrouve l'animal, puis on enregistre la mort ou on demande le nombre de petits. */
-  const surBoucle = async (but: But, boucle: string) => {
+  /** Le décès naturel : on l'enregistre, et l'écran de confirmation propose de l'annuler. */
+  const enregistrerLaMort = async (animal: Chevre) => {
+    const boucle = (animal.numeroBoucle ?? '').trim();
     try {
-      const animal = animalDeLaBoucle(await animauxDuTroupeau(), boucle);
-      if (!animal) return setEtape({ nom: 'erreur', but, message: T.introuvable(boucle) });
-      if (but === 'soin') return setEtape({ nom: 'soin', animal });
-      if (but === 'mouvement') return setEtape({ nom: 'mouvement', animal });
-      if (but === 'fiche') return setEtape({ nom: 'fiche', animal });
-      if (but === 'naissance') {
-        if (animal.sexe !== SEXE.FEMELLE)
-          return setEtape({ nom: 'erreur', but, message: T.pasUneFemelle(boucle) });
-        setFemelles(0);
-        setMales(0);
-        return setEtape({ nom: 'petits', mere: animal });
-      }
       const avant = await enregistrerUneMort(animal);
       await noterAEnvoyer();
       setEtape({
@@ -119,6 +113,26 @@ export default function EcranBerger() {
           await noterAEnvoyer(-1);
         },
       });
+    } catch {
+      setEtape({ nom: 'erreur', but: 'mort', message: T.erreur });
+    }
+  };
+
+  /** La boucle est connue (scannée ou saisie) : on retrouve l'animal, puis on demande le nombre de petits, ou ce qui est arrivé à la chèvre. */
+  const surBoucle = async (but: But, boucle: string) => {
+    try {
+      const animal = animalDeLaBoucle(await animauxDuTroupeau(), boucle);
+      if (!animal) return setEtape({ nom: 'erreur', but, message: T.introuvable(boucle) });
+      if (but === 'soin') return setEtape({ nom: 'soin', animal });
+      if (but === 'naissance') {
+        if (animal.sexe !== SEXE.FEMELLE)
+          return setEtape({ nom: 'erreur', but, message: T.pasUneFemelle(boucle) });
+        setFemelles(0);
+        setMales(0);
+        return setEtape({ nom: 'petits', mere: animal });
+      }
+      // Décès / Départ : la question (mort naturelle, ou vente/départ à l'abattoir) vient avant tout enregistrement.
+      return setEtape({ nom: 'depart', animal });
     } catch {
       setEtape({ nom: 'erreur', but, message: T.erreur });
     }
@@ -162,36 +176,14 @@ export default function EcranBerger() {
                 onPress={chevres}
                 icone={(c) => <Ionicons name="paw" size={30} color={c} />}
               />
+              {/* Les commandes en cours des clients, et une nouvelle commande en quelques appuis. */}
               <TuileMaquette
                 variante="simple"
-                libelle={T.fromagerie}
-                onPress={() => setEtape({ nom: 'fromagerie' })}
-                icone={(c) => <MaterialCommunityIcons name="cheese" size={30} color={c} />}
-              />
-              <TuileMaquette
-                variante="simple"
-                libelle={T.tourisme}
-                onPress={() => setEtape({ nom: 'tourisme' })}
-                icone={(c) => <Ionicons name="trail-sign" size={30} color={c} />}
-              />
-              <TuileMaquette
-                variante="simple"
-                libelle={T.argent}
-                onPress={() => router.push(ROUTES.COMPTABILITE_LISTE as never)}
-                icone={(c) => <Ionicons name="cash-outline" size={30} color={c} />}
-              />
-              <TuileMaquette
-                variante="simple"
-                libelle={sync.occupe === 'envoi' ? T.envoiEnCours : T.envoyer}
-                detail={aEnvoyer > 0 ? T.aEnvoyer(aEnvoyer) : undefined}
-                onPress={envoyer}
-                desactive={aEnvoyer === 0 || sync.occupe !== null}
-                icone={(c) => <Ionicons name="cloud-upload" size={30} color={c} />}
+                libelle={T.commandes}
+                onPress={() => setEtape({ nom: 'commandes' })}
+                icone={(c) => <Ionicons name="receipt-outline" size={30} color={c} />}
               />
               </View>
-              <Pressable style={styles.discret} onPress={() => choisir(undefined)} accessibilityRole="button">
-                <Text style={styles.discretTexte}>{T.changerDeRole}</Text>
-              </Pressable>
             </View>
           ) : null}
 
@@ -207,16 +199,9 @@ export default function EcranBerger() {
                 onPress={() => commencer('naissance')}
                 icone={(c) => <Ionicons name="heart" size={30} color={c} />}
               />
-              <TuileMaquette
-                variante="simple"
-                libelle="Numéro chèvre"
-                onPress={() => commencer('fiche')}
-                icone={(c) => <Ionicons name="scan" size={30} color={c} />}
-              />
               {/* Le répertoire des naissances : les chèvres qui ont mis bas ces six derniers mois, par numéro de boucle. */}
               <TuileMaquette
                 variante="simple"
-                large
                 libelle="Répertoire des naissances"
                 onPress={() => router.push(ROUTES.FERME_REPERTOIRE_NAISSANCES as never)}
                 icone={(c) => <Ionicons name="list" size={30} color={c} />}
@@ -227,17 +212,19 @@ export default function EcranBerger() {
                 onPress={() => commencer('soin')}
                 icone={(c) => <Ionicons name="medkit" size={30} color={c} />}
               />
-              <TuileMaquette
-                variante="simple"
-                libelle={T.mouvement}
-                onPress={() => commencer('mouvement')}
-                icone={(c) => <Ionicons name="swap-horizontal" size={30} color={c} />}
-              />
+              {/* Décès / Départ : après la boucle, on demande s'il s'agit d'une mort naturelle ou d'un départ (vente, abattoir). */}
               <TuileMaquette
                 variante="simple"
                 libelle={T.mort}
                 onPress={() => commencer('mort')}
                 icone={(c) => <MaterialCommunityIcons name="grave-stone" size={30} color={c} />}
+              />
+              {/* L'achat : l'ajout d'une chèvre entrée au cheptel (sa boucle, son vendeur, sa date, un prix facultatif). */}
+              <TuileMaquette
+                variante="simple"
+                libelle={T.achat}
+                onPress={() => setEtape({ nom: 'achat' })}
+                icone={(c) => <Ionicons name="paw" size={30} color={c} />}
               />
               <TuileMaquette
                 variante="simple"
@@ -278,9 +265,44 @@ export default function EcranBerger() {
               <FicheAnimalSimple
                 animal={etape.animal}
                 onSoin={() => setEtape({ nom: 'soin', animal: etape.animal })}
-                onMouvement={() => setEtape({ nom: 'mouvement', animal: etape.animal })}
                 onNaissance={() => surBoucle('naissance', (etape.animal.numeroBoucle ?? '').trim())}
                 onDeces={() => surBoucle('mort', (etape.animal.numeroBoucle ?? '').trim())}
+              />
+            </View>
+          ) : null}
+
+          {etape.nom === 'commandes' ? (
+            // Sans l'espace habituel entre l'en-tête et la liste : le résumé des commandes remonte juste sous le titre.
+            <View style={[styles.contenu, { gap: 0 }]}>
+              <EnteteBerger
+                titre={T.commandes}
+                onRetour={() => {
+                  if (!retourCommandes.current()) accueil();
+                }}
+                aEnvoyer={aEnvoyer}
+                onEnvoyer={envoyer}
+              />
+              <CommandesSimple retourRef={retourCommandes} />
+            </View>
+          ) : null}
+
+          {etape.nom === 'achat' ? (
+            <View style={styles.contenu}>
+              <EnteteBerger titre={T.achat} onRetour={chevres} aEnvoyer={aEnvoyer} onEnvoyer={envoyer} />
+              <AchatSimple onFait={(titre, detail, annuler) => setEtape({ nom: 'fait', titre, detail, annuler })} />
+            </View>
+          ) : null}
+
+          {etape.nom === 'depart' ? (
+            <View style={styles.contenu}>
+              <EnteteBerger titre={T.mort} onRetour={chevres} aEnvoyer={aEnvoyer} onEnvoyer={envoyer} />
+              <Text style={styles.detail}>{T.departBoucle((etape.animal.numeroBoucle ?? '').trim())}</Text>
+              <Text style={styles.message}>{T.departQuestion}</Text>
+              <Button label={T.departNaturelle} onPress={() => enregistrerLaMort(etape.animal)} />
+              <Button
+                label={T.departAbattoir}
+                variant="secondary"
+                onPress={() => setEtape({ nom: 'mouvement', animal: etape.animal })}
               />
             </View>
           ) : null}
@@ -302,15 +324,7 @@ export default function EcranBerger() {
           {etape.nom === 'scan' ? (
             <View style={styles.scanner}>
               <Text style={[styles.message, styles.messageClair, { padding: 12 }]}>
-                {etape.but === 'naissance'
-                  ? T.scanNaissance
-                  : etape.but === 'soin'
-                    ? T.scanSoin
-                    : etape.but === 'mouvement'
-                      ? T.scanMouvement
-                      : etape.but === 'fiche'
-                          ? T.scanFiche
-                          : T.scanMort}
+                {etape.but === 'naissance' ? T.scanNaissance : etape.but === 'soin' ? T.scanSoin : T.scanMort}
               </Text>
               <ScannerBoucleCore
                 onDetected={(boucle) => surBoucle(etape.but, boucle)}

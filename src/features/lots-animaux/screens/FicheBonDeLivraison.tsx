@@ -163,7 +163,7 @@ export default function FicheBonDeLivraison({ id }: { id: string }) {
       ...existant,
       boucles: [...new Set([...deja, ...bouclesDuLot({ boucles })])].sort().join(', '),
       factureId: factureId || undefined,
-      poidsKg: poidsTotal(abattusDuJour),
+      // Le poids du lot vient de la facture de vente (il n'est pas recalculé ici).
       contactCle: contactCle || undefined,
       // Pas de montant sans facture : les frais d'abattoir sont ceux de la facture liée.
       fraisAbattoir: undefined,
@@ -226,9 +226,11 @@ export default function FicheBonDeLivraison({ id }: { id: string }) {
   );
   /** Un bon de livraison porte son propre document de circulation (créé avant la facture, qui ne le change pas) ; un autre celui de sa facture. */
   const documentDuBon = existant?.depart ? existant.documentCirculation : liee?.documentCirculation;
+  // Le modèle prend les animaux du lot (ceux de sa liste de boucles, comme à l'écran), pas seulement ceux dont le statut est « abattoir » :
+  // une vente a pu changer ce statut, et la liste vide faisait que rien ne se produisait.
   const genererLeModele = () =>
     existant?.abattoir
-      ? exporterDocumentCirculationAbattoirPdf(existant.abattoir, abattusDuJour.map((a) => a.id), liee?.tiers, false, mortsTransport).catch(() => undefined)
+      ? exporterDocumentCirculationAbattoirPdf(existant.abattoir, [...idsDuBon], liee?.tiers, false, mortsTransport).catch(() => undefined)
       : undefined;
   /** Les numéros des bêtes déclarées inconsommables ou mortes pendant le transport : en rouge dans la liste des boucles. */
   const bouclesEnEvidence = new Set(
@@ -367,7 +369,7 @@ export default function FicheBonDeLivraison({ id }: { id: string }) {
               <FormField
                 label={T.poidsDuLot}
                 aide={T.poidsDuLotAide}
-                value={poidsTotal(abattusDuJour) !== undefined ? String(poidsTotal(abattusDuJour)).replace('.', ',') : ''}
+                value={(existant?.poidsKg ?? poidsTotal(abattusDuJour))?.toString().replace('.', ',') ?? ''}
                 editable={false}
                 style={commonStyles.verrouille}
                 keyboardType="decimal-pad"

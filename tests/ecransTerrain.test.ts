@@ -58,13 +58,12 @@ describe('écrans terrain des zones de l’accueil', () => {
     expect(tuilesDuTerrain('troupeau', comptes({ ventesSansDocument: 2 })).find((t) => t.cle === 'gestion')).toMatchObject({ nombre: 2, alerte: true });
   });
 
-  it('Gestion regroupe les réglages du cheptel, le bilan, les lots et le lait ; l’historique n’a plus de groupe, ni de doublon avec les tuiles', () => {
+  it('Gestion regroupe les réglages du cheptel, le bilan et les lots ; le lait par animal est dans Soin / traitement (Statistiques) ; l’historique n’a plus de groupe, ni de doublon avec les tuiles', () => {
     const tuiles = tuilesDuTerrain('troupeau', comptes());
     expect(tuiles.filter((t) => t.groupe === 'Gestion').map((t) => t.titre)).toEqual([
       'Réglages du cheptel',
       'Bilan annuel',
       'Lots d’animaux',
-      'Lait par animal',
     ]);
     expect(tuiles.some((t) => t.groupe === 'Historique')).toBe(false);
     expect(tuiles.some((t) => t.titre === 'Naissances' || t.titre === 'Sorties et morts' || t.titre === 'Stock')).toBe(false);

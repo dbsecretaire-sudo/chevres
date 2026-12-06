@@ -10,8 +10,10 @@ import {
   UNITE_VENTE,
 } from '@/shared/constants/comptabilite';
 import { STATUT_COMMANDE, STATUTS_COMMANDE_OUVERTE } from '@/shared/constants/commercial';
-import { GENRE_ARTICLE } from '@/shared/constants/stock';
+import { GENRE_ARTICLE, ROLE_VIANDE } from '@/shared/constants/stock';
 import { tauxTvaDeLaVente } from '@/shared/dictionnaire/tauxParProduit';
+import { roleDeLaViande } from '@/features/stock/services/stock';
+import { todayISO } from '@/shared/utils/dates';
 
 const arrondi = (valeur: number): number => Math.round(valeur * 100) / 100;
 
@@ -196,4 +198,78 @@ export async function annulerLivraison(commande: Commande): Promise<Commande> {
     venteIds: undefined,
     lignesFacturees: undefined,
   });
+}
+
+/** Une ligne au kilo (cabri, animal mort, animal vivant) : sa quantité est un poids, et ses animaux (boucles) partent avec la vente. */
+export const estLigneAuKilo = (article: string): boolean => roleDeLaViande(article) !== undefined;
+
+/** Ce qui manque pour marquer une commande payée : le poids, puis les animaux, de chaque ligne au kilo. Rien quand tout est là. */
+export function manquePourPayer(commande: Commande): string | undefined {
+  const ligne = commande.lignes.find(
+    (l) => estLigneAuKilo(l.article) && (!(l.quantite > 0) || (l.animalIds ?? []).length === 0),
+  );
+  if (!ligne) return undefined;
+  if (!(ligne.quantite > 0)) return `Il manque le poids de « ${ligne.libelle} ».`;
+  return `Il manque les animaux de « ${ligne.libelle} ». Choisissez-les avec « Modifier les animaux ».`;
+}
+
+/**
+ * La vente d'une ligne au kilo : les animaux choisis sortent du cheptel, et le prix est le poids × le prix au kilo de la ligne. Un cabri ou un
+ * animal mort se vend mort ; un animal vivant, vivant. Sans facture (le choix se fait en mode avancé).
+ */
+function venteDAnimauxDeLaLigne(commande: Commande, ligne: LigneCommande, date: string, activite: ActiviteComptable): Omit<Vente, 'id'> {
+  const role = roleDeLaViande(ligne.article);
+  const ids = ligne.animalIds ?? [];
+  return {
+    activite,
+    date,
+    categorie: CATEGORIE_VENTE.VIANDE,
+    precision: ligne.libelle,
+    quantite: ids.length,
+    unite: UNITE_VENTE.PIECE,
+    poidsKg: ligne.quantite,
+    prix: totalLigne(ligne),
+    tauxTva: tauxTvaDeLaVente(CATEGORIE_VENTE.VIANDE),
+    client: commande.client,
+    choixFacture: TYPE_CHOIX_FACTURE.SANS_FACTURE,
+    jeune: role === ROLE_VIANDE.JEUNE ? true : undefined,
+    etatAnimaux: role === ROLE_VIANDE.VIVANT ? 'vivants' : 'morts',
+    animaux: ids.join(SEPARATEUR_ANIMAUX),
+    circuit: commande.circuit,
+    commandeId: commande.id,
+  };
+}
+
+/**
+ * Marque une commande payée : chaque ligne devient une vente (les animaux au kilo avec leurs animaux, les fromages et la charcuterie à la pièce).
+ * La vente est datée de la livraison prévue, sinon d'aujourd'hui. Ses identifiants sont gardés sur la commande, pour la défaire.
+ * Ses lignes sont marquées facturées : « Livrer » en mode avancé ne les vend pas une seconde fois.
+ */
+export async function encaisserCommande(commande: Commande, activite: ActiviteComptable): Promise<Commande> {
+  const date = commande.livraisonPrevue || todayISO();
+  const venteIds: string[] = [];
+  const lignes = commande.lignes.filter((l) => l.quantite > 0);
+  for (const ligne of lignes) {
+    const vente = await enregistrerVente(
+      estLigneAuKilo(ligne.article)
+        ? venteDAnimauxDeLaLigne(commande, ligne, date, activite)
+        : venteDeLaLigne({ ...commande, enAttente: undefined }, ligne, date, activite, false),
+    );
+    venteIds.push(vente.id);
+  }
+  const facturees = new Set([...(commande.lignesFacturees ?? []), ...lignes.map((l) => l.id)]);
+  return { ...commande, enAttente: undefined, venteIds, lignesFacturees: [...facturees] };
+}
+
+/**
+ * Défait le paiement : les ventes de la commande sont retirées (le stock et les animaux reviennent). Une commande pas encore livrée
+ * repart sans lignes facturées ; une commande livrée garde les siennes.
+ */
+export async function retirerVentesDeLaCommande(commande: Commande): Promise<Commande> {
+  for (const id of commande.venteIds ?? []) await supprimerVente(id);
+  return {
+    ...commande,
+    venteIds: undefined,
+    lignesFacturees: commande.statut === STATUT_COMMANDE.LIVREE ? commande.lignesFacturees : undefined,
+  };
 }

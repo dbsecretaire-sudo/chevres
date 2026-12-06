@@ -14,6 +14,7 @@ import {
   useDetailsOuverts,
 } from '@/features/cheptel/components/bilan/BilanBriques';
 import { commonStyles } from '@/shared/styles/commonStyles';
+import { colors } from '@/shared/theme/colors';
 import { TEXTES } from '@/shared/textes';
 
 interface CarteProps {
@@ -67,6 +68,16 @@ export function CarteCabris({ bilan, precedent, annee, ouverte, onBasculer }: Ca
             <>
               <View style={commonStyles.separateur} />
               <View style={commonStyles.gap2}>
+                <Ligne
+                  label={TEXTES.cheptel.bilanAnnuel.tTotalNaissancesPremierSemestre(annee)}
+                  valeur={bilan.naissancesPremierSemestre}
+                  comparaison={precedent?.naissancesPremierSemestre}
+                />
+                <Ligne
+                  label={TEXTES.cheptel.bilanAnnuel.tTotalNaissancesSecondSemestre(annee)}
+                  valeur={bilan.naissancesSecondSemestre}
+                  comparaison={precedent?.naissancesSecondSemestre}
+                />
                 <Ligne
                   label={TEXTES.cheptel.bilanAnnuel.vendusStock}
                   valeur={bilan.cabritsVendusBoucles}
@@ -257,7 +268,14 @@ export function CarteEffectif({
   /** La prime prévisionnelle : son total, ou rien quand aucun taux n'est renseigné. */
   prime?: number;
   /** Le montant de chaque aide comptée dans la prime prévisionnelle, avec son nom court. */
-  lignesPrime: { cle: string; nomCourt: string; montant: number; ecart?: boolean }[];
+  lignesPrime: {
+    cle: string;
+    nomCourt: string;
+    montant: number;
+    ecart?: boolean;
+    reductionBudgetaire?: number;
+    reductionDuStabilisateur?: number;
+  }[];
   /** La saison où l'on compte les aides perçues (de septembre à août). */
   saison: { debut: string; fin: string };
   ouverte: boolean;
@@ -295,7 +313,7 @@ export function CarteEffectif({
               {prime === undefined ? T.formule : formatMontant(prime)}
             </Text>
           </View>
-          {lignesPrime.map((l) => (
+          {lignesPrime.flatMap((l) => [
             <View key={l.cle} style={[styles.ligne, styles.ligneDetail]}>
               <View style={commonStyles.rowCentre}>
                 <Text style={commonStyles.muted}>{l.nomCourt}</Text>
@@ -307,8 +325,15 @@ export function CarteEffectif({
                 ) : null}
               </View>
               <Text style={commonStyles.muted}>{formatMontant(l.montant)}</Text>
-            </View>
-          ))}
+            </View>,
+            // La réduction pour plafonnement budgétaire : sur sa propre ligne, sous l'aide concernée, en rouge. Elle n'apparaît que si c'est elle qui est retenue.
+            l.reductionBudgetaire && l.reductionBudgetaire >= (l.reductionDuStabilisateur ?? 0) ? (
+              <View key={`${l.cle}-reduction`} style={[styles.ligne, styles.ligneDetail]}>
+                <Text style={commonStyles.muted}>Réduction pour plafonnement budgétaire</Text>
+                <Text style={[commonStyles.muted, { color: colors.danger }]}>−{formatMontant(l.reductionBudgetaire)}</Text>
+              </View>
+            ) : null,
+          ])}
           {lignesPrime.some((l) => l.ecart) ? (
             <View style={commonStyles.rowCentre}>
               <Text style={commonStyles.required}>*</Text>

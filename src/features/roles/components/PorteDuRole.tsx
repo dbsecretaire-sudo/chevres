@@ -1,9 +1,8 @@
 import type { PropsWithChildren } from 'react';
-import { ChoixDuRole } from '@/features/roles/components/ChoixDuRole';
 import { useRole } from '@/features/roles/context/RoleContext';
 
-/** Tant que le mode n'est pas choisi, rien d'autre ne s'ouvre : seul le choix « Quel mode ? » s'affiche. */
+/** Tant que le mode du compte n'est pas connu (une fraction de seconde), rien ne s'ouvre. Le mode se bascule ensuite depuis l'avatar. */
 export function PorteDuRole({ children }: PropsWithChildren) {
   const { role } = useRole();
-  return role ? <>{children}</> : <ChoixDuRole />;
+  return role ? <>{children}</> : null;
 }

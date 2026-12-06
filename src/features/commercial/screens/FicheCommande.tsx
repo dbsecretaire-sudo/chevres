@@ -255,7 +255,8 @@ export default function FicheCommande() {
         lotIds: l.lotIds.length ? l.lotIds : undefined,
         animalIds: l.animalIds.length ? l.animalIds : undefined,
       }))
-      .filter((l) => l.quantite > 0);
+      // Une ligne au kilo sans poids encore (le poids s'ajoute après la préparation) reste si elle a son nombre d'animaux.
+      .filter((l) => l.quantite > 0 || (l.nombre ?? 0) > 0);
 
   const total = totalCommande({ lignes: lignesFinales() });
   const nomClient = client ? nomComplet(client) : clientLibre.trim();

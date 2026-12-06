@@ -10,7 +10,7 @@ import { PARAMETRES_ESPECE, SEXE, STATUT_CHEVRE } from '@/shared/constants/chept
 import { deEspeceCourante, especeDe } from '@/features/cheptel/utils/espece';
 import { especeCourante, type EspeceAnimale } from '@/shared/dictionnaire/animaux';
 import { synchroniserPoseBoucles } from '@/features/stock/services/boucles';
-import { misesBasDeLaSaison, type MisesBasDeLaSaison } from '@/features/cheptel/services/misesBasSaison';
+import { derniereMiseBasParMere } from '@/features/cheptel/services/misesBasSaison';
 
 /** Animaux vivants de l'espèce courante. */
 export async function listChevresVivantes(): Promise<Chevre[]> {
@@ -149,9 +149,9 @@ export async function naissancesDeLaMere(mere: string, dates: string[]): Promise
     .sort((a, b) => (a.numeroBoucle ?? '').localeCompare(b.numeroBoucle ?? ''));
 }
 
-/** Les mises bas de la saison de l'année, par mère de l'espèce courante (voir misesBasDeLaSaison). */
-export async function chargerMisesBasDeLaSaison(annee: number): Promise<Record<string, MisesBasDeLaSaison>> {
-  return misesBasDeLaSaison(deEspeceCourante(await loadAllYears(CATEGORIE_STOCKAGE.CHEPTEL)), annee);
+/** La date de la dernière mise bas de chaque mère de l'espèce courante, toutes années (voir derniereMiseBasParMere). */
+export async function chargerDerniereMiseBasParMere(): Promise<Record<string, string>> {
+  return derniereMiseBasParMere(await listTousLesAnimauxDeLEspece());
 }
 
 export async function getChevre(id: string): Promise<Chevre | undefined> {

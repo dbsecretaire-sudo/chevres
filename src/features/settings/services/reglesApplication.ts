@@ -165,12 +165,12 @@ export function reglesDeLApplication(): GroupeDeRegles[] {
         {
           id: 'ventes.etat',
           titre: 'Animaux vivants ou morts',
-          texte: 'Un client de catégorie Abattoir reçoit toujours les animaux vivants. Pour des adultes, la ligne choisie décide (« sur pied » : morts ; « vivant » : vivants). Pour des cabris : toujours morts avec facture, au choix sans facture (morts par défaut).',
+          texte: 'Un client de catégorie Abattoir reçoit toujours les animaux vivants. Pour des adultes, la ligne choisie décide (« animal mort » : morts ; « vivant » : vivants). Pour des cabris : toujours morts avec facture, au choix sans facture (morts par défaut).',
         },
         {
           id: 'ventes.datePied',
-          titre: 'Cabri ou chèvre sur pied',
-          texte: 'Le détail de la vente (cabri ou chèvre sur pied) se choisit d’après l’âge de l’animal à la date de la facture ; un tiptag est toujours un cabri. Une vente ouverte d’un jour d’abattage dans les deux mois qui précèdent la facture est d’office une vente de cabris.',
+          titre: 'Cabri ou animal mort',
+          texte: 'Le détail de la vente (cabri ou animal mort) se choisit d’après l’âge de l’animal à la date de la facture ; un tiptag est toujours un cabri. Une vente ouverte d’un jour d’abattage dans les deux mois qui précèdent la facture est d’office une vente de cabris.',
         },
         {
           id: 'ventes.sortie',
@@ -200,12 +200,12 @@ export function reglesDeLApplication(): GroupeDeRegles[] {
         {
           id: 'ventes.poids',
           titre: 'Poids',
-          texte: 'Un animal sur pied ou un petit ne se vend pas sans dire lesquels ni leur poids. Un animal vivant se vend à la tête (prix d’un animal × leur nombre, sans poids) ; vendu au poids vif (réforme), son poids n’est qu’une estimation : il ne passe ni sur la balance ni par l’abattoir, donc ni date d’abattoir ni frais d’abattoir à refacturer.',
+          texte: 'Un animal mort ou un petit ne se vend pas sans dire lesquels ni leur poids. Un animal vivant se vend à la tête (prix d’un animal × leur nombre, sans poids) ; vendu au poids vif (réforme), son poids n’est qu’une estimation : il ne passe ni sur la balance ni par l’abattoir, donc ni date d’abattoir ni frais d’abattoir à refacturer.',
         },
         {
           id: 'ventes.animauxProposes',
           titre: 'Animaux proposés',
-          texte: 'La liste des animaux d’une vente propose ceux présents sur l’exploitation à la date de la facture. Pour un animal sur pied vendu avec facture, seuls sont proposés ceux déjà passés à l’abattoir (avec boucle, sans les tiptag) et pas encore facturés.',
+          texte: 'La liste des animaux d’une vente propose ceux présents sur l’exploitation à la date de la facture. Pour un animal mort vendu avec facture, seuls sont proposés ceux déjà passés à l’abattoir (avec boucle, sans les tiptag) et pas encore facturés.',
         },
       ],
     },
@@ -257,7 +257,7 @@ export function reglesDeLApplication(): GroupeDeRegles[] {
         {
           id: 'compta.ateliers',
           titre: 'Marge par atelier',
-          texte: 'Une vente va dans l’atelier de sa catégorie : le lait, le fromage ; la viande selon son détail — les petits (cabris) dans l’atelier « Viande », un animal sur pied ou vivant dans « Reproducteurs et réformes » ; la boucherie et la charcuterie dans « Boucherie et charcuterie ». Une dépense sans atelier choisi est une charge commune, répartie entre les ateliers au prorata de leurs recettes ; la liste des ateliers d’une dépense suit l’espèce (pas d’œufs pour des chèvres).',
+          texte: 'Une vente va dans l’atelier de sa catégorie : le lait, le fromage ; la viande selon son détail — les petits (cabris) dans l’atelier « Viande », un animal mort ou vivant dans « Reproducteurs et réformes » ; la boucherie et la charcuterie dans « Boucherie et charcuterie ». Une dépense sans atelier choisi est une charge commune, répartie entre les ateliers au prorata de leurs recettes ; la liste des ateliers d’une dépense suit l’espèce (pas d’œufs pour des chèvres).',
         },
         {
           id: 'compta.nonFacturee',

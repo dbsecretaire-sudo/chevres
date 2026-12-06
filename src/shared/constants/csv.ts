@@ -171,6 +171,7 @@ export const COLONNES_CSV: Record<ValeurDe<typeof CATEGORIE_STOCKAGE>, string[]>
     'chevreNumeroBoucle',
     'type',
     'typeDocument',
+    'terrainId',
     'resultat',
     'notes',
     'fichiers',

@@ -156,6 +156,8 @@ export const TEXTES_COMMERCIAL = {
         livraison ? `${client} · livraison le ${livraison}` : client,
       pieces: (n: number) => `${n} pièce${n > 1 ? 's' : ''}`,
       animaux: (n: number) => `${n} animal${n > 1 ? 'aux' : ''}`.replace('animalaux', 'animaux'),
+      /** Le bouton d'une commande : le nombre d'animaux réservés, et un lien vers « Viande vendue › Réservés ». */
+      reservations: (n: number) => (n > 1 ? `${n} réservations` : `${n} réservation`),
     },
   },
   commande: {

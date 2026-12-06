@@ -19,7 +19,8 @@ import { useFondChamp } from '@/shared/theme/FondChampContext';
 const T = TEXTES.commun.dateField;
 
 interface Props {
-  label: string;
+  /** Le libellé, au-dessus du champ. Absent : le champ seul, sans libellé ni note de format. */
+  label?: string;
   value: string; // ISO YYYY-MM-DD
   onChange: (iso: string) => void;
   required?: boolean;
@@ -30,9 +31,11 @@ interface Props {
   anneeImposee?: number;
   /** Vrai : la date s'écrit jour d'abord, « JJ/MM/AAAA » (les filtres, et tout champ du poste Windows qui se tape), au lieu de « AAAA-MM-JJ ». Sur le web, c'est toujours le cas. */
   jourMoisAnnee?: boolean;
+  /** Vrai : le libellé est centré au-dessus du champ, sans la note de format (les écrans simples, aux gros champs). */
+  centre?: boolean;
 }
 
-export function DateField({ label, value, onChange, required, anneeImposee, jourMoisAnnee: jourMoisAnneeDemande }: Props) {
+export function DateField({ label, value, onChange, required, anneeImposee, jourMoisAnnee: jourMoisAnneeDemande, centre }: Props) {
   // Sur le web (le poste Windows), on tape toutes les dates « JJ/MM/AAAA » ; la valeur remontée reste « AAAA-MM-JJ ».
   const jourMoisAnnee = jourMoisAnneeDemande || Platform.OS === 'web';
   const [showPicker, setShowPicker] = useState(false);
@@ -58,15 +61,23 @@ export function DateField({ label, value, onChange, required, anneeImposee, jour
   const prefixe = anneeImposee ? `${anneeImposee}-` : '';
 
   /** Le libellé, et à sa droite la note (le format attendu) : sur une même ligne, au-dessus du champ. */
-  const entete = (note: ReactNode) => (
-    <View style={commonStyles.enteteChamp}>
-      <Text style={commonStyles.lineSemiBold}>
-        {label}
-        {required ? <Text style={commonStyles.required}> *</Text> : null}
-      </Text>
-      {note}
-    </View>
-  );
+  const entete = (note: ReactNode) =>
+    !label ? null : centre ? (
+      <View style={{ alignItems: 'center' }}>
+        <Text style={[commonStyles.lineSemiBold, { textAlign: 'center' }]}>
+          {label}
+          {required ? <Text style={commonStyles.required}> *</Text> : null}
+        </Text>
+      </View>
+    ) : (
+      <View style={commonStyles.enteteChamp}>
+        <Text style={commonStyles.lineSemiBold}>
+          {label}
+          {required ? <Text style={commonStyles.required}> *</Text> : null}
+        </Text>
+        {note}
+      </View>
+    );
 
   const aide = anneeImposee ? (
     <Text style={[commonStyles.note, commonStyles.noteDroite]}>

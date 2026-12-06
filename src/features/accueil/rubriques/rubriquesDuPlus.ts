@@ -17,6 +17,8 @@ export interface LigneRubrique {
 export interface SectionRubrique {
   titre: string;
   lignes: LigneRubrique[];
+  /** Le titre de la section dont elle fait partie : sur une page en tuiles, elle s'affiche sous cette tuile (et non en tuile à part). */
+  dans?: string;
 }
 
 /** Une page de rubrique du mode avancé : son titre, sa phrase d'accroche, et ses groupes de lignes (comme sur la maquette). */
@@ -65,9 +67,10 @@ export const RUBRIQUES: Record<string, Rubrique> = {
         ],
       },
       {
-        titre: 'Alimentation',
+        titre: 'Statistiques',
         lignes: [
           { libelle: 'Aliments', aide: 'Rations et aliments des animaux', icone: 'nutrition-outline', route: ROUTES.SANTE_ALIMENTATION },
+          { libelle: 'Lait par animal', aide: 'Lait et traites', icone: 'water-outline', route: ROUTES.PRODUCTION_LAIT },
         ],
       },
       {
@@ -118,38 +121,63 @@ export const RUBRIQUES: Record<string, Rubrique> = {
     titre: 'Documents',
     sousTitre: '',
     sections: [
+      // Tuile « Contrôle et réglementation » : le terrain, les boucles, la qualité du lait (le lait seulement), et les documents de l'exploitation.
       {
-        titre: 'Contrôles et réglementation',
+        titre: 'Contrôle et réglementation',
         lignes: [
-          { libelle: 'Contrôles des animaux', aide: 'Identification et registre d’élevage', icone: 'checkmark-circle-outline', route: ROUTES.santeControlesOnglet(FAMILLE_CONTROLE.ANIMAUX, FAMILLE_CONTROLE.ANIMAUX) },
-          { libelle: 'Boucles', aide: 'Les numéros de boucle des animaux', icone: 'pricetag-outline', route: ROUTES.lieu('boucles') },
           { libelle: 'Terrains', aide: 'Contrôles de surface', icone: 'map-outline', route: ROUTES.santeControles(FAMILLE_CONTROLE.SURFACE) },
+          // Les boucles et les contrôles des animaux sont un seul volet : la liste s'ouvre avec ses puces (Boucles, Contrôles des animaux).
+          { libelle: 'Boucles et contrôles des animaux', aide: 'Numéros de boucle, identification et registre d’élevage', icone: 'pricetag-outline', route: ROUTES.santeControles(FAMILLE_CONTROLE.ANIMAUX) },
+          // La liste du lait s'ouvre avec ses trois onglets (Analyses, Résumé, Contrôles).
+          // Ouverte d'ici, elle revient aux Documents (son adresse porte « lieu=analyses-lait », que la liste ignore).
+          { libelle: 'Analyses du lait', aide: 'Analyses, résumé et contrôles du lait', icone: 'water-outline', route: `${ROUTES.santeControles('laitier')}&lieu=analyses-lait` },
           { libelle: 'Cadre réglementaire', aide: 'Vue d’ensemble des obligations', icone: 'shield-checkmark-outline', route: ROUTES.CADRE_REGLEMENTAIRE_ATELIER },
-          { libelle: 'Registre des analyses', aide: 'Résultats par lot et par date', icone: 'list-outline', route: ROUTES.PRODUCTION_REGISTRE_ANALYSES },
-          { libelle: 'Rappels de lots', aide: 'Lots à rappeler et rappels faits', icone: 'notifications-outline', route: ROUTES.PRODUCTION_RAPPELS_LOTS },
-          { libelle: 'Historique des rappels', aide: 'Rappels validés, à remettre à valider', icone: 'time-outline', route: ROUTES.RAPPELS_HISTORIQUE },
         ],
       },
+      // Tuile « Contrôle production » : les rappels, et toutes les analyses (registre).
+      {
+        titre: 'Contrôle production',
+        lignes: [
+          { libelle: 'Rappels de lots', aide: 'Lots à rappeler et rappels faits', icone: 'notifications-outline', route: ROUTES.PRODUCTION_RAPPELS_LOTS },
+          { libelle: 'Historique des rappels', aide: 'Rappels validés, à remettre à valider', icone: 'time-outline', route: ROUTES.RAPPELS_HISTORIQUE },
+          { libelle: 'Registre des analyses', aide: 'Toutes les analyses, par lot et par date', icone: 'list-outline', route: ROUTES.PRODUCTION_REGISTRE_ANALYSES },
+        ],
+      },
+      // Le dossier PAC : sa bibliothèque (les PDF qu'il génère) s'ouvre depuis sa page.
       {
         titre: 'Administratif',
         lignes: [
-          { libelle: 'Dossier PAC', aide: 'Suivi, bordereaux, recensement', icone: 'document-text-outline', route: ROUTES.FERME_DOCUMENTS_DOSSIER_PAC },
+          { libelle: 'Dossier PAC', aide: 'Suivi, bordereaux, recensement, documents générés', icone: 'document-text-outline', route: ROUTES.FERME_DOCUMENTS_DOSSIER_PAC },
           { libelle: 'Documents de circulation', aide: 'Ovins et caprins : à déposer', icone: 'swap-horizontal-outline', route: ROUTES.CHEPTEL_DOCUMENTS_CIRCULATION },
           { libelle: 'Documents d’identification', aide: 'Document d’identification et d’installation', icone: 'card-outline', route: ROUTES.DOCUMENTS_IDENTIFICATION },
-          { libelle: 'Bibliothèque de documents', aide: 'Pièces jointes et justificatifs', icone: 'document-outline', route: ROUTES.CHEPTEL_BIBLIOTHEQUE },
+        ],
+      },
+      // Les contacts de l'administratif : sous la tuile Administratif, dans le même déroulé.
+      {
+        titre: 'Contacts',
+        dans: 'Administratif',
+        lignes: [
           { libelle: 'Organismes', aide: 'Groupements, laboratoires, organismes de contrôle', icone: 'business-outline', route: ROUTES.lieu('organismes') },
         ],
       },
+      // Tuile « Commerce » : les menus de l'ancien Plus (commandes, circuits, ventes, tarifs).
       {
-        titre: 'À imprimer',
+        titre: 'Commerce',
         lignes: [
-          { libelle: 'Étiquettes', aide: 'Étiquettes des produits', icone: 'pricetag-outline', route: ROUTES.PRODUCTION_ETIQUETTES_SIMPLE },
-          { libelle: 'Accueil du public', aide: 'Obligations et informations', icone: 'information-circle-outline', route: ROUTES.COMMERCIAL_ACCUEIL_PUBLIC },
+          { libelle: 'Commandes', aide: 'Commandes et bons', icone: 'cart-outline', route: ROUTES.COMMERCIAL_COMMANDES },
+          { libelle: 'Circuit de vente', aide: 'Ce que rapporte chaque circuit', icone: 'storefront-outline', route: ROUTES.COMMERCIAL_CIRCUITS },
+          { libelle: 'Viande et animaux vendus', aide: 'À facturer, facturés, vendus', icone: 'restaurant-outline', route: ROUTES.PRODUCTION_VIANDE },
+          { libelle: 'Ventes d’animaux vivants', aide: 'Acheteurs et documents', icone: 'cash-outline', route: ROUTES.VENTES_VIVANTS },
+          { libelle: 'Gestion des ventes', aide: 'Produits fabriqués : fromages, charcuterie, plats, savons', icone: 'cash-outline', route: ROUTES.PRODUCTION_VENTES_SIMPLE },
+          { libelle: 'Ventes', aide: 'Toutes les ventes et les encaissements', icone: 'stats-chart-outline', route: ROUTES.COMMERCIAL_VENTES },
+          { libelle: 'Tarifs', aide: 'Prix des produits', icone: 'pricetag-outline', route: ROUTES.COMMERCIAL_TARIFS },
         ],
       },
       {
-        titre: 'À envoyer',
+        titre: 'Imprimer et envoyer',
         lignes: [
+          { libelle: 'Étiquettes', aide: 'Étiquettes des produits', icone: 'pricetag-outline', route: ROUTES.PRODUCTION_ETIQUETTES_SIMPLE },
+          { libelle: 'Accueil du public', aide: 'Obligations et informations', icone: 'information-circle-outline', route: ROUTES.COMMERCIAL_ACCUEIL_PUBLIC },
           { libelle: 'Export pour le comptable', aide: 'Export et PDF', icone: 'server-outline', route: ROUTES.EXPORT_DONNEES },
           { libelle: 'Sauvegarde', aide: 'Fichier de secours', icone: 'save-outline', route: ROUTES.SAUVEGARDE_LOCALE },
         ],
@@ -272,7 +300,6 @@ export const RUBRIQUES: Record<string, Rubrique> = {
         titre: 'Atelier',
         lignes: [
           { libelle: 'Lait par animal', aide: 'Lait et traites', icone: 'water-outline', route: ROUTES.PRODUCTION_LAIT },
-          { libelle: 'Viande', aide: 'Ventes et lots de viande', icone: 'restaurant-outline', route: ROUTES.PRODUCTION_VIANDE },
           { libelle: 'Stock', aide: 'Toutes les catégories : fromages, viande, aliments, boucles…', icone: 'cube-outline', route: ROUTES.COMPTABILITE_STOCKS },
         ],
       },
@@ -289,15 +316,12 @@ export const RUBRIQUES: Record<string, Rubrique> = {
     sousTitre: 'Mon exploitation',
     sections: [
       // L'agritourisme : sa propre section repliable, avec ses menus (ceux de la page Visites).
+      // Les activités annexes de la ferme : l'agritourisme (ses visites, sur sa page) et l'atelier.
       {
-        titre: 'Agritourisme (visites)',
+        titre: 'Activités annexes',
         lignes: [
-          { libelle: 'Nouvelle visite', aide: 'Date, personnes, formule', icone: 'add', route: ROUTES.COMMERCIAL_VISITE },
-          { libelle: 'Aujourd’hui', aide: 'Visites du jour', icone: 'calendar-outline', route: ROUTES.COMMERCIAL_AGRITOURISME },
-          { libelle: 'Encaisser', aide: 'Montant et paiement', icone: 'cash-outline', route: ROUTES.commercialVentes('encaisser') },
-          { libelle: 'Gestion des formules', aide: 'Formules et réservations', icone: 'restaurant-outline', route: ROUTES.COMMERCIAL_FORMULES },
-          { libelle: 'Groupes', aide: 'Cars et associations', icone: 'people-outline', route: ROUTES.COMMERCIAL_GROUPES },
-          { libelle: 'Accueil du public', aide: 'Obligations et informations', icone: 'information-circle-outline', route: ROUTES.PLUS_ACCUEIL_PUBLIC },
+          { libelle: 'Agritourisme', aide: 'Visites, encaissements, formules et groupes', icone: 'people-outline', route: ROUTES.VISITES },
+          { libelle: 'Atelier', aide: 'Fabrication, lait, viande et stock', icone: 'construct-outline', route: ROUTES.PRODUCTION },
         ],
       },
       {

@@ -38,7 +38,6 @@ export default function ProductionLayout() {
       screenLayout={ecranParEspeceSauf(
         'index',
         'fromages',
-        'lait',
         'charcuterie',
         'plats',
         'savons',
@@ -75,10 +74,6 @@ export default function ProductionLayout() {
       <Stack.Screen
         name="lots"
         options={{ title: TEXTES.production.lots.titre, headerLeft: enteteDuBatiment() }}
-      />
-      <Stack.Screen
-        name="lait"
-        options={{ title: TEXTES.production.accueil.productionLait.titre, headerLeft: enteteDuBatiment() }}
       />
       <Stack.Screen
         name="laiterie"
@@ -129,10 +124,6 @@ export default function ProductionLayout() {
         })}
       />
       <Stack.Screen name="rappels-lots" options={{ title: TEXTES.production.rappelsLots.titre }} />
-      <Stack.Screen
-        name="viande"
-        options={{ title: TEXTES.production.viande.titre, headerLeft: enteteDuBatiment() }}
-      />
       <Stack.Screen name="lot" options={{ title: TEXTES.cheptel.lots.lot }} />
       <Stack.Screen
         name="analyses-produit"

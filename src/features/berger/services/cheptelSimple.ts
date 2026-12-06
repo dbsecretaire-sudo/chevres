@@ -14,6 +14,9 @@ export function estChevrette(animal: Pick<Chevre, 'sexe' | 'dateNaissance'>, auj
   return reference - naissance < UN_AN_MS;
 }
 
+const parNumeroDeBoucle = (a: Chevre, b: Chevre) =>
+  (a.numeroBoucle ?? '').localeCompare(b.numeroBoucle ?? '', 'fr', { numeric: true });
+
 /** Les animaux d'un filtre, avec la recherche par boucle, dans l'ordre des numéros. */
 export function filtrerCheptel(animaux: readonly Chevre[], filtre: FiltreCheptel, recherche: string, aujourdhui: string): Chevre[] {
   const texte = recherche.trim();
@@ -25,7 +28,35 @@ export function filtrerCheptel(animaux: readonly Chevre[], filtre: FiltreCheptel
       if (filtre === 'chevrettes') return estChevrette(animal, aujourdhui);
       return true;
     })
-    .sort((a, b) => (a.numeroBoucle ?? '').localeCompare(b.numeroBoucle ?? '', 'fr', { numeric: true }));
+    .sort(parNumeroDeBoucle);
+}
+
+/** La date d'il y a six mois (AAAA-MM-JJ) : un animal né à cette date ou avant a six mois pleins. */
+function ilYaSixMois(aujourdhui: string): string {
+  const date = new Date(`${aujourdhui}T12:00:00`);
+  date.setMonth(date.getMonth() - 6);
+  const deux = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${deux(date.getMonth() + 1)}-${deux(date.getDate())}`;
+}
+
+/**
+ * Les filtres de la liste du troupeau : les femelles et les mâles de plus de six mois, et les chevrettes (femelles et mâles)
+ * de moins de six mois. Un animal sans date de naissance n'a pas d'âge connu : il n'entre que dans « Toutes ».
+ */
+export function filtrerTroupeau(animaux: readonly Chevre[], filtre: FiltreCheptel, aujourdhui: string): Chevre[] {
+  const limite = ilYaSixMois(aujourdhui);
+  return animaux
+    .filter((animal) => {
+      if (filtre === 'toutes') return true;
+      if (!animal.dateNaissance) return false;
+      const de6MoisOuPlus = animal.dateNaissance <= limite;
+      if (filtre === 'chevrettes') return !de6MoisOuPlus;
+      if (!de6MoisOuPlus) return false;
+      if (filtre === 'femelles') return animal.sexe === SEXE.FEMELLE;
+      if (filtre === 'males') return animal.sexe === SEXE.MALE;
+      return false;
+    })
+    .sort(parNumeroDeBoucle);
 }
 
 /** Les chiffres d'en-tête : les animaux vivants, et ceux nés dans l'année. */

@@ -16,6 +16,8 @@ const PAGES_DE_L_ACCUEIL: Record<string, string> = {
   // Le Dossier PAC (ex-Estive) est dans les Documents : sa flèche y revient.
   '/cheptel/dossier-pac': '/ferme/documents',
   '/ferme/documents/dossier-pac': '/ferme/documents',
+  // Le répertoire des boucles s'ouvre depuis le Dossier PAC : sa flèche y revient.
+  '/cheptel/repertoire-boucles': '/ferme/documents/dossier-pac',
   // Les boucles (la fiche d'une boucle, le tableau d'une sorte) reviennent à la liste des boucles des contrôles.
   '/cheptel/boucle-detail': ROUTES.santeControlesOnglet(FAMILLE_CONTROLE.ANIMAUX, FAMILLE_CONTROLE.BOUCLES),
   '/cheptel/boucles-sorte': ROUTES.santeControlesOnglet(FAMILLE_CONTROLE.ANIMAUX, FAMILLE_CONTROLE.BOUCLES),
@@ -40,8 +42,8 @@ const PAGES_DE_L_ACCUEIL: Record<string, string> = {
   '/plus/saisies-a-valider': '/plus',
   // L'Atelier et le Commerce s'ouvrent depuis la page Plus : leur Précédent est le Plus. Les Documents s'ouvrent depuis la Ferme.
   '/ferme/atelier': '/plus',
-  '/ferme/commerce': '/plus',
   '/ferme/documents': '/ferme',
+  '/compte': '/plus',
   '/rubrique/commerce': '/ferme',
   '/rubrique/documents': '/ferme',
   '/rubrique/sante': '/ferme',
@@ -51,12 +53,16 @@ const PAGES_DE_L_ACCUEIL: Record<string, string> = {
   '/comptabilite/stock-structure': '/comptabilite/stocks',
   '/comptabilite/stock-historique': '/comptabilite/stocks',
   '/comptabilite/stock-statistiques': '/comptabilite/stocks',
-  // Les Ventes sont dans Plus ; les commandes reviennent au Commerce.
-  '/plus/ventes': '/plus',
-  '/commercial/commandes': '/ferme/commerce',
-  '/commercial/commande': '/ferme/commerce',
+  // Une catégorie du stock, et une activité annexe, reviennent au choix des catégories.
+  '/comptabilite/stock-categorie': '/comptabilite/stocks',
+  '/comptabilite/stock-activite': '/comptabilite/stocks',
+  // Les Ventes et les Tarifs sont dans le Commerce : leur Précédent est le groupe « Commerce » des Documents.
+  '/plus/ventes': ROUTES.FERME_COMMERCE,
+  '/commercial/tarifs': ROUTES.FERME_COMMERCE,
+  '/commercial/commandes': ROUTES.FERME_COMMERCE,
+  '/commercial/commande': ROUTES.FERME_COMMERCE,
   // La liste des commandes est dans le Commerce ; la fiche d'une commande (ou une nouvelle) revient à la liste.
-  '/ferme/commerce/commandes': '/ferme/commerce',
+  '/ferme/documents/commandes': ROUTES.FERME_COMMERCE,
 };
 
 /** Les lieux de la ferme qui s'ouvrent depuis l'accueil (les aliments) et ceux qui relèvent du cheptel (les animaux). */
@@ -72,20 +78,20 @@ const COMMERCIAL_DES_VISITES = ['/plus/visite', '/plus/visites-simple', '/plus/v
 export function parentDeLaPage(adresse: string, lieu?: string, famille?: string): string | undefined {
   if (PAGES_RACINES.includes(adresse)) return undefined;
   // La fiche d'une commande, ou une nouvelle, revient à la liste des commandes (son adresse porte l'identifiant).
-  if (/^\/ferme\/commerce\/commandes\/[^/]+$/.test(adresse)) return ROUTES.COMMERCIAL_COMMANDES;
+  if (/^\/ferme\/documents\/commandes\/[^/]+$/.test(adresse)) return ROUTES.COMMERCIAL_COMMANDES;
   // La fiche d'une chèvre ouverte depuis la Viande revient à la Viande.
-  if (/^\/ferme\/commerce\/viande\/(chevre|vente)\/[^/]+$/.test(adresse)) return ROUTES.PRODUCTION_VIANDE;
+  if (/^\/ferme\/documents\/viande\/(chevre|vente)\/[^/]+$/.test(adresse)) return ROUTES.PRODUCTION_VIANDE;
   // Les fiches ouvertes depuis les pages d'agritourisme, de ventes et de contacts reviennent à leur liste.
   if (/^\/plus\/agritourisme\/[^/]+$/.test(adresse)) return '/plus/agritourisme';
   if (/^\/plus\/formules\/[^/]+$/.test(adresse)) return '/plus/formules';
   if (/^\/plus\/ventes\/(vente|visite)\/[^/]+$/.test(adresse)) return '/plus/ventes';
   if (/^\/contacts\/[^/]+$/.test(adresse)) return '/contacts';
-  // Les analyses (la qualité du lait, la liste d'une catégorie, une analyse) reviennent au registre des analyses.
-  if (adresse.endsWith('/liste') && famille === FAMILLE_CONTROLE.LAITIER) return ROUTES.PRODUCTION_REGISTRE_ANALYSES;
+  // Les analyses (la qualité du lait, la liste d'une catégorie, une analyse) reviennent au registre des analyses ; celles ouvertes des Documents, aux Documents.
+  if (adresse.endsWith('/liste') && famille === FAMILLE_CONTROLE.LAITIER && lieu !== 'analyses-lait') return ROUTES.PRODUCTION_REGISTRE_ANALYSES;
   if (adresse === '/ferme/atelier/analyses-produit' || adresse === '/ferme/atelier/analyse-produit') return ROUTES.PRODUCTION_REGISTRE_ANALYSES;
   if (adresse in PAGES_DE_L_ACCUEIL) return PAGES_DE_L_ACCUEIL[adresse];
   // Les pages du Commerce (ventes, commandes, circuits, tarifs, viande) reviennent au Commerce ; celles des Documents, aux Documents.
-  if (estUnEcranDeLaRubrique('commerce', adresse, lieu)) return '/ferme/commerce';
+  if (estUnEcranDeLaRubrique('commerce', adresse, lieu)) return ROUTES.FERME_COMMERCE;
   if (estUnEcranDeLaRubrique('documents', adresse, lieu)) return '/ferme/documents';
   if (/^\/comptabilite\/(fiscalite-impots|fiscalite-rsa|fiscalite-rsa-trimestrielle|fiscalite-rsa-annuelle)$/.test(adresse)) return '/comptabilite/fiscalite';
   if (adresse === '/comptabilite/tresorerie-reglages') return '/comptabilite/tresorerie';
@@ -115,7 +121,7 @@ export function parentDeLaPage(adresse: string, lieu?: string, famille?: string)
   }
   // Les pages de la Ferme (atelier, commerce, gestion, documents) : l'atelier revient à sa racine, une nouvelle vente à son produit, une vente à la liste des ventes, le reste à la Ferme.
   if (adresse.startsWith('/ferme/atelier/')) return adresse === '/ferme/atelier/terrain' ? '/ferme' : ROUTES.terrain('atelier');
-  const nouvelleVente = /^\/ferme\/commerce\/vente\/([^/]+)\/nouvelle$/.exec(adresse);
+  const nouvelleVente = /^\/ferme\/documents\/vente\/([^/]+)\/nouvelle$/.exec(adresse);
   if (nouvelleVente) return `${ROUTES.PRODUCTION_VENTES_SIMPLE}/${nouvelleVente[1]}`;
   if (adresse.startsWith(`${ROUTES.PRODUCTION_VENTES_SIMPLE}/`)) return ROUTES.PRODUCTION_VENTES_SIMPLE;
   if (adresse.startsWith('/ferme/')) return '/ferme';

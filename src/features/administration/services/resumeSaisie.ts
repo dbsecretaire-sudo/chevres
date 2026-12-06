@@ -78,12 +78,97 @@ const pluriel = (n: number, singulier: string, pluriels: string): string => `${n
 /** Vrai pour une zone du cheptel (« troupeau:v1:data:cheptel:2026 »), qui a son vocabulaire d'animaux. */
 const estZoneCheptel = (zone: string): boolean => /(^|:)cheptel(:|$)/.test(zone);
 
-/** Le nom lisible d'une zone : « troupeau:v1:data:cheptel:2026 » devient « Cheptel 2026 ». */
+/** Les zones de la commande et des clients, avec leur nom lisible (les autres zones gardent leur nom technique). */
+const TITRES_ZONE: Record<string, string> = { commercial: 'Commandes', clients: 'Clients' };
+
+/** Le nom lisible d'une zone : « troupeau:v1:data:cheptel:2026 » devient « Cheptel 2026 », « troupeau:v1:commercial » devient « Commandes ». */
 export function libelleZone(zone: string): string {
-  const reste = zone.startsWith('troupeau:v1:data:') ? zone.slice('troupeau:v1:data:'.length) : zone;
+  const reste = zone.startsWith('troupeau:v1:data:') ? zone.slice('troupeau:v1:data:'.length) : zone.replace(/^troupeau:v1:/, '');
   const [nom, annee] = reste.split(':');
   if (nom === 'cheptel') return annee ? `Cheptel ${annee}` : 'Cheptel';
+  if (TITRES_ZONE[nom]) return TITRES_ZONE[nom];
   return reste.split(':').join(' · ');
+}
+
+/** Le bloc de la page de validation où range une saisie : le cheptel, les commandes (et les clients), ou le reste. */
+export type CategorieDeZone = 'cheptel' | 'commandes' | 'autres';
+export function categorieDeLaZone(zone: string): CategorieDeZone {
+  if (estZoneCheptel(zone)) return 'cheptel';
+  if (/(^|:)(commercial|clients)$/.test(zone)) return 'commandes';
+  return 'autres';
+}
+
+const objetSimple = (valeur: unknown): Record<string, unknown> | undefined =>
+  valeur !== null && typeof valeur === 'object' && !Array.isArray(valeur) ? (valeur as Record<string, unknown>) : undefined;
+
+/** Vrai pour l'archive commerciale : un objet (commandes, tarifs, formules…) dont seules les commandes se lisent comme une liste. */
+const estArchiveCommerciale = (zone: string): boolean => /(^|:)commercial$/.test(zone);
+
+/** La liste à comparer : les commandes de l'archive commerciale, ou la valeur telle quelle pour les autres zones. */
+function commandesDe(zone: string, valeur: unknown): unknown {
+  if (!estArchiveCommerciale(zone)) return valeur;
+  const commandes = objetSimple(valeur)?.commandes;
+  return Array.isArray(commandes) ? commandes : valeur;
+}
+
+/** Vrai quand la saisie modifie une fiche existante (et non une liste, ni une nouvelle fiche). */
+export function ficheModifiee(actuel: unknown, contenu: unknown): boolean {
+  return objetSimple(actuel) !== undefined && objetSimple(contenu) !== undefined;
+}
+
+/** Vrai quand la saisie modifie une fiche à lire champ par champ (l'archive commerciale se lit par ses commandes, pas comme une fiche). */
+export function estFicheModifiee(zone: string, actuel: unknown, contenu: unknown): boolean {
+  return !estArchiveCommerciale(zone) && ficheModifiee(actuel, contenu);
+}
+
+/** Le numéro de boucle de la chèvre dont la fiche est modifiée (une fiche du cheptel seulement), sinon undefined. */
+export function boucleDeLaModification(zone: string, actuel: unknown, contenu: unknown): string | undefined {
+  if (!estZoneCheptel(zone) || !ficheModifiee(actuel, contenu)) return undefined;
+  const fiche = objetSimple(contenu) ?? {};
+  const existante = objetSimple(actuel) ?? {};
+  const boucle = [fiche.numeroBoucle, existante.numeroBoucle].find((b): b is string => typeof b === 'string' && b.trim() !== '');
+  return boucle?.trim();
+}
+
+/**
+ * Le titre d'une saisie : pour la modification d'une fiche du cheptel, le numéro de boucle de la chèvre ; sinon le nom de la zone.
+ */
+export function titreDeLaSaisie(zone: string, actuel: unknown, contenu: unknown): string {
+  return boucleDeLaModification(zone, actuel, contenu) ?? libelleZone(zone);
+}
+
+/** La nature d'une modification de fiche : chaque champ qui change, avant → après (« Statut : Vivante → Morte »). */
+export function natureDeLaModification(actuel: unknown, contenu: unknown): string[] {
+  // Seule la fiche elle-même : les listes qu'elle contient (lignes, mouvements) ne s'ajoutent pas à sa ligne de résumé.
+  const lignes = detaillerSaisie(actuel, contenu)
+    .filter((bloc) => bloc.titre === 'Fiche' || bloc.titre === 'Nouvelle fiche')
+    .flatMap((bloc) => bloc.champs)
+    .map((champ) =>
+      champ.avant !== undefined ? `${champ.nom} : ${champ.avant} → ${champ.apres ?? '—'}` : `${champ.nom} : ${champ.apres ?? '—'}`,
+    );
+  // Un décès : la date du statut devient « Date de la mort : date de naissance - date de décès ».
+  const apres = objetSimple(contenu);
+  const avant = objetSimple(actuel);
+  if (apres?.statut === 'morte' && typeof apres.dateStatut === 'string') {
+    const enFrancais = (iso: unknown) => (typeof iso === 'string' && iso !== '' ? iso.split('-').reverse().join('/') : '—');
+    const naissance = typeof apres.dateNaissance === 'string' ? apres.dateNaissance : avant?.dateNaissance;
+    const sansDateDuStatut = lignes.filter((ligne) => !ligne.startsWith(`${libelleChamp('dateStatut')} :`));
+    return [...sansDateDuStatut, `Date de la mort : ${enFrancais(naissance)} - ${enFrancais(apres.dateStatut)}`];
+  }
+  return lignes;
+}
+
+/**
+ * L'évènement d'une modification de fiche qui change le statut : le statut et sa date (« Morte le 29/11/2026 »), sinon undefined.
+ */
+export function evenementDeLaModification(actuel: unknown, contenu: unknown): string | undefined {
+  const apres = objetSimple(contenu);
+  const avant = objetSimple(actuel);
+  if (!apres || typeof apres.statut !== 'string' || apres.statut === avant?.statut) return undefined;
+  const libelle = STATUT_LIBELLE[apres.statut] ?? apres.statut;
+  const date =
+    typeof apres.dateStatut === 'string' && apres.dateStatut !== '' ? apres.dateStatut.split('-').reverse().join('/') : undefined;
+  return date ? `${libelle} le ${date}` : libelle;
 }
 
 /** Le nom d'un champ en français : son libellé s'il est connu, sinon son nom découpé (« prixVente » devient « Prix vente »). */
@@ -94,7 +179,7 @@ function libelleChamp(cle: string): string {
 }
 
 /** Un champ qui n'est qu'une référence technique (un identifiant interne) : il ne se montre pas. */
-const estReferenceTechnique = (cle: string): boolean => cle === 'id' || /Id$/.test(cle);
+const estReferenceTechnique = (cle: string): boolean => cle === 'id' || /Ids?$/.test(cle) || cle === 'lignesFacturees';
 
 /**
  * La valeur d'un champ, en français : dates en jj/mm/aaaa, oui ou non, sexe, statut et espèce traduits, nombres à la française. Rend undefined
@@ -104,6 +189,7 @@ function valeurFrancaise(cle: string, valeur: unknown): string | undefined {
   if (valeur === null || valeur === undefined || valeur === '') return '—';
   if (typeof valeur === 'boolean') return valeur ? 'Oui' : 'Non';
   if (typeof valeur === 'number') return valeur.toLocaleString('fr-FR');
+  if (Array.isArray(valeur)) return `${valeur.length} élément${valeur.length > 1 ? 's' : ''}`;
   if (typeof valeur === 'object') {
     const client = (valeur as { client?: unknown }).client;
     return typeof client === 'string' ? client : undefined;
@@ -122,7 +208,7 @@ function valeurFrancaise(cle: string, valeur: unknown): string | undefined {
 
 /** Ce qui désigne un élément : son numéro de boucle, son nom, son libellé, ou à défaut son identifiant. */
 function etiquette(element: Element): string {
-  for (const cle of ['numeroBoucle', 'nom', 'libelle', 'titre']) {
+  for (const cle of ['numeroBoucle', 'nom', 'libelle', 'titre', 'numero', 'client']) {
     const valeur = texte(element[cle]);
     if (valeur) return valeur;
   }
@@ -153,7 +239,9 @@ function comparer(anciens: Element[], nouveau: Element[]) {
  * Les résumés d'une saisie. `actuel` est la fiche sur le serveur (null si elle n'existe pas), `nouveau` ce que la saisie veut écrire
  * (null si elle la supprime).
  */
-export function resumerSaisie(zone: string, actuel: unknown, nouveau: unknown): string[] {
+export function resumerSaisie(zone: string, actuelBrut: unknown, nouveauBrut: unknown): string[] {
+  const actuel = commandesDe(zone, actuelBrut);
+  const nouveau = commandesDe(zone, nouveauBrut);
   if (nouveau === null || nouveau === undefined) return ['Fiche supprimée'];
   const anciens = actuel === null || actuel === undefined ? [] : actuel;
   if (!estListe(nouveau) || !estListe(anciens)) {
@@ -210,7 +298,9 @@ function champsDe(element: Record<string, unknown>): ChampDetail[] {
  * Toutes les informations de la saisie, bloc par bloc, en français : chaque élément ajouté (tous ses champs), modifié (les champs qui ont
  * changé, avant et après), supprimé ; ou, pour une fiche qui n'est pas une liste, ses champs.
  */
-export function detaillerSaisie(actuel: unknown, nouveau: unknown): BlocDetail[] {
+export function detaillerSaisie(actuelBrut: unknown, nouveauBrut: unknown, zone = ''): BlocDetail[] {
+  const actuel = commandesDe(zone, actuelBrut);
+  const nouveau = commandesDe(zone, nouveauBrut);
   if (nouveau === null || nouveau === undefined) return [{ titre: 'Fiche supprimée', champs: [] }];
   const anciens = actuel === null || actuel === undefined ? [] : actuel;
   if (!estListe(nouveau) || !estListe(anciens)) {
@@ -218,35 +308,73 @@ export function detaillerSaisie(actuel: unknown, nouveau: unknown): BlocDetail[]
     const avant = (actuel !== null && typeof actuel === 'object' ? actuel : {}) as Record<string, unknown>;
     const nouvelle = actuel === null || actuel === undefined;
     const cles = [...new Set([...Object.keys(avant), ...Object.keys(apres)])].filter((cle) => !estReferenceTechnique(cle));
-    const champs = cles.flatMap((cle) => {
-      if (JSON.stringify(avant[cle]) === JSON.stringify(apres[cle])) return [];
-      const valeurApres = valeurFrancaise(cle, apres[cle]);
-      if (valeurApres === undefined) return [];
-      return [{ nom: libelleChamp(cle), avant: nouvelle ? undefined : (valeurFrancaise(cle, avant[cle]) ?? '—'), apres: valeurApres }];
-    });
-    return [{ titre: nouvelle ? 'Nouvelle fiche' : 'Fiche', champs }];
+    const champs: ChampDetail[] = [];
+    // Ce qui n'est pas un champ simple (une liste, un tableau de valeurs) se détaille à part, bloc par bloc.
+    const blocs: BlocDetail[] = [];
+    for (const cle of cles) {
+      const av = avant[cle];
+      const ap = apres[cle];
+      if (JSON.stringify(av) === JSON.stringify(ap)) continue;
+      if (estListe(ap) || estListe(av)) {
+        const ancienesLignes = estListe(av) ? av : [];
+        const nouvellesLignes = estListe(ap) ? ap : [];
+        blocs.push(...blocsDeListe(ancienesLignes, nouvellesLignes, `${libelleChamp(cle)} — `));
+        continue;
+      }
+      if (objetSimple(ap) || objetSimple(av)) {
+        // Un objet (les prix par produit, par exemple) : chacune de ses valeurs qui change, avec son nom.
+        const sousCles = [...new Set([...Object.keys(objetSimple(av) ?? {}), ...Object.keys(objetSimple(ap) ?? {})])];
+        for (const sousCle of sousCles) {
+          if (JSON.stringify(objetSimple(av)?.[sousCle]) === JSON.stringify(objetSimple(ap)?.[sousCle])) continue;
+          champs.push({
+            nom: `${libelleChamp(cle)} · ${sousCle}`,
+            avant: valeurFrancaise(sousCle, objetSimple(av)?.[sousCle]) ?? '—',
+            apres: valeurFrancaise(sousCle, objetSimple(ap)?.[sousCle]) ?? '—',
+          });
+        }
+        continue;
+      }
+      const valeurApres = valeurFrancaise(cle, ap);
+      if (valeurApres === undefined) continue;
+      champs.push({ nom: libelleChamp(cle), avant: nouvelle ? undefined : (valeurFrancaise(cle, av) ?? '—'), apres: valeurApres });
+    }
+    const principal: BlocDetail[] = champs.length > 0 || blocs.length === 0 ? [{ titre: nouvelle ? 'Nouvelle fiche' : 'Fiche', champs }] : [];
+    return [...principal, ...blocs];
   }
 
+  return blocsDeListe(anciens, nouveau);
+}
+
+/** Les blocs d'une liste comparée à sa version actuelle : chaque élément ajouté, modifié (ce qui change) ou supprimé. */
+function blocsDeListe(anciens: Element[], nouveau: Element[], prefixe = ''): BlocDetail[] {
   const { ajoutes, supprimes, modifies } = comparer(anciens, nouveau);
   const blocs: BlocDetail[] = [];
   for (const element of ajoutes) {
-    blocs.push({ titre: `Ajouté : ${etiquette(element)}`, champs: champsDe(element) });
+    blocs.push({ titre: `${prefixe}Ajouté : ${etiquette(element)}`, champs: champsDe(element) });
   }
   for (const { avant, apres } of modifies) {
     const cles = [...new Set([...Object.keys(avant), ...Object.keys(apres)])].filter((cle) => !estReferenceTechnique(cle));
-    blocs.push({
-      titre: `Modifié : ${etiquette(apres)}`,
-      champs: cles.flatMap((cle) => {
-        if (JSON.stringify(avant[cle]) === JSON.stringify(apres[cle])) return [];
-        const valeurApres = valeurFrancaise(cle, apres[cle]);
-        if (valeurApres === undefined) return [];
-        return [{ nom: libelleChamp(cle), avant: valeurFrancaise(cle, avant[cle]) ?? '—', apres: valeurApres }];
-      }),
-    });
+    const champs: ChampDetail[] = [];
+    // Une liste dans l'élément (les lignes d'une commande, par exemple) se détaille à sa suite, avec son nom.
+    const imbriques: BlocDetail[] = [];
+    for (const cle of cles) {
+      if (JSON.stringify(avant[cle]) === JSON.stringify(apres[cle])) continue;
+      if (estListe(avant[cle]) || estListe(apres[cle])) {
+        const ancienes = estListe(avant[cle]) ? avant[cle] : [];
+        const nouvelles = estListe(apres[cle]) ? apres[cle] : [];
+        imbriques.push(...blocsDeListe(ancienes, nouvelles, `${prefixe}${libelleChamp(cle)} — `));
+        continue;
+      }
+      const valeurApres = valeurFrancaise(cle, apres[cle]);
+      if (valeurApres === undefined) continue;
+      champs.push({ nom: libelleChamp(cle), avant: valeurFrancaise(cle, avant[cle]) ?? '—', apres: valeurApres });
+    }
+    if (champs.length > 0 || imbriques.length === 0) blocs.push({ titre: `${prefixe}Modifié : ${etiquette(apres)}`, champs });
+    blocs.push(...imbriques);
   }
   for (const element of supprimes) {
     blocs.push({
-      titre: `Supprimé : ${etiquette(element)}`,
+      titre: `${prefixe}Supprimé : ${etiquette(element)}`,
       champs: champsDe(element).map((champ) => ({ nom: champ.nom, avant: champ.apres })),
     });
   }

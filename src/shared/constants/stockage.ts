@@ -36,6 +36,18 @@ export const CLE_STOCKAGE = {
   DECLARATIONS_CHAMBRE: 'declarations-chambre',
   /** Les primes prévisionnelles (le paramétrage des aides : taux, plafonds, coefficients, effectifs déclarés). Zone synchronisée, pour être les mêmes sur tous les appareils. */
   PRIMES_PREVISIONNELLES: 'primes-previsionnelles',
+  /** L'identité de l'exploitation (Mon établissement : exploitant, adresse, SIRET, PACAGE, détenteur, cheptels). Zone synchronisée, pour être la même sur tous les appareils et sur le serveur. */
+  IDENTITE_EXPLOITATION: 'identite-exploitation',
+  /** Les listes de choix personnalisées (assurance de, catégories de dépense, circuits de vente, types de document). Zone synchronisée, pour être les mêmes sur tous les appareils et sur le serveur. */
+  LISTES_PERSO: 'listes-perso',
+  /** La flotte (les véhicules de l'exploitation, avec leur carte grise, leur assurance et leurs réparations). Zone synchronisée, pour être la même sur tous les appareils et sur le serveur. */
+  FLOTTE: 'flotte',
+  /** Les rappels validés (déclarations RSA, URSSAF, envois à la chambre d'agriculture). Zone synchronisée, pour qu'une validation faite sur un appareil vaille sur tous les autres et sur le serveur. */
+  RAPPELS_VALIDES: 'rappels-valides',
+  /** Les conventions avec les propriétaires (le contrat et ses parcelles). Zone synchronisée : une fiche par convention. */
+  CONVENTIONS_FONCIERES: 'conventions-foncieres',
+  /** Les parcelles qui appartiennent à l'exploitant (cadastre et superficie). Zone synchronisée : une fiche par parcelle. */
+  PARCELLES_EXPLOITANT: 'parcelles-exploitant',
   /** Les tiers que l'utilisateur ajoute aux partenaires ou en retire (Organisation, dans Partenaires). */
   PARTENAIRES: 'partenaires',
   /** La date de la dernière sauvegarde (fichier ou Google Drive) : l'accueil rappelle d'en faire une quand elle date de trop. */

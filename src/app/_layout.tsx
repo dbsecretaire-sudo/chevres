@@ -1,7 +1,6 @@
 import { useEffect } from 'react';
 import { View } from 'react-native';
 import { Stack, router } from 'expo-router';
-import { VerrouAcces } from '@/features/securite/VerrouAcces';
 import { ExigerConnexion } from '@/features/sync/ExigerConnexion';
 import { StyleComptable } from '@/shared/components/StyleComptable';
 import { EcranErreur } from '@/shared/components/EcranErreur';
@@ -38,20 +37,17 @@ export function ErrorBoundary({ error, retry }: { error: Error; retry: () => voi
 
 /** D'abord l'établissement, puis le mode (pour cet établissement), puis l'application : changer d'établissement redemande le mode. */
 export default function RootLayout() {
-  // Le code d'accès passe avant tout le reste : rien de l'application ne s'affiche avant la saisie.
   // L'authentification au compte de la ferme passe avant le choix de l'établissement : sans connexion, rien ne s'ouvre.
   return (
-    <VerrouAcces>
-      <ExigerConnexion>
-        <EtablissementProvider>
-          <RoleProvider>
-            <PorteDuRole>
-              <Application />
-            </PorteDuRole>
-          </RoleProvider>
-        </EtablissementProvider>
-      </ExigerConnexion>
-    </VerrouAcces>
+    <ExigerConnexion intro="Connectez-vous avec le compte de la ferme pour ouvrir l’application.">
+      <EtablissementProvider>
+        <RoleProvider>
+          <PorteDuRole>
+            <Application />
+          </PorteDuRole>
+        </RoleProvider>
+      </EtablissementProvider>
+    </ExigerConnexion>
   );
 }
 

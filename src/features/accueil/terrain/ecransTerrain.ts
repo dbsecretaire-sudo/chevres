@@ -111,7 +111,6 @@ export function tuilesDuTerrain(zone: ZoneTerrain, c: ComptesTerrain): TuileTerr
         { cle: 'reglagesCheptel', titre: 'Réglages du cheptel', icone: 'settings-outline', route: ROUTES.CHEPTEL_REGLAGES, ligne: true, groupe: 'Gestion' },
         { cle: 'bilanAnnuel', titre: 'Bilan annuel', icone: 'stats-chart-outline', route: ROUTES.CHEPTEL_BILAN, ligne: true, groupe: 'Gestion' },
         { cle: 'lotsAnimaux', titre: 'Lots d’animaux', icone: 'layers-outline', route: ROUTES.CHEPTEL_LOTS, ligne: true, groupe: 'Gestion' },
-        { cle: 'laitParAnimal', titre: 'Lait par animal', icone: 'water-outline', route: ROUTES.PRODUCTION_LAIT, ligne: true, groupe: 'Gestion' },
       ];
     case 'atelier':
       // Comme sur la maquette : le lait, fabriquer (une page avec les produits), scanner un lot, les étiquettes, vendre, le stock.

@@ -1,9 +1,49 @@
-import type { DocumentCirculationDepose } from '@/features/comptabilite/types';
+import type { DocumentCirculationDepose, Vente } from '@/features/comptabilite/types';
 import type { LotAnimaux, VenteDAnimauxVivants } from '@/features/settings/settings';
 import { numerosDeBoucles } from '@/features/cheptel/utils/numerosBoucles';
+import { roleDeLaLigneDeLaVente } from '@/features/stock/services/stock';
+import { CATEGORIE_VENTE, SEPARATEUR_ANIMAUX } from '@/shared/constants/comptabilite';
+import { ROLE_VIANDE } from '@/shared/constants/stock';
 import { TEXTES } from '@/shared/textes';
 import { formatDateFR } from '@/shared/utils/dates';
 import { generateId } from '@/shared/utils/id';
+
+/**
+ * Une vente de la comptabilité qui porte des animaux vivants, vue comme une vente d'animaux vivants : lecture seule (sa fiche reste celle
+ * de la comptabilité), avec son acheteur par son nom.
+ */
+export type VenteVivanteComptable = VenteDAnimauxVivants & { acheteurNom?: string };
+
+/**
+ * Les ventes de la comptabilité qui portent des animaux vivants (catégorie « animal vivant », ou une vente de viande dont le détail est un animal vivant). `numeroDe` donne la
+ * boucle d'un animal d'après son identifiant ; un animal sans boucle n'en compte pas. Une vente faite depuis un départ enregistré (`lotId` : l'identifiant
+ * de ce départ, dans `idsDuRegistre`) n'est pas reprise : sa ligne est celle du départ, qui porte le document.
+ */
+export function ventesVivantesDeLaComptabilite(
+  ventes: readonly Vente[],
+  archive: Parameters<typeof roleDeLaLigneDeLaVente>[1],
+  numeroDe: (idAnimal: string) => string | undefined,
+  idsDuRegistre: readonly string[] = [],
+): VenteVivanteComptable[] {
+  return ventes
+    .filter(
+      (v) =>
+        v.categorie === CATEGORIE_VENTE.ANIMAL_VIVANT ||
+        (v.categorie === CATEGORIE_VENTE.VIANDE && roleDeLaLigneDeLaVente(v, archive) === ROLE_VIANDE.VIVANT),
+    )
+    .filter((v) => !(v.lotId && idsDuRegistre.includes(v.lotId)))
+    .map((v) => ({
+      id: v.id,
+      date: v.date,
+      boucles: (v.animaux ?? '')
+        .split(SEPARATEUR_ANIMAUX)
+        .map((id) => numeroDe(id.trim()))
+        .filter((n): n is string => !!n)
+        .join(', '),
+      acheteurNom: v.client,
+      documentCirculation: v.documentCirculation,
+    }));
+}
 
 /**
  * Les anciens départs d'animaux vivants (des lots internes, sans abattoir) deviennent des ventes d'animaux vivants : le jour, l'acheteur, les boucles et le document

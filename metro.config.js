@@ -40,6 +40,10 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
   if (platform === 'web' && moduleName === 'pdf-lib') {
     return { type: 'sourceFile', filePath: require.resolve('pdf-lib/dist/pdf-lib.js') };
   }
+  // html2canvas (le dessin des documents fabriqués sur le web) : on donne à Metro son fichier directement, comme pour pdf-lib.
+  if (platform === 'web' && moduleName === 'html2canvas') {
+    return { type: 'sourceFile', filePath: require.resolve('html2canvas/dist/html2canvas.js') };
+  }
   const module = remplacements[moduleName];
   if (platform === 'web' && module) {
     return { type: 'sourceFile', filePath: path.join(__dirname, 'src', 'bureau', `${module}.ts`) };

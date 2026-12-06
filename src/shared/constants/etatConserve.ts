@@ -4,6 +4,8 @@ export const ETAT_CONSERVE = {
   COMPTABILITE_FILTRES: 'comptabilite.filtres',
   CHEPTEL_RECHERCHE: 'cheptel.recherche',
   CHEPTEL_STATUT: 'cheptel.statut',
+  CHEPTEL_CAUSES: 'cheptel.causes',
+  CHEPTEL_LOT: 'cheptel.lot',
   CHEPTEL_CATEGORIE: 'cheptel.categorie',
   CHEPTEL_TRI: 'cheptel.tri',
   CHEPTEL_CRITERES: 'cheptel.criteres',

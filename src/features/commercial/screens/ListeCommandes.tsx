@@ -1,11 +1,12 @@
 import { useCallback, useMemo, useState } from 'react';
 import { FlatList, Text, View } from 'react-native';
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Badge } from '@/shared/components/Badge';
 import { EmptyState } from '@/shared/components/EmptyState';
 import { Fab } from '@/shared/components/Fab';
 import { LigneDeBloc } from '@/shared/components/BlocListe';
 import { ListRow } from '@/shared/components/ListRow';
+import { Button } from '@/shared/components/Button';
 import { PucesDefilantes } from '@/shared/components/PucesDefilantes';
 import { Screen } from '@/shared/components/Screen';
 import { lireArchiveCommercial } from '@/features/commercial/repository';
@@ -107,8 +108,26 @@ export default function ListeCommandes() {
   const avecRetour = (adresse: string) =>
     `${adresse}${adresse.includes('?') ? '&' : '?'}retour=${encodeURIComponent(ROUTES.COMMERCIAL_COMMANDES)}`;
 
+  // Les animaux réservés des commandes affichées : le bouton de l'en-tête, à droite du titre, mène à « Viande vendue › Réservés ».
+  const nombreDeReservations = affichees.reduce((n, c) => n + reservesDuBon(c).length, 0);
+  // Une variable (et non un objet écrit dans la balise) : l'en-tête lit aussi `headerRightSansPastille`, que le type des options ne connaît pas.
+  const optionsDeLEntete = {
+    headerRightSansPastille: true,
+    headerRight: () => (
+      <Button
+        variant="secondary"
+        label={T.ligne.reservations(nombreDeReservations)}
+        onPress={() => router.push(`${ROUTES.PRODUCTION_VIANDE}?onglet=avendre&sous=reserves` as never)}
+        style={{ paddingVertical: 8, paddingHorizontal: 14, marginRight: 12 }}
+      />
+    ),
+  };
+
   return (
     <Screen scroll={false}>
+      {nombreDeReservations > 0 ? (
+        <Stack.Screen options={optionsDeLEntete} />
+      ) : null}
       <View style={commonStyles.enteteListe}>
         <PucesDefilantes
           puces={[

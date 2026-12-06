@@ -15,9 +15,10 @@ export const bilanAnnuelTextes = {
   },
   t1erSemestreTardifsValeur: (valeur: number) => `1er semestre (tardifs ${valeur})`,
   t2eSemestreCabrisAnnee: (annee: number) => `2e semestre (${V().petit.pluriel} ${annee})`,
-  /** Les mises bas de la saison, sur la liste du troupeau : les tardifs (2e semestre de l'année d'avant), puis le 1er semestre de l'année. */
-  saisonTardifs: (annee: number) => `2e semestre (tardifs ${annee})`,
-  saisonPremierSemestre: (annee: number) => `1er semestre (${annee})`,
+  tTotalNaissancesPremierSemestre: (annee: number) => `Total naissances 1er semestre (tardifs ${annee - 1})`,
+  tTotalNaissancesSecondSemestre: (annee: number) => `Total naissances 2e semestre (cabris ${annee})`,
+  /** Le semestre de la dernière mise bas d'une mère, sur la liste du troupeau (« 2e semestre (2026) »). */
+  semestre: (premier: boolean, annee: number) => `${premier ? '1er' : '2e'} semestre (${annee})`,
   /** Les ventes déclarées dans la comptabilité : la fiche de l'animal passe en vendu. */
   vendusStock: 'Vendus (inventaire)',
   venduesStock: 'Vendues (inventaire)',
@@ -83,10 +84,10 @@ export const bilanAnnuelTextes = {
       ligneTotale: (nom: string, montant: string) => `${nom} : ${montant}`,
       zones: (detail: string) => `Zones de l’ICHN : ${detail}`,
       /** Les deux réductions du paiement de base : la plus élevée est retenue, l'autre reste enregistrée et ne change rien. */
-      reductionBudgetaireRetenue: (pourcentage: string, avant: string, reduction: string) =>
-        `Réduction pour plafonnement budgétaire : ${pourcentage} % de ${avant} = − ${reduction} (le taux le plus élevé est retenu)`,
-      reductionBudgetaireNonRetenue: (pourcentage: string, reduction: string) =>
-        `Réduction pour plafonnement budgétaire de ${pourcentage} % (− ${reduction}) : moins élevée que celle du stabilisateur, sans effet`,
+      reductionBudgetaireRetenue: (reduction: string) =>
+        `Réduction pour plafonnement budgétaire : − ${reduction} (la plus élevée des deux réductions est retenue)`,
+      reductionBudgetaireNonRetenue: (reduction: string) =>
+        `Réduction pour plafonnement budgétaire : − ${reduction}, moins élevée que celle du stabilisateur, sans effet`,
       stabilisateurRetenu: (stabilisateur: string, pourcentage: string, avant: string, reduction: string) =>
         `Stabilisateur de ${stabilisateur} % : réduction de ${pourcentage} % de ${avant} = − ${reduction} (le taux le plus élevé est retenu)`,
       stabilisateurNonRetenu: (stabilisateur: string, pourcentage: string, reduction: string) =>

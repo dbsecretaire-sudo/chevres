@@ -57,6 +57,12 @@ export const lotsDAbattoirAFacturer = (lots: readonly LotAnimaux[]): LotAnimaux[
 export const lierLaFactureAuLot = (lots: readonly LotAnimaux[], lotId: string, factureId: string): LotAnimaux[] =>
   lots.map((l) => (l.id === lotId ? { ...l, factureId, fraisAbattoir: undefined } : l));
 
+/** Note le poids (kg) de toute la viande du lot du jour d'abattage `jour`, d'après la facture de vente (le lot de ce jour, sinon rien). */
+export const poserLePoidsDuLot = (lots: readonly LotAnimaux[], jour: string, poidsKg: number): LotAnimaux[] => {
+  const index = lots.findIndex((l) => l.abattoir === jour);
+  return index < 0 ? [...lots] : lots.map((l, i) => (i === index ? { ...l, poidsKg } : l));
+};
+
 /** Détache la facture supprimée de son lot : un bon de livraison garde ses animaux et son document ; il attend sa facture. */
 export const delierLaFactureDuLot = (lots: readonly LotAnimaux[], factureId: string): LotAnimaux[] =>
   lots.map((l) => (l.factureId === factureId ? { ...l, factureId: undefined } : l));

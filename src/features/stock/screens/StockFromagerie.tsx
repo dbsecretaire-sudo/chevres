@@ -60,6 +60,10 @@ import {
   articlesDuGenre,
   bilanLait,
   cleArticle,
+  activiteDeLArticle,
+  activiteReglable,
+  choixActiviteArticle,
+  definirActiviteArticle,
   definirDureesDeVie,
   definirPrixArticle,
   definirPrixVifArticle,
@@ -89,7 +93,6 @@ import { HistoriqueArticleModal } from '@/features/stock/components/HistoriqueAr
 import { definirImageArticle, type ChoixImage } from '@/features/stock/services/imagesArticles';
 import { CadreDeJeu } from '@/features/stock/components/CadreDeJeu';
 import type { ArchiveStock, GenreArticle, LaitJour, ListeInventaire } from '@/features/stock/types';
-import { LABEL_ACTIVITE_COMPTABLE } from '@/shared/textes/libelles';
 import { COMPTE_PAR_SECTION_INVENTAIRE } from '@/shared/constants/planComptable';
 import {
   CLE_PRIX_LAIT,
@@ -526,11 +529,13 @@ export default function StockFromagerie() {
     prix?: number,
     litres?: number,
     image?: ChoixImage,
-    plus?: { prixVif?: number; compte?: string; dureesDeVie?: Record<string, number> },
+    plus?: { prixVif?: number; compte?: string; dureesDeVie?: Record<string, number>; activite?: string },
   ) => {
     if (renomme) {
       if (image) await definirImageArticle(renomme.cle, image);
       if (nom) await renommerArticle(renomme.cle, nom);
+      // L'espèce d'un article ajouté, quand elle a changé (vide : toutes les activités).
+      if (plus?.activite !== undefined) await definirActiviteArticle(renomme.cle, plus.activite);
       // Un produit vendu a son prix de vente ; une fourniture ou du matériel, son prix unitaire.
       await definirPrixArticle(renomme.cle, prix);
       // Un animal vivant a aussi son prix au kilo vif (un animal de réforme vendu au poids).
@@ -917,6 +922,15 @@ export default function StockFromagerie() {
         prixVif={renomme?.prixVif}
         comptes={renomme && compteDe(renomme) ? comptesPossibles() : undefined}
         compte={renomme ? compteDe(renomme) : undefined}
+        // L'activité concernée se règle pour un article ajouté, et pour un fromage, un emballage ou un matériel d'office ; seulement s'il y a plusieurs espèces ou une activité annexe à choisir.
+        activites={
+          renomme && activiteReglable(renomme.cle, !!renomme.id) ? choixActiviteArticle(especes) : undefined
+        }
+        activite={
+          renomme && activiteReglable(renomme.cle, !!renomme.id)
+            ? (activiteDeLArticle(archive, renomme.cle) ?? '')
+            : undefined
+        }
         avecDlc={!!renomme && avecDlcPour(renomme.cle)}
         dlcParVariante={!!renomme?.cle.startsWith(`${GENRE_ARTICLE.FROMAGE}:`)}
         dureesDeVie={renomme ? dureesDeVieDeLArticle(archive, renomme.cle) : undefined}
@@ -974,10 +988,7 @@ export default function StockFromagerie() {
                 label={T.ajouter.activite}
                 value={activiteAjout}
                 onChange={setActiviteAjout}
-                options={[
-                  { value: '', label: T.ajouter.toutesActivites },
-                  ...especes.map((e) => ({ value: e as string, label: LABEL_ACTIVITE_COMPTABLE[e] })),
-                ]}
+                options={choixActiviteArticle(especes)}
               />
             ) : null}
             {ajout && genreAvecUnite(ajout) ? (

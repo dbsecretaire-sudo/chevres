@@ -45,6 +45,10 @@ interface Props {
   /** Les comptes (listes de l'inventaire) où l'article peut être rangé, et celui où il est : le choix le déplace. */
   comptes?: { value: string; label: string }[];
   compte?: string;
+  /** Les activités où l'article peut être proposé (« » pour toutes) : le champ n'est proposé que pour un article ajouté (`activites`). */
+  activites?: { value: string; label: string }[];
+  /** L'activité actuelle de l'article (« » : toutes les activités). */
+  activite?: string;
   /** Un libellé de prix particulier (le litre de lait, l'œuf) : il n'y a alors que le prix à modifier, sans nom à changer. */
   libellePrix?: string;
   /** Le dessin d'origine de la carte : quand il est donné (avec `cle`), la fenêtre propose de choisir une image à sa place. */
@@ -57,7 +61,7 @@ interface Props {
     litres?: number,
     image?: ChoixImage,
     /** Le prix au kilo vif, et le compte choisi quand il diffère de celui d'origine. */
-    plus?: { prixVif?: number; compte?: string; dureesDeVie?: Record<string, number> },
+    plus?: { prixVif?: number; compte?: string; dureesDeVie?: Record<string, number>; activite?: string },
   ) => void;
   /** Quand il est donné, un bouton permet de supprimer l'article (après confirmation). */
   onSupprimer?: () => void;
@@ -89,6 +93,8 @@ export function ArticleStockModal({
   prixVif,
   comptes,
   compte,
+  activites,
+  activite,
   libellePrix,
   emoji,
   cleImage,
@@ -104,6 +110,7 @@ export function ArticleStockModal({
   const [dlcOuverte, setDlcOuverte] = useState(false);
   const [prixVifSaisi, setPrixVifSaisi] = useState('');
   const [compteSaisi, setCompteSaisi] = useState('');
+  const [activiteSaisie, setActiviteSaisie] = useState('');
   const [erreur, setErreur] = useState<string | null>(null);
   const [choixImage, setChoixImage] = useState<ChoixImage | null>(null);
   /** Les prix de l'article selon la catégorie de contact (particulier, professionnel…). */
@@ -126,6 +133,7 @@ export function ArticleStockModal({
       setDlcSaisies(Object.fromEntries(Object.entries(dureesDeVie ?? {}).map(([k, jours]) => [k, String(jours)])));
       setPrixVifSaisi(prixVif ? formatMontant(prixVif) : '');
       setCompteSaisi(compte ?? '');
+      setActiviteSaisie(activite ?? '');
       setErreur(null);
       setChoixImage(null);
     }
@@ -156,6 +164,8 @@ export function ArticleStockModal({
         prixVif: avecPrixVif && montantVif > 0 ? montantVif : undefined,
         compte: compteSaisi && compteSaisi !== compte ? compteSaisi : undefined,
         dureesDeVie: avecDlc ? durees : undefined,
+        // L'activité ne part que si elle a changé ; « » (toutes les activités) s'envoie comme une valeur vide.
+        activite: activites && activiteSaisie !== (activite ?? '') ? activiteSaisie : undefined,
       },
     );
   };
@@ -265,6 +275,10 @@ export function ArticleStockModal({
               <SelectField label={T.compte} value={compteSaisi} onChange={setCompteSaisi} options={comptes} />
               <Text style={commonStyles.note}>{T.compteAide}</Text>
             </>
+          ) : null}
+          {/* L'espèce d'un article ajouté : « Toutes les activités » (vide) le propose à chaque espèce de l'exploitation. */}
+          {activites ? (
+            <SelectField label={TEXTES.stock.ajouter.activite} value={activiteSaisie} onChange={setActiviteSaisie} options={activites} />
           ) : null}
           {(cleImage ?? cle) && emoji ? <ChampImageArticle cle={(cleImage ?? cle)!} emoji={emoji} choix={choixImage} onChoix={setChoixImage} /> : null}
           {erreur ? <Text style={commonStyles.required}>{erreur}</Text> : null}

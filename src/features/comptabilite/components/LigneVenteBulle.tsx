@@ -4,6 +4,7 @@ import { Button } from '@/shared/components/Button';
 import { Card } from '@/shared/components/Card';
 import { FormField } from '@/shared/components/FormField';
 import { InfoModal } from '@/shared/components/InfoModal';
+import { Interrupteur } from '@/shared/components/Interrupteur';
 import { SelectField } from '@/shared/components/SelectField';
 import { useFicheVente } from '@/features/comptabilite/hooks/useFicheVente';
 import { AnimauxVendusEdition } from '@/features/comptabilite/components/AnimauxVendusEdition';
@@ -95,10 +96,18 @@ export function LigneVenteBulle({ venteId, onFermer, onEnregistre }: Props) {
               keyboardType="decimal-pad"
             />
           ) : null}
+          {/* Ligne offerte (un cadeau au client) : elle compte 0 €, ses animaux et produits sortent quand même du stock. */}
+          <Interrupteur
+            label={T.offert}
+            value={!!form.offert}
+            onChange={(offert) => fiche.setForm({ ...form, offert: offert ? true : undefined })}
+          />
           <FormField
             label="Prix TTC (€)"
-            value={fiche.montantTexte}
+            value={form.offert ? '0,00' : fiche.montantTexte}
             onChangeText={fiche.changerMontant}
+            editable={!form.offert}
+            style={form.offert ? commonStyles.verrouille : undefined}
             keyboardType="decimal-pad"
           />
           <ChampTauxTva

@@ -3,6 +3,7 @@ import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
 import { appeler, lireConnexion, seDeconnecter, type Connexion } from '@/features/sync/synchronisation';
+import { ChangerMotDePasse } from '@/features/compte/components/ChangerMotDePasse';
 import { ConfirmModal } from '@/shared/components/ConfirmModal';
 import { SelectField } from '@/shared/components/SelectField';
 import { colors } from '@/shared/theme/colors';
@@ -12,6 +13,8 @@ import { commonStyles } from '@/shared/styles/commonStyles';
 interface Compte {
   identifiant: string;
   role: string;
+  /** Le nom d'utilisateur (affiché à la place de l'adresse dans les saisies et les modifications), s'il est donné. */
+  nom?: string | null;
   exploitations: string[];
 }
 
@@ -29,6 +32,7 @@ function versCompte(recu: Partial<Compte> & { etablissement?: string | null }): 
   return {
     identifiant: recu.identifiant ?? '',
     role: recu.role ?? 'utilisateur',
+    nom: recu.nom ?? null,
     exploitations: recu.exploitations ?? (recu.etablissement ? [recu.etablissement] : []),
   };
 }
@@ -55,9 +59,6 @@ const ROLES_DONNABLES: Record<Role, { valeur: Role; libelle: string }[]> = {
 };
 
 const LIBELLE_ROLE: Record<string, string> = { administrateur: 'Administrateur', moderateur: 'Modérateur', utilisateur: 'Utilisateur' };
-
-/** Un mot de passe : au moins 9 caractères, comme côté serveur. */
-const MOT_DE_PASSE_MINIMUM = 9;
 
 /**
  * L'administration : les comptes, leur rôle et leurs exploitations, et le mot de passe. Les saisies à valider ont leur propre page
@@ -232,21 +233,29 @@ function DetailCompte({
   onApres: (erreur?: string) => Promise<void>;
 }) {
   const [role, setRole] = useState<string>(compte.role);
-  // Un compte n'a qu'une seule exploitation : celle qu'on choisit dans la liste.
-  const [exploitation, setExploitation] = useState<string>(compte.exploitations[0] ?? '');
+  // Les exploitations du compte, cochées dans la liste (un compte peut en avoir plusieurs).
+  const [exploitationsChoisies, setExploitationsChoisies] = useState<string[]>(compte.exploitations);
   // Seul l'administrateur donne l'exploitation, et seulement aux comptes qui ne sont pas administrateurs.
   const peutChoisirExploitations = roleDuViewer === 'administrateur' && role !== 'administrateur';
   // La liste : les exploitations enregistrées sur le serveur, par leur nom.
   const choix = [...exploitationsConnues].sort((a, b) => a.nom.localeCompare(b.nom, 'fr', { sensitivity: 'base' }));
 
+  // Le nom d'utilisateur : celui qu'on voit dans les saisies et les modifications, à la place de l'adresse du compte.
+  const [nomUtilisateur, setNomUtilisateur] = useState<string>(compte.nom ?? '');
+
   const enregistrer = async () => {
+    const reponseNom = await appeler('nommer', 'POST', { jeton, corps: { identifiant: compte.identifiant, nom: nomUtilisateur.trim() } });
+    if (reponseNom.statut !== 200) {
+      await onApres(reponseNom.json.erreur ?? 'Enregistrement du nom impossible.');
+      return;
+    }
     const reponse = await appeler('affecter', 'POST', {
       jeton,
       corps: {
         identifiant: compte.identifiant,
         role,
         ...(roleDuViewer === 'administrateur'
-          ? { exploitations: role === 'administrateur' || !exploitation ? [] : [exploitation] }
+          ? { exploitations: role === 'administrateur' ? [] : exploitationsChoisies }
           : {}),
       },
     });
@@ -255,6 +264,19 @@ function DetailCompte({
 
   return (
     <View style={{ gap: 14 }}>
+      <View style={separation}>
+        <Text style={titreSection}>Nom d’utilisateur</Text>
+        <Text style={commonStyles.muted}>Affiché à la place de l’adresse dans les saisies et les modifications.</Text>
+        <TextInput
+          value={nomUtilisateur}
+          onChangeText={setNomUtilisateur}
+          placeholder="Ex. Joseph"
+          placeholderTextColor={colors.textMuted}
+          maxLength={80}
+          style={{ backgroundColor: colors.background, borderRadius: 10, borderWidth: 1, borderColor: colors.border, padding: 10, color: colors.text }}
+        />
+      </View>
+
       <View style={separation}>
         <Text style={titreSection}>Rôle</Text>
         {/* Le rôle se choisit dans un menu déroulant : seulement les rôles que celui qui gère peut donner. */}
@@ -266,13 +288,35 @@ function DetailCompte({
         {peutChoisirExploitations ? (
           choix.length === 0 ? (
             <Text style={commonStyles.muted}>Aucune exploitation enregistrée sur le serveur.</Text>
-          ) : (
+          ) : role === 'utilisateur' ? (
             <SelectField<string>
               label=""
-              value={exploitation}
-              onChange={setExploitation}
+              value={exploitationsChoisies[0] ?? ''}
+              onChange={(id) => setExploitationsChoisies(id ? [id] : [])}
               options={choix.map((e) => ({ value: e.etablissement, label: e.nom }))}
             />
+          ) : (
+            <View style={{ gap: 4 }}>
+              {choix.map((e) => {
+                const coche = exploitationsChoisies.includes(e.etablissement);
+                return (
+                  <Pressable
+                    key={e.etablissement}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: coche }}
+                    onPress={() =>
+                      setExploitationsChoisies((actuelles) =>
+                        coche ? actuelles.filter((id) => id !== e.etablissement) : [...actuelles, e.etablissement],
+                      )
+                    }
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 }}
+                  >
+                    <Ionicons name={coche ? 'checkbox' : 'square-outline'} size={22} color={coche ? colors.primary : colors.textMuted} />
+                    <Text style={{ color: colors.text }}>{e.nom}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
           )
         ) : (
           <Text style={{ color: colors.text }}>
@@ -285,64 +329,15 @@ function DetailCompte({
         )}
       </View>
 
+      {estMoi && roleDuViewer !== 'utilisateur' ? (
+        <View style={separation}>
+          <ChangerMotDePasse titre="Mon mot de passe" jeton={jeton} onApres={onApres} />
+        </View>
+      ) : null}
+
       <Pressable accessibilityRole="button" onPress={enregistrer} style={[bouton, { backgroundColor: colors.primary, alignItems: 'center' }]}>
         <Text style={{ color: colors.blanc, fontWeight: '700' }}>Enregistrer</Text>
       </Pressable>
-
-      {estMoi && roleDuViewer !== 'utilisateur' ? (
-        <View style={separation}>
-          <Text style={titreSection}>Mon mot de passe</Text>
-          <ChangerMotDePasse jeton={jeton} onApres={onApres} />
-        </View>
-      ) : null}
-    </View>
-  );
-}
-
-/** Changer son propre mot de passe : pour le modérateur et l'administrateur. */
-function ChangerMotDePasse({ jeton, onApres }: { jeton: string; onApres: (erreur?: string) => Promise<void> }) {
-  const [ancien, setAncien] = useState('');
-  const [nouveau, setNouveau] = useState('');
-  const [confirmation, setConfirmation] = useState('');
-  const [erreur, setErreur] = useState<string | null>(null);
-  const [ouvert, setOuvert] = useState(false);
-
-  const changer = async () => {
-    if (nouveau.length < MOT_DE_PASSE_MINIMUM) return setErreur(`Le nouveau mot de passe doit faire ${MOT_DE_PASSE_MINIMUM} caractères au moins.`);
-    if (nouveau !== confirmation) return setErreur('La confirmation ne correspond pas au nouveau mot de passe.');
-    setErreur(null);
-    const reponse = await appeler('mot_de_passe', 'POST', { jeton, corps: { ancien, nouveau } });
-    if (reponse.statut === 200) {
-      setAncien('');
-      setNouveau('');
-      setConfirmation('');
-      setOuvert(false);
-    }
-    await onApres(reponse.statut === 200 ? 'Mot de passe modifié.' : (reponse.json.erreur ?? 'Changement impossible.'));
-  };
-
-  if (!ouvert) {
-    return (
-      <Pressable accessibilityRole="button" onPress={() => setOuvert(true)} style={[bouton, { borderWidth: 1, borderColor: colors.primary, alignSelf: 'flex-start' }]}>
-        <Text style={{ color: colors.primary, fontWeight: '700' }}>Modifier mon mot de passe</Text>
-      </Pressable>
-    );
-  }
-  const champ = { backgroundColor: colors.background, borderRadius: 10, borderWidth: 1, borderColor: colors.border, padding: 10, color: colors.text } as const;
-  return (
-    <View style={{ gap: 8 }}>
-      <TextInput value={ancien} onChangeText={setAncien} placeholder="Ancien mot de passe" placeholderTextColor={colors.textMuted} secureTextEntry style={champ} />
-      <TextInput value={nouveau} onChangeText={setNouveau} placeholder="Nouveau mot de passe" placeholderTextColor={colors.textMuted} secureTextEntry style={champ} />
-      <TextInput value={confirmation} onChangeText={setConfirmation} placeholder="Retape le nouveau mot de passe" placeholderTextColor={colors.textMuted} secureTextEntry style={champ} />
-      {erreur ? <Text style={{ color: colors.danger }}>{erreur}</Text> : null}
-      <View style={commonStyles.row}>
-        <Pressable accessibilityRole="button" onPress={changer} style={[bouton, { backgroundColor: colors.primary }]}>
-          <Text style={{ color: colors.blanc, fontWeight: '700' }}>Enregistrer le mot de passe</Text>
-        </Pressable>
-        <Pressable accessibilityRole="button" onPress={() => setOuvert(false)} style={[bouton, { borderWidth: 1, borderColor: colors.border }]}>
-          <Text style={{ color: colors.textMuted, fontWeight: '700' }}>Annuler</Text>
-        </Pressable>
-      </View>
     </View>
   );
 }

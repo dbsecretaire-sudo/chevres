@@ -11,6 +11,7 @@ import {
   categoriesDepenseDOffice,
   circuitsDOffice,
   objetsAssuranceDOffice,
+  typesDocumentDOffice,
   type CleListePerso,
 } from '@/features/settings/services/listesDeChoix';
 import {
@@ -82,10 +83,12 @@ export default function ListesDeChoix() {
   const [nouveauCircuit, setNouveauCircuit] = useState('');
   const [nouvelleCategorie, setNouvelleCategorie] = useState('');
   const [compteChoisi, setCompteChoisi] = useState('');
+  const [nouveauTypeDocument, setNouveauTypeDocument] = useState('');
 
   const objets = tousLesChoix(objetsAssuranceDOffice(), listes.objetsAssurance, true);
   const categories = tousLesChoix(categoriesDepenseDOffice(), listes.categoriesDepense, false);
   const circuits = tousLesChoix(circuitsDOffice(), listes.circuitsVente, true);
+  const types = tousLesChoix(typesDocumentDOffice(), listes.typesDocument, true);
 
   /** Une ligne : la case (cochée : proposé), le nom, puis à droite « Renommer » et, pour un choix ajouté, « Retirer ». */
   const ligne = (liste: CleListePerso, c: Choix & { visible: boolean }, renommable: boolean) => (
@@ -225,6 +228,11 @@ export default function ListesDeChoix() {
           {tableau('categoriesDepense', categories, false)}
           <Fab options={[{ label: T.nouvelleCategorie, icon: 'add', onPress: () => setEdition({}) }]} />
         </GroupeAccueil>
+        <GroupeAccueil titre={T.typeDocument}>
+          <Text style={commonStyles.note}>{T.typeDocumentAide}</Text>
+          {tableau('typesDocument', types, true)}
+          <Fab options={[{ label: T.nouveauChoix, icon: 'add', onPress: () => setAjoutDans('typesDocument') }]} />
+        </GroupeAccueil>
         </MenusRepliables>
         <FenetreCategorieDepense
           key={edition ? (edition.choix?.id ?? 'nouvelle') : 'fermee'}
@@ -255,7 +263,7 @@ export default function ListesDeChoix() {
         <NomModal
           visible={!!ajoutDans}
           titre={T.nouveauChoix}
-          placeholder={ajoutDans === 'circuitsVente' ? T.exempleCircuit : T.exempleAssurance}
+          placeholder={ajoutDans === 'circuitsVente' ? T.exempleCircuit : ajoutDans === 'typesDocument' ? T.exempleTypeDocument : T.exempleAssurance}
           onValider={(nom) => {
             const liste = ajoutDans;
             setAjoutDans(null);
@@ -342,6 +350,22 @@ export default function ListesDeChoix() {
               changer('categoriesDepense', (p) => avecChoixAjoute(p, nouvelleCategorie, compteChoisi));
               setNouvelleCategorie('');
               setCompteChoisi('');
+            }}
+          />
+        </View>
+      </GroupeAccueil>
+
+      <GroupeAccueil titre={T.typeDocument}>
+        <Text style={commonStyles.note}>{T.typeDocumentAide}</Text>
+        <View style={styles.bloc}>{types.map((c) => ligne('typesDocument', c, true))}</View>
+        <View style={styles.ajout}>
+          <FormField label={T.nouveauChoix} value={nouveauTypeDocument} onChangeText={setNouveauTypeDocument} placeholder={T.exempleTypeDocument} />
+          <Button
+            label={T.ajouter}
+            disabled={!nouveauTypeDocument.trim()}
+            onPress={() => {
+              changer('typesDocument', (p) => avecChoixAjoute(p, nouveauTypeDocument));
+              setNouveauTypeDocument('');
             }}
           />
         </View>

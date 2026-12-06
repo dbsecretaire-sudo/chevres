@@ -10,7 +10,7 @@ import {
 } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import StockFromagerie from '@/features/stock/screens/StockFromagerie';
-import StockLots from '@/features/stock/screens/StockLots';
+import { ChoixCategorieStock } from '@/features/stock/screens/ChoixCategorieStock';
 import { afficheBureau } from '@/shared/utils/affichage';
 import { colors } from '@/shared/theme/colors';
 import { commonStyles } from '@/shared/styles/commonStyles';
@@ -45,8 +45,8 @@ export default function StockScreen() {
             : undefined,
         }}
       />
-      {/* Sur le téléphone, le stock des lots comme sur la maquette (filtres par article, une ligne par lot). L'ordinateur et les aliments gardent leur page. */}
-      {afficheBureau() || vue === 'aliments' ? <StockFromagerie /> : <StockLots />}
+      {/* Sur le téléphone, cette page sert au choix de la catégorie ; ses articles s'ouvrent sur leur propre page (stock-categorie). L'ordinateur et les aliments gardent leur page. */}
+      {afficheBureau() || vue === 'aliments' ? <StockFromagerie /> : <ChoixCategorieStock />}
     </>
   );
 }

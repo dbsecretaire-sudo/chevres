@@ -13,7 +13,10 @@ import {
   retirerDeAttente,
 } from '@/shared/storage/depot';
 import { appliquerModification, modificationsDe, type Modification } from '@/shared/storage/fiches';
+import { CLE_STOCKAGE } from '@/shared/constants/stockage';
+import { cleStockage } from '@/shared/storage/etablissementActif';
 import { envoyerPiecesEnAttente, mettreEnFileLesPiecesAnciennes, piecesDeLAppareil, recevoirPiecesManquantes } from '@/features/fichiers/services/piecesSynchro';
+import { alignerLesStatutsSurLesVentes } from '@/features/comptabilite/services/alignementStatuts';
 
 /** Nombre maximal de modifications par envoi (le serveur refuse au-delà). */
 const TAILLE_LOT = 200;
@@ -162,13 +165,21 @@ export function recevoirChangements(fichesRecues?: Set<string>): Promise<number>
       if (statut === 401) throw new ConnexionExpiree(json.erreur);
       if (statut !== 200) throw new Error(json.erreur ?? 'Réception impossible.');
 
-      const enAttente = fichesEnAttente(await lireAttente());
+      const fileEnAttente = await lireAttente();
+      const enAttente = fichesEnAttente(fileEnAttente);
       const zonesModifiees = new Set<string>();
       for (const modification of json.modifications as Modification[]) {
         recues++;
         fichesRecues?.add(cleFiche(modification));
         if (!estSynchronisable(modification.zone)) continue;
-        if (enAttente.has(`${modification.zone}\u0000${modification.identifiant}`)) continue;
+        const cle = `${modification.zone}\u0000${modification.identifiant}`;
+        // Les primes : la version du serveur l'emporte. Une copie de cet appareil pas encore envoyée (ancienne) est retirée de la file, sinon
+        // elle écraserait celle du serveur au prochain envoi.
+        if (modification.zone === cleStockage(CLE_STOCKAGE.PRIMES_PREVISIONNELLES) && enAttente.has(cle)) {
+          await retirerDeAttente(fileEnAttente.filter((m) => `${m.zone}\u0000${m.identifiant}` === cle));
+          enAttente.delete(cle);
+        }
+        if (enAttente.has(cle)) continue;
         const locale = await lireValeurLocale(modification.zone);
         const nouvelle = appliquerModification(locale, modification);
         if (JSON.stringify(nouvelle) === JSON.stringify(locale)) continue;
@@ -209,6 +220,8 @@ export async function premiereSynchronisation(options: OptionsEnvoi = {}): Promi
 /** Une synchronisation complète : ce que cet appareil a envoyé, puis ce que les autres ont envoyé. */
 export async function synchroniser(options: OptionsEnvoi = {}): Promise<BilanEnvoi> {
   await mettreEnFileLesPiecesAnciennes();
+  // Les animaux vendus prennent leur statut de vente avant l'envoi : ils partent avec la commande, dans le même groupe à valider.
+  await alignerLesStatutsSurLesVentes().catch(() => undefined);
   const exploitation = await exploitationDeLaConnexion();
   if ((await lireCurseur()) === undefined) {
     const bilan = await premiereSynchronisation(options);
