@@ -185,10 +185,17 @@ function Saisies({ jeton }: { jeton: string }) {
     } else {
       setMessage(reponse.statut === 200 ? null : (reponse.json.erreur ?? 'Action impossible.'));
     }
-    // Validée ou refusée : cet appareil reçoit tout de suite la version du serveur. Refusée, la saisie disparaît de sa copie locale ; validée, elle y apparaît
-    // (sinon elle n'arrive qu'à la prochaine synchronisation).
-    if (reponse.statut === 200) await recevoirChangements().catch(() => undefined);
+    // Tout traité : les cartes disparaissent tout de suite, sans attendre la synchronisation (elle peut être longue sur le téléphone).
+    if (reponse.statut === 200 && refusees.length === 0) {
+      setAttentes((actuelles) => actuelles.filter((a) => !ids.includes(a.id)));
+    }
+    // Validée ou refusée : cet appareil reçoit la version du serveur (une saisie validée apparaît dans sa copie locale, une refusée en sort).
+    // La liste se relit aussi tout de suite, pour qu'une décision partielle (refusée en partie) s'affiche telle que le serveur la garde.
     await charger();
+    if (reponse.statut === 200) {
+      await recevoirChangements().catch(() => undefined);
+      await charger();
+    }
   };
 
   /** La boucle à ouvrir depuis une carte : la mère d'une naissance, ou la chèvre d'une modification de fiche. */

@@ -11,12 +11,25 @@ import { styles } from '@/shared/styles/fichiers/Visionneuse.styles';
 import { commonStyles } from '@/shared/styles/commonStyles';
 import { TEXTES } from '@/shared/textes';
 
+const VIGNETTE_CARREE = { width: '100%', height: undefined, aspectRatio: 1, borderRadius: 12, backgroundColor: colors.champ } as const;
+
 /**
  * L'aperçu d'un fichier joint : une image se voit telle quelle, et un appui l'ouvre en plein écran avec un zoom ; un PDF, un Word ou
  * un Excel (dont l'application ne sait pas dessiner la page) montrent un cadre avec son type, et un appui ouvre le fichier.
- * Sur le web, l'image vient du serveur (`uri`) et l'appui ouvre le fichier (`ouvrir`) au lieu du zoom.
+ * Sur le web, l'image vient du serveur (`uri`) ; le symbole d'agrandissement l'ouvre dans un nouvel onglet. `ouvrir` remplace l'appui sur l'image
+ * (le symbole agrandit toujours). `carre` : l'image remplit un carré (pour une galerie), recadrée au centre.
  */
-export function ApercuPiece({ piece, uri, ouvrir }: { piece: PieceJointe; uri?: string; ouvrir?: () => void }) {
+export function ApercuPiece({
+  piece,
+  uri,
+  ouvrir,
+  carre = false,
+}: {
+  piece: PieceJointe;
+  uri?: string;
+  ouvrir?: () => void;
+  carre?: boolean;
+}) {
   const extension = piece.extension.toLowerCase();
   const image = EXTENSIONS_IMAGE.includes(extension);
   const [pleinEcran, setPleinEcran] = useState(false);
@@ -43,23 +56,26 @@ export function ApercuPiece({ piece, uri, ouvrir }: { piece: PieceJointe; uri?: 
         </View>
       </Pressable>
     );
+  /** Agrandit l'image : en plein écran sur le téléphone ; sur le web, le fichier s'ouvre dans un nouvel onglet. */
+  const agrandir = piecesDisponibles() ? () => setPleinEcran(true) : () => ouvrirPiece(piece);
   return (
     <>
       <Pressable
-        // Sur le web, l'appui ouvre le fichier (le zoom ne lit que les fichiers rangés dans l'appareil).
-        onPress={ouvrir ?? (piecesDisponibles() ? () => setPleinEcran(true) : () => ouvrirPiece(piece))}
+        // Un appui sur l'image suit `ouvrir` (sinon, comme le symbole).
+        onPress={ouvrir ?? agrandir}
         accessibilityLabel={TEXTES.fichiers.visionneuse.agrandir}
       >
         <Image
           source={{ uri: uri ?? (piecesDisponibles() ? uriAffichagePiece(piece) : distante) }}
-          style={commonStyles.apercuImage}
-          resizeMode="contain"
+          style={carre ? VIGNETTE_CARREE : commonStyles.apercuImage}
+          resizeMode={carre ? 'cover' : 'contain'}
         />
-        <View style={styles.coin}>
+        {/* Le symbole d'agrandissement agrandit toujours l'image (en plein écran sur le téléphone, dans un nouvel onglet sur le web). */}
+        <Pressable onPress={agrandir} hitSlop={8} style={styles.coin} accessibilityLabel={TEXTES.fichiers.visionneuse.agrandir}>
           <Ionicons name="expand-outline" size={18} color={colors.blanc} />
-        </View>
+        </Pressable>
       </Pressable>
-      {ouvrir ? null : <VisionneuseImage piece={piece} visible={pleinEcran} onFermer={() => setPleinEcran(false)} />}
+      <VisionneuseImage piece={piece} visible={pleinEcran} onFermer={() => setPleinEcran(false)} />
     </>
   );
 }

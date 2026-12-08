@@ -9,7 +9,7 @@ import { todayISO } from '@/shared/utils/dates';
 import { estBureau } from '@/shared/utils/plateforme';
 import { generateId } from '@/shared/utils/id';
 import { ajouterPieceAEnvoyer, TAILLE_MAX_PIECE } from '@/features/fichiers/services/piecesFile';
-import { envoyerPieceWeb, ouvrirPieceDistante } from '@/features/fichiers/services/piecesWeb';
+import { envoyerPieceWeb, lirePieceDistante, ouvrirPieceDistante } from '@/features/fichiers/services/piecesWeb';
 
 /** Les fichiers joints sont rangés dans l'appareil : indisponibles sur le web, mais pas dans la version Windows. */
 export const piecesDisponibles = (): boolean => Platform.OS !== 'web' || estBureau();
@@ -79,6 +79,25 @@ export async function supprimerPiece(piece: PieceJointe): Promise<void> {
 
 export async function pieceExiste(piece: PieceJointe): Promise<boolean> {
   return (await FileSystem.getInfoAsync(uriPiece(piece))).exists;
+}
+
+/**
+ * Copie un fichier joint sous une nouvelle fiche (une vue qui en reprend une autre, une autre année) : la copie a son propre fichier,
+ * qu'on peut effacer sans toucher à l'original. Rend `undefined` si l'original est introuvable (il n'est pas dans l'appareil).
+ */
+export async function copierPiece(piece: PieceJointe): Promise<PieceJointe | undefined> {
+  // Sur le web, le fichier est relu depuis le serveur, puis renvoyé comme un fichier neuf.
+  if (!piecesDisponibles()) {
+    const donnees = await lirePieceDistante(piece).catch(() => undefined);
+    if (!donnees) return undefined;
+    return envoyerPieceWeb({ uri: donnees, nom: piece.nom, mime: piece.mime });
+  }
+  if (!(await pieceExiste(piece))) return undefined;
+  const copie: PieceJointe = { ...piece, id: generateId(), ajoutLe: todayISO() };
+  await FileSystem.makeDirectoryAsync(dossierLocal(), { intermediates: true });
+  await FileSystem.copyAsync({ from: uriPiece(piece), to: uriPiece(copie) });
+  await ajouterPieceAEnvoyer(copie);
+  return copie;
 }
 
 /** Ouvre le fichier avec une autre application de l'appareil (lecteur PDF, Word, Excel, galerie…). */

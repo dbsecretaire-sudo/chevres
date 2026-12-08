@@ -1,13 +1,15 @@
 import { useCallback, useState } from 'react';
 import { Alert, Linking, Pressable, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { ApercuPiece } from '@/features/fichiers/components/ApercuPiece';
-import { choisirFichiers, rangerFichier } from '@/features/fichiers/services/pieces';
+import { choisirFichiers, rangerFichier, supprimerPiece } from '@/features/fichiers/services/pieces';
 import { listControles } from '@/features/exploitation/repository/controles';
 import { getSettings } from '@/features/settings/settings';
 import {
   enregistrerDocumentIdentification,
   listDocumentsIdentification,
+  supprimerDocumentIdentification,
 } from '@/features/identification/repository';
 import type { DocumentIdentification } from '@/features/identification/types';
 import { listVisitesVeterinaire } from '@/features/sante/repository/visitesVeterinaire';
@@ -27,6 +29,7 @@ import { TYPES_FICHIERS_ACCEPTES } from '@/shared/constants/fichiers';
 import { NATURE_DOCUMENT_IDENTIFICATION } from '@/shared/constants/identification';
 import { ROUTES } from '@/shared/constants/routes';
 import { commonStyles } from '@/shared/styles/commonStyles';
+import { colors } from '@/shared/theme/colors';
 import { TEXTES } from '@/shared/textes';
 import { todayISO } from '@/shared/utils/dates';
 
@@ -111,6 +114,22 @@ export default function CadreReglementaireAtelier() {
     }
   };
 
+  /** Retire un justificatif : son document et ses fichiers sont effacés (après confirmation). */
+  const retirerDocument = (d: DocumentIdentification) => {
+    Alert.alert(T.supprimerDocumentQuestion, '', [
+      { text: TEXTES.commun.general.annuler, style: 'cancel' },
+      {
+        text: TEXTES.commun.general.supprimer,
+        style: 'destructive',
+        onPress: async () => {
+          await Promise.all((d.fichiers ?? []).map(supprimerPiece));
+          await supprimerDocumentIdentification(d.id);
+          setDocuments(await listDocumentsIdentification());
+        },
+      },
+    ]);
+  };
+
   return (
     <Screen>
       <Text style={commonStyles.note}>{T.intro}</Text>
@@ -172,7 +191,12 @@ export default function CadreReglementaireAtelier() {
               {justificatifs.length === 0 ? <Text style={commonStyles.note}>{T.aucunDocument}</Text> : null}
               {justificatifs.map((d) => (
                 <View key={d.id} style={{ gap: 6 }}>
-                  <Text style={commonStyles.valueText}>{d.titre}</Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <Text style={[commonStyles.valueText, { flex: 1 }]}>{d.titre}</Text>
+                    <Pressable onPress={() => retirerDocument(d)} hitSlop={8} accessibilityLabel={TEXTES.commun.general.supprimer}>
+                      <Ionicons name="trash-outline" size={22} color={colors.textMuted} />
+                    </Pressable>
+                  </View>
                   {(d.fichiers ?? []).map((piece) => (
                     <ApercuPiece key={piece.id} piece={piece} />
                   ))}
