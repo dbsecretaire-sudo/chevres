@@ -3,6 +3,7 @@ import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ChangerMotDePasse } from '@/features/compte/components/ChangerMotDePasse';
 import { CarteSynchronisation } from '@/features/settings/components/CarteSynchronisation';
+import { CarteSynchronisationLocale } from '@/features/sync/CarteSynchronisationLocale';
 import { useRole } from '@/features/roles/context/RoleContext';
 import { LIBELLE_ROLE } from '@/features/compte/components/MonCompte';
 import { enregistrerPseudo, LONGUEUR_PSEUDO_MAX, lirePseudo, nomAffiche } from '@/features/compte/profil';
@@ -251,6 +252,8 @@ export function PageCompte() {
         </View>
         {/* La gestion des données : la connexion au serveur de la ferme, l'envoi et la réception. */}
         <CarteSynchronisation compacte />
+        {/* La copie locale : sur l'appareil, sans réseau ; elle reçoit et rend les modifications comme le serveur. */}
+        <CarteSynchronisationLocale />
         {connexion && (connexion.role === 'moderateur' || connexion.role === 'administrateur') ? (
           <View style={carte}>
             <Text style={titreCarte}>Administration</Text>

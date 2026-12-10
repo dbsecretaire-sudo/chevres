@@ -9,6 +9,9 @@ export const CLE_ATTENTE = 'troupeau:v1:sync-attente';
 /** Le numéro du dernier changement reçu du serveur : on ne redemande que ce qui vient après. Absent tant que la première synchronisation n'a pas eu lieu. */
 export const CLE_CURSEUR = 'troupeau:v1:sync-curseur';
 
+/** La file des modifications pas encore copiées dans la copie locale de l'appareil (voir serveurLocal.ts). Elle suit la file du serveur, sans la vider. */
+export const CLE_ATTENTE_LOCALE = 'troupeau:v1:sync-local-attente';
+
 /** Les segments des clés qui restent propres à l'appareil : les années et les index (ils se reconstruisent), les réglages, les dates de sauvegarde, l'établissement actif. */
 // La liste des établissements est une copie de celle du serveur : elle ne se synchronise pas.
 const SEGMENTS_LOCAUX = ['index', 'years', 'settings', 'derniere-sauvegarde', 'etablissement-actif', 'etablissements'];
@@ -65,6 +68,30 @@ async function ecrireAttenteSansVerrou(file: Modification[]): Promise<void> {
   for (const ecouteur of [...ecouteursAttente]) ecouteur(file.length);
 }
 
+/** Les modifications qui attendent d'être copiées dans la copie locale de l'appareil. */
+export async function lireAttenteLocale(): Promise<Modification[]> {
+  return (await lireJson<Modification[]>(CLE_ATTENTE_LOCALE)) ?? [];
+}
+
+/** Ajoute des modifications à la file de la copie locale, sans verrou (à n'appeler que depuis une écriture déjà en série). */
+async function ajouterAttenteLocaleSansVerrou(modifications: Modification[]): Promise<void> {
+  await AsyncStorage.setItem(CLE_ATTENTE_LOCALE, JSON.stringify(fusionnerModifications([...(await lireAttenteLocale()), ...modifications])));
+}
+
+/** Ajoute des modifications à la file de la copie locale (la première copie y met tout ce que l'appareil a déjà). */
+export function ajouterAttenteLocale(modifications: Modification[]): Promise<void> {
+  return enSerie(() => ajouterAttenteLocaleSansVerrou(modifications));
+}
+
+/**
+ * Retire de la file de la copie locale les modifications copiées. Même règle que pour la file du serveur : une fiche refaite entre-temps reste.
+ */
+export function retirerDeAttenteLocale(copiees: Modification[]): Promise<void> {
+  return enSerie(async () => {
+    await AsyncStorage.setItem(CLE_ATTENTE_LOCALE, JSON.stringify(sansEnvoyees(await lireAttenteLocale(), copiees)));
+  });
+}
+
 /** La valeur gardée sur cet appareil pour une clé (undefined s'il n'y en a pas). */
 export function lireValeurLocale(cle: string): Promise<unknown> {
   return lireJson<unknown>(cle);
@@ -89,6 +116,8 @@ export function ecrireDonnee(cle: string, valeur: unknown): Promise<void> {
       ? modifications.map((modification) => ({ ...modification, enAttente: true, ...(groupe ? { groupe } : {}) }))
       : modifications;
     await ecrireAttenteSansVerrou(fusionnerModifications([...(await lireAttente()), ...aMettre]));
+    // La copie locale garde la même modification : elle la copiera de son côté, sans que le serveur ne la perde.
+    await ajouterAttenteLocaleSansVerrou(modifications);
   });
 }
 
@@ -134,18 +163,23 @@ export function ajouterAttente(modifications: Modification[]): Promise<void> {
 export function retirerDeAttente(envoyees: Modification[]): Promise<number> {
   return enSerie(async () => {
     const avant = await lireAttente();
-    const restantes = avant.filter(
-      (restante) =>
-        !envoyees.some(
-          (envoyee) =>
-            envoyee.zone === restante.zone &&
-            envoyee.identifiant === restante.identifiant &&
-            JSON.stringify(envoyee.contenu) === JSON.stringify(restante.contenu),
-        ),
-    );
+    const restantes = sansEnvoyees(avant, envoyees);
     await ecrireAttenteSansVerrou(restantes);
     return avant.length - restantes.length;
   });
+}
+
+/** Les modifications d'une file qui ne sont pas encore parties : une fiche refaite entre-temps (contenu différent) reste. */
+function sansEnvoyees(file: Modification[], envoyees: Modification[]): Modification[] {
+  return file.filter(
+    (restante) =>
+      !envoyees.some(
+        (envoyee) =>
+          envoyee.zone === restante.zone &&
+          envoyee.identifiant === restante.identifiant &&
+          JSON.stringify(envoyee.contenu) === JSON.stringify(restante.contenu),
+      ),
+  );
 }
 
 /** Une modification est-elle encore dans la file (pas encore envoyée) ? */

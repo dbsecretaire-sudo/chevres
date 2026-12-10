@@ -60,9 +60,10 @@ function pousserModifications(PDO $db, string $auteur, string $etablissement, ar
       $actuelle = $lecture->fetch();
 
       if ($actuelle) {
+        // L'ancienne version est gardée compressée (COMPRESS : zlib, sans perte). Une fiche supprimée (contenu NULL) reste NULL.
         $db->prepare(
-          'INSERT INTO historique_fiches (etablissement, zone, identifiant, contenu, version, remplacee_le, remplacee_par)
-           VALUES (?, ?, ?, ?, ?, NOW(3), ?)'
+          'INSERT INTO historique_fiches (etablissement, zone, identifiant, contenu_compresse, version, remplacee_le, remplacee_par)
+           VALUES (?, ?, ?, COMPRESS(?), ?, NOW(3), ?)'
         )->execute([$etablissement, $zone, $identifiant, $actuelle['contenu'], $actuelle['version'], $auteur]);
         $db->prepare(
           'UPDATE fiches SET contenu = ?, version = ?, modifie_le = NOW(3), modifie_par = ?

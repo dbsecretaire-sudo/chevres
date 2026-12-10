@@ -19,7 +19,7 @@ Ce dossier n'est pas publié avec l'appli : ses fichiers PHP sont copiés à la 
 
 ## Règles
 
-- Une modification remplace la fiche, et l'ancienne version part dans `historique_fiches`.
+- Une modification remplace la fiche, et l'ancienne version part dans `historique_fiches`, compressée (`contenu_compresse`, voir `compresser-historique.sql`).
 - Le serveur date les modifications lui-même (l'heure des téléphones n'entre pas en jeu).
 - Une saisie d'un utilisateur, ou faite en mode normal par un modérateur ou un administrateur, attend dans la file de validation (`attentes_validation`) : elle n'entre dans les données qu'une fois validée.
 - Un refus supprime la saisie de la file et la signale aux appareils (journal).

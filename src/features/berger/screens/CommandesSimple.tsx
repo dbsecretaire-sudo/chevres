@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
 import { BadgeAlerte } from '@/shared/components/BadgeAlerte';
+import { CalendrierMois, type MarqueJour } from '@/shared/components/CalendrierMois';
 import { ChampRecherche } from '@/shared/components/ChampRecherche';
 import { correspondALaRecherche } from '@/features/berger/services/rechercheCommandes';
 import { Button } from '@/shared/components/Button';
@@ -49,7 +50,7 @@ import { dansUnGroupe } from '@/shared/storage/depot';
 import { commonStyles } from '@/shared/styles/commonStyles';
 import { colors } from '@/shared/theme/colors';
 import { TEXTES } from '@/shared/textes';
-import { ajouterJours } from '@/shared/utils/calendrier';
+import { ajouterJours, moisDe, type MoisCalendrier } from '@/shared/utils/calendrier';
 import { formatDateFR, formatMontant, todayISO } from '@/shared/utils/dates';
 import { generateId } from '@/shared/utils/id';
 import { nomComplet } from '@/shared/utils/personne';
@@ -328,6 +329,8 @@ export function CommandesSimple({ retourRef }: { retourRef?: MutableRefObject<()
   const [produit, setProduit] = useState<ArticleAffiche | undefined>(undefined);
   const [quantite, setQuantite] = useState('');
   const [livraison, setLivraison] = useState(ajouterJours(todayISO(), JOURS_AVANT_LIVRAISON));
+  /** Le mois affiché par le calendrier de la livraison (PWA). */
+  const [moisLivraison, setMoisLivraison] = useState<MoisCalendrier>(() => moisDe(livraison));
   const [enCours, setEnCours] = useState(false);
   const [recherche, setRecherche] = useState('');
   /** La recherche de la liste des commandes en cours (client, date, poids, cabris, boucle de la mère). */
@@ -408,10 +411,12 @@ export function CommandesSimple({ retourRef }: { retourRef?: MutableRefObject<()
     .sort((a, b) => b.date.localeCompare(a.date));
 
   const recommencer = () => {
+    const livraisonParDefaut = ajouterJours(todayISO(), JOURS_AVANT_LIVRAISON);
     setClient(undefined);
     setProduit(undefined);
     setQuantite('');
-    setLivraison(ajouterJours(todayISO(), JOURS_AVANT_LIVRAISON));
+    setLivraison(livraisonParDefaut);
+    setMoisLivraison(moisDe(livraisonParDefaut));
     setRecherche('');
     setEtape('client');
   };
@@ -662,11 +667,31 @@ export function CommandesSimple({ retourRef }: { retourRef?: MutableRefObject<()
   }
 
   if (etape === 'livraison') {
+    // Sur la PWA, la date se choisit sur un calendrier (sur le téléphone, le sélecteur de date du système fait ce rôle).
+    // Le chiffre d'un jour compte les commandes en cours déjà prévues ce jour-là ; le jour choisi est plein.
+    const marqueLivraison = (jour: string): MarqueJour => {
+      if (jour === livraison) return { niveau: 'plein' };
+      const prevues = commandesEnCours.filter((c) => c.livraisonPrevue === jour).length;
+      return prevues > 0 ? { texte: String(prevues), niveau: 'partiel' } : {};
+    };
     return (
       <View style={styles.page}>
-        <View style={styles.pleine}>
-          <DateField label={T.commandesLivraison} value={livraison} onChange={setLivraison} centre />
-        </View>
+        {Platform.OS === 'web' ? (
+          <View style={styles.pleine}>
+            <Text style={[commonStyles.lineSemiBold, styles.centre]}>{T.commandesLivraison}</Text>
+            <CalendrierMois
+              mois={moisLivraison}
+              onChangerMois={setMoisLivraison}
+              marque={marqueLivraison}
+              onJour={setLivraison}
+              legende={T.commandesCalendrierLegende}
+            />
+          </View>
+        ) : (
+          <View style={styles.pleine}>
+            <DateField label={T.commandesLivraison} value={livraison} onChange={setLivraison} centre />
+          </View>
+        )}
         <Card>
           <Text style={[commonStyles.muted, styles.centre]}>
             {`${client ? nomComplet(client) : ''} · ${produit?.libelle ?? ''} × ${quantite}`}

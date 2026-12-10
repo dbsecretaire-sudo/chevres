@@ -112,6 +112,8 @@ export const TEXTES_ROLES = {
     commandesSuivant: 'Suivant',
     commandesLivraison: 'Date de livraison',
     commandesLivraisonCourt: 'Livraison',
+    /** Sous le calendrier de la livraison (la PWA) : le chiffre d'un jour compte les commandes déjà prévues ce jour-là. */
+    commandesCalendrierLegende: 'Touchez le jour de livraison. Le chiffre indique les commandes déjà prévues ce jour-là.',
     commandesLivraisonLe: (date: string) => `Livraison prévue le ${date}`,
     commandesEnregistrer: 'Enregistrer la commande',
     commandesFaite: 'Commande enregistrée',

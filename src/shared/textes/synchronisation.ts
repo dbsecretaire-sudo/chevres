@@ -31,4 +31,18 @@ export const TEXTES_SYNCHRONISATION = {
     `Les données de cet appareil pèsent ${Math.round(locale / 1000)} Ko, contre ${Math.round(connue / 1000)} Ko à la dernière synchronisation. Un envoi pourrait effacer les données du serveur : vérifie avant d’envoyer.`,
   envoyerQuandMeme: 'Envoyer quand même',
   annuler: 'Annuler',
+  /* La copie locale, sur l'appareil (sans réseau). */
+  titreLocale: 'Synchronisation en local (sur l’appareil)',
+  enAttenteLocale: (nombre: number) =>
+    nombre === 0 ? 'Rien à copier en local.' : `${nombre} modification${nombre > 1 ? 's' : ''} à copier en local.`,
+  derniereLocale: (date: string) => `Dernière copie locale : ${date}`,
+  jamaisLocale: 'Jamais copié en local.',
+  envoyerLocal: 'Envoyer en local',
+  recevoirLocal: 'Recevoir en local',
+  copieEnvoyee: 'Copie locale mise à jour',
+  copieEnvoyeeTexte: 'Les modifications sont dans la copie de cet appareil.',
+  copieRecue: 'Données reçues en local',
+  copieRecueTexte: 'Les données de cet appareil ont été mises à jour depuis la copie locale.',
+  refuseesLocale: (nombre: number) =>
+    `${nombre} fiche${nombre > 1 ? 's' : ''} n’${nombre > 1 ? 'ont' : 'a'} pas pu être copiée${nombre > 1 ? 's' : ''} en local.`,
 } as const;
